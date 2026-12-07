@@ -41,7 +41,14 @@ under the GPLv3 and, as part of B-Sides, through Apple's App Store under its ter
 
 ## Credits
 
-- Fonts: Fira Sans Extra Condensed and IBM Plex Mono, both under the SIL Open Font License.
+- Fonts, bundled unmodified in `App/B-Sides/Fonts/` with their licences, sources and versions
+  ([README](App/B-Sides/Fonts/README.md)):
+  - [Fira Sans Extra Condensed](https://github.com/google/fonts/tree/main/ofl/firasansextracondensed)
+    by The Mozilla Foundation and Telefonica S.A., under the SIL Open Font License 1.1
+    ([licence](App/B-Sides/Fonts/FiraSansExtraCondensed-OFL.txt));
+  - [IBM Plex Mono](https://github.com/IBM/plex) by IBM Corp., under the SIL Open Font License 1.1,
+    Reserved Font Name "Plex" ([licence](App/B-Sides/Fonts/IBMPlexMono-OFL.txt)).
+  The fonts stay under their own licence, not the GPLv3.
 - Demo library: every artist, album and track in the tests, previews and screenshots is made up by
   `scripts/demo-library.py`, and every demo cover is drawn in code (`DemoCover`). No real music
   data or album art is in the repo.

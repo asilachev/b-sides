@@ -46,7 +46,7 @@ it, so Claude Code, Codex and any other agent read the same rules.
 
 | Name | Command |
 | --- | --- |
-| `check` | `scripts/check`: BSidesKit's tests, then the app built for the iOS simulator and for macOS, unsigned; warnings are errors throughout. Needs Xcode selected |
+| `check` | `scripts/check`: BSidesKit's tests, then the app built for the iOS simulator and for macOS, unsigned, then checks that both bundles carry the fonts (#51); warnings are errors throughout. Needs Xcode selected |
 | `test` | `swift test --package-path BSidesKit` |
 | `build` | none yet (#24 adds the signed archive for TestFlight); `check` builds the app unsigned |
 | `shots` | none yet (#27 scripts them from demo data) |
@@ -106,7 +106,8 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   system's web authentication sheet while the PIN is polled. `iOS-Info.plist` and
   `Mac-Info.plist` hold the keys build settings can't: background audio, and local networking
   for plain http to a LAN server, local addresses only (#48). Debug builds take
-  `-BSidesLaunch demo|signIn` and `-BSidesSettings YES` for screenshots.
+  `-BSidesLaunch demo|signIn` and `-BSidesSettings YES` for screenshots. `App/B-Sides/Fonts/` holds the bundled faces with
+  their licences and sources; `AppFonts` registers them at launch and `Typeface` uses them (#51).
 - `docs/`: design, plan, decisions and research.
 
 <!-- layer core 1.0.1 · from agent-app-boilerplate; change it there and run adopt -->
