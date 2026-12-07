@@ -21,6 +21,40 @@ research itself stays in the design file, outside the repo (docs/design.md → T
 owner's Mac and on CI (#1, #2). The command-line tools alone ran `swift test` only with a
 workaround for Swift Testing's macro plugin, and can't build the app.
 
+## Plex API
+
+Checked 2026-12-07 by reading, not yet against a real server (#3). Sources: Plex's official Media
+Server API docs (developer.plex.tv/pms, API 1.2.5, with its OpenAPI spec), the community OpenAPI
+spec for plex.tv (github.com/LukeHagar/plex-api-spec) and the python-plexapi client
+(github.com/pkkid/python-plexapi). Confidence: high where the official docs show it, medium where
+only a client does.
+
+- **Every request** carries `X-Plex-Client-Identifier` (one per install), `X-Plex-Product`,
+  `X-Plex-Version`, `X-Plex-Platform`, `X-Plex-Device` and the token, as headers or in the query
+  string (how the player and images send them). `Accept: application/json`, or Plex answers XML.
+  While a server starts up it answers 503 with `Retry-After`.
+- **Sign-in (#5):** the PIN flow still works: `POST plex.tv/api/v2/pins?strong=true`, open
+  `app.plex.tv/auth#?clientID=…&code=…`, poll `GET /api/v2/pins/{id}` until `authToken` appears.
+  Plex recommends JWT device auth for new apps (an Ed25519 key, 7-day tokens), but doesn't require
+  it yet.
+- **Servers (#6):** `clients.plex.tv/api/v2/resources?includeHttps=1&includeRelay=1` lists devices;
+  servers have `server` in `provides`, their own `accessToken`, and local, remote and relay
+  connections.
+- **Music (#7):** sections of type `artist`; artists, albums and tracks are types 8, 9 and 10 under
+  `/library/sections/{id}/all`. Pages use `X-Plex-Container-Start` and `-Size`, and a server may
+  send more or fewer items than asked, so paging stops on `totalSize`. `ratingKey` is an opaque
+  string. `updatedAt>>=` finds what changed but not what was deleted, so a full sweep is still
+  needed now and then.
+- **Covers (#8):** `thumb` is the cover (`art` is often the artist's); `/photo/:/transcode` resizes
+  it. `UltraBlurColors` gives four corner colours, sometimes as a list of one.
+- **Playback (#9, #11):** direct play is `Part.key` plus the token; the universal transcoder is only
+  for formats the system can't play. `/:/timeline` every 10 s and on every change, `/:/scrobble`
+  when a track ends, `/:/rate` with 0–10. Remote music playback needs no Plex Pass.
+- **Terms:** no developer key or registration. Plex's trademark rules allow "B-Sides" (even "for
+  Plex" after it) but not "Plex" in the app's name or its icons.
+- **To check on a real server:** whether album lists include `UltraBlurColors`, which field holds
+  the disc number (`parentIndex` or `absoluteIndex`), and how long a PIN lasts.
+
 ## Licence
 
 The owner wants a public repo and in-app purchases (docs/decisions.md). General understanding,
