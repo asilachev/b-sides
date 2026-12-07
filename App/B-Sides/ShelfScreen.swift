@@ -13,6 +13,8 @@ struct ShelfScreen: View {
     @Binding var order: AlbumOrder
     /// The A–Z index, for an A–Z shelf; `nil` hides the bar and the letters.
     let index: ShelfIndex?
+    /// Plays the album in the middle (#43).
+    let onPlay: ((ShelfAlbum) -> Void)?
 
     /// What the Mac window shares with the shelf: the album in the middle, for the inspector,
     /// and the search field's text (#22). `nil` on the iPhone.
@@ -36,14 +38,17 @@ struct ShelfScreen: View {
     ///   - fling: a speed in records a second to roll at two seconds after launch, as if
     ///     flung: debug builds use it to show a fling, since the simulator can't be swiped from
     ///     a script.
+    ///   - onPlay: what the Play button under the shelf does; no button without it.
     init(
         albums: [ShelfAlbum], covers: CoverStore, order: Binding<AlbumOrder>, index: ShelfIndex?,
-        position: Double = 0, fling: Double = 0, selection: ShelfSelection? = nil
+        position: Double = 0, fling: Double = 0, onPlay: ((ShelfAlbum) -> Void)? = nil,
+        selection: ShelfSelection? = nil
     ) {
         self.albums = albums
         self.covers = covers
         _order = order
         self.index = index
+        self.onPlay = onPlay
         self.selection = selection
         launchFling = fling
         let last = Double(max(albums.count - 1, 0))
@@ -133,6 +138,9 @@ struct ShelfScreen: View {
                 .frame(height: layout.barHeight, alignment: .top)
                 if let selected, selection?.showsCaption ?? true {
                     PortraitCaption(album: selected)
+                    if let onPlay {
+                        ShelfPlayButton(album: selected, play: onPlay)
+                    }
                 }
                 Spacer(minLength: 0)
             }

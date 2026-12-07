@@ -5,9 +5,9 @@ import SwiftUI
 /// The inspector beside the Mac's shelf (frame `Mac · Shelf` → Inspector, #22): the album in the
 /// middle, with its cover, title, artist, year, genre and label, a Play button and its tracks.
 ///
-/// The frame draws the inspector as Now Playing, with the transport and the queue; until
-/// playback is in the app (#43) it shows the album the shelf has in the middle, which is what a
-/// click on Play would start.
+/// The frame draws the inspector as Now Playing, with the transport and the queue (#70); this
+/// shows the album the shelf has in the middle, which is what Play and Space start. A click on a
+/// track plays the album from there.
 struct AlbumInspector: View {
     let model: ConnectModel
     let library: LoadedLibrary
@@ -36,7 +36,7 @@ private struct AlbumDetails: View {
     let details: Album?
     let covers: CoverStore
 
-    @Environment(Playback.self) private var playback
+    @Environment(\.playback) private var playback
     @Environment(\.displayScale) private var displayScale
     @State private var tracks: TrackList = .loading
 
@@ -72,15 +72,14 @@ private struct AlbumDetails: View {
                 }
                 .textSelection(.enabled)
                 Button {
-                    guard case .loaded(let list) = tracks else { return }
-                    Task { await playback.play(list.map(\.id)) }
+                    play(from: nil)
                 } label: {
                     Label("Play", systemImage: "play.fill")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-                .disabled(!playback.canPlay || !hasTracks)
+                .disabled(playback == nil || !hasTracks)
                 trackList
             }
             .padding(20)
@@ -141,11 +140,28 @@ private struct AlbumDetails: View {
         case .loaded(let list):
             VStack(spacing: 0) {
                 ForEach(list) { track in
-                    TrackRow(track: track, showsArtist: track.artistName.map { $0 != album.artist } ?? false)
+                    // A click plays the album from this track (#22).
+                    Button {
+                        play(from: track.id)
+                    } label: {
+                        TrackRow(
+                            track: track,
+                            showsArtist: track.artistName.map { $0 != album.artist } ?? false,
+                            isCurrent: playback?.player.queue.current?.item == track.id)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(playback == nil)
+                    .accessibilityLabel("Play \(track.title)")
                     Divider().opacity(0.5)
                 }
             }
         }
+    }
+
+    /// Plays the album, from `track` when one was clicked.
+    private func play(from track: String?) {
+        guard let playback else { return }
+        Task { await playback.play(album: album.id, from: model, startingAt: track) }
     }
 
     private func loadTracks() async -> TrackList {
@@ -162,13 +178,23 @@ private struct TrackRow: View {
     let track: Track
     /// A compilation's track by another artist names them.
     let showsArtist: Bool
+    /// The track the player is on: its number turns into a speaker in the accent colour.
+    let isCurrent: Bool
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(track.trackNumber.map(String.init) ?? "")
-                .font(Typeface.mono(10, weight: .medium))
-                .foregroundStyle(Palette.ink3)
-                .frame(width: 20, alignment: .trailing)
+            Group {
+                if isCurrent {
+                    Image(systemName: "speaker.wave.2.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Palette.accent)
+                } else {
+                    Text(track.trackNumber.map(String.init) ?? "")
+                        .font(Typeface.mono(10, weight: .medium))
+                        .foregroundStyle(Palette.ink3)
+                }
+            }
+            .frame(width: 20, alignment: .trailing)
             VStack(alignment: .leading, spacing: 1) {
                 Text(track.title)
                     .font(.system(size: 13))
@@ -188,6 +214,7 @@ private struct TrackRow: View {
             }
         }
         .padding(.vertical, 7)
+        .contentShape(.rect)
     }
 }
 #endif

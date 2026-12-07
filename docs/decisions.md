@@ -3,6 +3,22 @@
 The owner's decisions about this project, newest first. A decision that belongs to another doc,
 such as a screen or the shelf in `docs/design.md`, lives there instead.
 
+## 2026-12-07 · Sign-out drops waiting play reports
+
+#58 asks:
+
+> Sign-out decides what happens to a waiting outbox (keep it with the library cache, or delete
+> the outbox files)
+
+Sign-out deletes every server's outbox (`plex-outbox-*.json` in Application Support), along with
+the token, the saved choice, the library cache and the saved queue. Plays, positions and ratings
+that a server hadn't taken yet are lost; while signed in they wait as long as it takes. Sign-out
+already promises to leave nothing of the account behind (#55), and sending them later would need
+the account that was just removed. Switching server keeps the old server's outbox, which goes out
+when that server is chosen again. Ruled out: keeping the outbox with the cache, since the cache
+goes too, and a last send before sign-out, which can't finish while the server is away. Decided
+by the agent for #58, the owner can reverse it.
+
 ## 2026-12-07 · No named inspirations
 
 > Remove references to any sources of inspiration

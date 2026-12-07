@@ -8,13 +8,14 @@ import SwiftUI
 @main
 struct BSidesApp: App {
     @State private var model = ConnectModel(environment: .app, device: .current)
-    /// Playback for every window and menu; its `Player` comes with #43.
-    @State private var playback = Playback()
+    /// One player for the app, following the library on the shelf (#43, #58).
+    @State private var playback = AppPlayback()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             ConnectView(model: model)
-                .environment(playback)
+                .environment(\.playback, playback)
                 .task {
                     #if DEBUG && os(iOS)
                     Self.applyLaunchOrientation()
@@ -22,6 +23,30 @@ struct BSidesApp: App {
                     await model.start()
                     await Self.debugLaunch(model)
                 }
+                .task(id: PlaybackFollow(phase: model.phase, generation: model.libraryGeneration)) {
+                    await playback.follow(model)
+                }
+                .onChange(of: scenePhase) { _, phase in
+                    // Saved on the way out, so a relaunch resumes there; the reports that waited
+                    // go out on the way back (#43, #58).
+                    switch phase {
+                    case .active: playback.flush()
+                    case .inactive, .background: playback.save()
+                    @unknown default: break
+                    }
+                }
+                #if os(macOS)
+                // The Mac app can quit or lose focus without the scene changing phase.
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                    playback.save()
+                }
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+                    playback.save()
+                }
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                    playback.flush()
+                }
+                #endif
                 #if os(macOS)
                 // The sidebar, the 232 pt shelf with its A–Z bar, and the inspector (#22).
                 .frame(minWidth: 900, minHeight: 600)
@@ -45,13 +70,20 @@ struct BSidesApp: App {
         // A small window with what's playing and the transport, in the Window menu (#22).
         Window("Mini Player", id: "mini-player") {
             MiniPlayer(model: model)
-                .environment(playback)
+                .environment(\.playback, playback)
         }
         .windowResizability(.contentSize)
         .defaultPosition(.topTrailing)
         // The Window menu's item is `MacCommands`', which has a shortcut; the scene's own has none.
         .commandsRemoved()
         #endif
+    }
+
+    /// What playback follows: the library on the shelf changes with the phase, or when the server
+    /// answers behind a shelf opened from the cache.
+    private struct PlaybackFollow: Hashable {
+        let phase: ConnectPhase
+        let generation: Int
     }
 
     /// `-BSidesLaunch demo` opens the demo and `-BSidesLaunch signIn` starts signing in, in a debug

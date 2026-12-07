@@ -53,6 +53,16 @@ public struct PlexServerLibrary: PlexLibrary {
         }
     }
 
+    /// One track by its rating key, `/library/metadata/{key}`, for a queue restored at launch
+    /// whose tracks the app hasn't listed yet (#43).
+    public func track(ratingKey: String) async throws -> PlexTrack {
+        let path = "library/metadata/\(ratingKey)"
+        guard let track = try await decode(PlexPage<PlexTrack>.self, from: path).items.first else {
+            throw PlexError.notFound(path)
+        }
+        return track
+    }
+
     /// The cover through the server's image transcoder, scaled to fill `size` × `size`
     /// (`minSize=1`) and enlarged when the original is smaller (`upscale=1`), as docs/research.md
     /// → Plex API → Covers describes.

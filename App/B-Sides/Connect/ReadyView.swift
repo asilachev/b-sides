@@ -25,7 +25,7 @@ struct ReadyView: View {
         MacLibraryWindow(model: model, library: library, covers: covers)
         #else
         NavigationStack {
-            LibraryShelf(library: library, covers: covers)
+            LibraryShelf(model: model, library: library, covers: covers)
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
                         Button("Settings", systemImage: "gearshape") { showsSettings = true }

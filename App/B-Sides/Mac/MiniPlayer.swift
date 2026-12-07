@@ -7,7 +7,7 @@ import SwiftUI
 /// follows the inspector's look.
 struct MiniPlayer: View {
     let model: ConnectModel
-    @Environment(Playback.self) private var playback
+    @Environment(\.playback) private var playback
     @State private var covers: CoverStore?
 
     var body: some View {
@@ -15,7 +15,7 @@ struct MiniPlayer: View {
             cover
                 .frame(width: 64, height: 64)
             VStack(alignment: .leading, spacing: 2) {
-                Text(playback.track?.title ?? "Nothing Playing")
+                Text(playback?.track?.title ?? "Nothing Playing")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Palette.ink)
                 Text(subtitle)
@@ -25,15 +25,15 @@ struct MiniPlayer: View {
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 14) {
-                Button("Previous", systemImage: "backward.fill") { Task { await playback.previous() } }
-                    .disabled(!playback.hasTrack)
-                Button(playback.isPlaying ? "Pause" : "Play", systemImage: playback.isPlaying ? "pause.fill" : "play.fill") {
-                    Task { await playback.playPause { [] } }
+                Button("Previous", systemImage: "backward.fill") { Task { await playback?.previous() } }
+                    .disabled(!hasTrack)
+                Button(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill") {
+                    Task { await playback?.player.togglePlayPause() }
                 }
                 .font(.system(size: 20))
-                .disabled(!playback.hasTrack)
-                Button("Next", systemImage: "forward.fill") { Task { await playback.next() } }
-                    .disabled(!playback.hasTrack)
+                .disabled(!hasTrack)
+                Button("Next", systemImage: "forward.fill") { Task { await playback?.next() } }
+                    .disabled(!hasTrack)
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.plain)
@@ -51,18 +51,24 @@ struct MiniPlayer: View {
         }
     }
 
+    private var hasTrack: Bool { playback?.hasTrack ?? false }
+
+    private var isPlaying: Bool { playback?.isPlaying ?? false }
+
     private var subtitle: String {
-        guard let track = playback.track else { return "Play an album from the shelf." }
+        guard let track = playback?.track else { return "Play an album from the shelf." }
         return "\(track.artist) — \(track.album)"
     }
 
     /// The playing album, found in the loaded library by its title and artist: a track knows
-    /// its album's name, not its key.
+    /// its album's name, not its key. A compilation's track names its own artist, so the title
+    /// alone is the fallback.
     private var album: ShelfAlbum? {
-        guard let track = playback.track, case .ready(let library) = model.phase else { return nil }
-        return library.albums
-            .first { $0.title == track.album && ($0.artistName ?? "") == track.artist }
-            .map(ShelfAlbum.init)
+        guard let track = playback?.track, case .ready(let library) = model.phase else { return nil }
+        let match =
+            library.albums.first { $0.title == track.album && ($0.artistName ?? "") == track.artist }
+            ?? library.albums.first { $0.title == track.album }
+        return match.map(ShelfAlbum.init)
     }
 
     @ViewBuilder

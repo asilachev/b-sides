@@ -5,7 +5,7 @@ import SwiftUI
 /// Controls menu with the standard playback shortcuts. Media keys go through Now Playing, which the
 /// `Player` sets up (`NowPlaying` in BSidesKit).
 struct MacCommands: Commands {
-    let playback: Playback
+    let playback: AppPlayback
     @FocusedValue(\.libraryWindow) private var window
     @Environment(\.openWindow) private var openWindow
 
@@ -25,13 +25,14 @@ struct MacCommands: Commands {
             let typing = window?.isSearchFocused ?? false
             Button(playback.isPlaying ? "Pause" : "Play") {
                 if let window {
+                    // With nothing queued, the library window plays the album in the middle.
                     window.playPause()
                 } else {
-                    Task { await playback.playPause { [] } }
+                    Task { await playback.player.togglePlayPause() }
                 }
             }
             .keyboardShortcut(.space, modifiers: [])
-            .disabled(!playback.canPlay || typing)
+            .disabled(typing || (window == nil && !playback.hasTrack))
             Button("Next") { Task { await playback.next() } }
                 .keyboardShortcut(.rightArrow, modifiers: .command)
                 .disabled(!playback.hasTrack || typing)

@@ -12,7 +12,7 @@ struct MacLibraryWindow: View {
     let library: LoadedLibrary
     let covers: CoverStore
 
-    @Environment(Playback.self) private var playback
+    @Environment(\.playback) private var playback
     @State private var section: SidebarItem? = .shelf
     @State private var selection = ShelfSelection()
     @State private var showsInspector = true
@@ -25,6 +25,15 @@ struct MacLibraryWindow: View {
                 .navigationSplitViewColumnWidth(min: 200, ideal: 232, max: 300)
         } detail: {
             detail
+                .toolbar {
+                    // What plays, with back, play or pause and next (#43), until the inspector
+                    // shows Now Playing as the frame draws it (#70).
+                    if let playback {
+                        ToolbarItem(placement: .navigation) {
+                            ToolbarTransport(player: playback.player)
+                        }
+                    }
+                }
                 .inspector(isPresented: $showsInspector) {
                     AlbumInspector(model: model, library: library, album: selection.album, covers: covers)
                         .inspectorColumnWidth(min: 280, ideal: 340, max: 420)
@@ -40,7 +49,9 @@ struct MacLibraryWindow: View {
                     isSearching = true
                     searchFocused = true
                 },
-                playPause: { Task { await playback.playPause { await trackIDs(of: selection.album) } } }
+                playPause: {
+                    Task { await playback?.playPause(orPlay: selection.album?.id, from: model) }
+                }
             ))
     }
 
@@ -48,7 +59,7 @@ struct MacLibraryWindow: View {
     private var detail: some View {
         switch section ?? .shelf {
         case .shelf:
-            LibraryShelf(library: library, covers: covers, selection: selection)
+            LibraryShelf(model: model, library: library, covers: covers, selection: selection)
                 .safeAreaInset(edge: .bottom) {
                     if let problem = model.refreshProblem {
                         RefreshNote(model: model, problem: problem)
@@ -77,12 +88,6 @@ struct MacLibraryWindow: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Palette.background)
             .navigationTitle(title)
-    }
-
-    /// The album's tracks, for Space with nothing loaded.
-    private func trackIDs(of album: ShelfAlbum?) async -> [String] {
-        guard let album, let server = model.library else { return [] }
-        return (try? await server.tracks(album: album.id).map(\.ratingKey)) ?? []
     }
 }
 

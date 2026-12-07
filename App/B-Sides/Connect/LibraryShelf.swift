@@ -7,10 +7,12 @@ import SwiftUI
 /// A shelf opened from the cache shows before the server answers; its covers keep their coloured
 /// placeholders until the refresh behind it reaches the server.
 struct LibraryShelf: View {
+    let model: ConnectModel
     let library: LoadedLibrary
     let covers: CoverStore
     /// The Mac window's link to the shelf (#22).
     var selection: ShelfSelection?
+    @Environment(\.playback) private var playback
 
     var body: some View {
         // In the order the user chose, remembered across launches (#14).
@@ -19,6 +21,9 @@ struct LibraryShelf: View {
             covers: covers,
             position: BSidesApp.launchPosition,
             fling: BSidesApp.launchFling,
+            onPlay: playback.map { playback in
+                { album in Task { await playback.play(album: album.id, from: model) } }
+            },
             selection: selection
         )
     }
