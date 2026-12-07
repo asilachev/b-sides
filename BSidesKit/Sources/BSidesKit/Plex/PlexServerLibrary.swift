@@ -1,0 +1,176 @@
+import Foundation
+
+/// One Plex server's music over HTTP (#47).
+///
+/// Every request goes through `PlexServerConnection`, so it carries the server's own token as the
+/// `X-Plex-Token` header (never in a URL, where logs and errors could show it), asks for JSON, and
+/// moves to another connection when the current one stops answering. A server that is starting up
+/// throws `PlexError.serverStartingUp` (#6).
+///
+/// Endpoints and parameters follow docs/research.md → Plex API; none has been checked against a
+/// real server yet.
+public struct PlexServerLibrary: PlexLibrary {
+    public let connection: PlexServerConnection
+
+    /// How many rating keys one sweep request asks for: the answers carry only the key, so pages
+    /// can be large.
+    static let keyPageSize = 1000
+    /// How many rating keys one `/library/metadata/{key,key,…}` request names, to keep URLs short.
+    static let metadataBatchSize = 100
+    /// The order every list is paged in: when the item was added, then its key. A list paged by
+    /// title shifts when an album is renamed mid-load, and a resumed load's offsets then skip or
+    /// repeat items; `addedAt` only grows, and the key breaks ties between albums added in one
+    /// scan (#47, from #7's notes).
+    static let stableSort = "addedAt,ratingKey"
+
+    public init(connection: PlexServerConnection) {
+        self.connection = connection
+    }
+
+    // MARK: PlexLibrary
+
+    public func sections() async throws -> [PlexSection] {
+        try await decode(PlexPage<PlexSection>.self, from: "library/sections").items
+    }
+
+    public func artists(section: String, start: Int, size: Int) async throws -> PlexPage<PlexArtist> {
+        try await page(section: section, kind: .artist, filters: [], start: start, size: size)
+    }
+
+    public func albums(section: String, start: Int, size: Int) async throws -> PlexPage<PlexAlbum> {
+        try await page(section: section, kind: .album, filters: [], start: start, size: size)
+    }
+
+    public func tracks(album ratingKey: String) async throws -> [PlexTrack] {
+        let tracks = try await decode(
+            PlexPage<PlexTrack>.self, from: "library/metadata/\(ratingKey)/children"
+        ).items
+        // Plex sends them in order already; sorting keeps the promise if a server doesn't.
+        // `sorted` is stable, so tracks without numbers keep the server's order.
+        return tracks.sorted {
+            ($0.parentIndex ?? 0, $0.index ?? 0) < ($1.parentIndex ?? 0, $1.index ?? 0)
+        }
+    }
+
+    /// The cover through the server's image transcoder, scaled to fill `size` × `size`
+    /// (`minSize=1`) and enlarged when the original is smaller (`upscale=1`), as docs/research.md
+    /// → Plex API → Covers describes.
+    public func cover(_ thumb: String, size: Int) async throws -> Data {
+        try await connection.data(
+            for: "photo/:/transcode",
+            query: [
+                URLQueryItem(name: "url", value: thumb),
+                URLQueryItem(name: "width", value: String(size)),
+                URLQueryItem(name: "height", value: String(size)),
+                URLQueryItem(name: "minSize", value: "1"),
+                URLQueryItem(name: "upscale", value: "1"),
+            ],
+            headers: ["Accept": "image/*"])
+    }
+
+    // MARK: Incremental refresh (#7)
+
+    public func artists(
+        section: String, updatedSince: Int, start: Int, size: Int
+    ) async throws -> PlexPage<PlexArtist> {
+        try await page(
+            section: section, kind: .artist, filters: Self.updated(since: updatedSince),
+            start: start, size: size)
+    }
+
+    public func albums(
+        section: String, updatedSince: Int, start: Int, size: Int
+    ) async throws -> PlexPage<PlexAlbum> {
+        try await page(
+            section: section, kind: .album, filters: Self.updated(since: updatedSince),
+            start: start, size: size)
+    }
+
+    public func ratingKeys(section: String, kind: PlexItemKind) async throws -> [String] {
+        var keys: [String] = []
+        var start = 0
+        while true {
+            let page: PlexPage<RatingKeyOnly> = try await page(
+                section: section, kind: kind,
+                filters: [
+                    // Ask for the key alone and none of the tags: the sweep lists every item,
+                    // so a full answer would be most of the library again. Plex treats these as
+                    // requests, not guarantees (docs/research.md → Plex API → Paging).
+                    URLQueryItem(name: "includeFields", value: "ratingKey"),
+                    URLQueryItem(name: "excludeElements", value: "Genre,Style,Mood,Image,Country"),
+                ],
+                start: start, size: Self.keyPageSize)
+            keys += page.items.map(\.ratingKey)
+            guard page.hasMore, !page.items.isEmpty else { return keys }
+            start = page.offset + page.items.count
+        }
+    }
+
+    public func artists(section: String, ratingKeys: [String]) async throws -> [PlexArtist] {
+        try await metadata(ratingKeys)
+    }
+
+    public func albums(section: String, ratingKeys: [String]) async throws -> [PlexAlbum] {
+        try await metadata(ratingKeys)
+    }
+
+    // MARK: Requests
+
+    /// Only the key, for the sweep.
+    struct RatingKeyOnly: Decodable, Sendable {
+        let ratingKey: String
+    }
+
+    /// `updatedAt>>=` finds what changed since `since`. The cache means "at or after", and Plex's
+    /// docs call `>>=` "after", which may be strict, so it asks from one second earlier: an extra
+    /// second of items costs nothing, a missed one stays stale until the next sweep (#7's notes).
+    static func updated(since: Int) -> [URLQueryItem] {
+        [URLQueryItem(name: "updatedAt>>", value: String(since - 1))]
+    }
+
+    /// One page of a section's artists or albums, in the stable order, with the page in Plex's
+    /// `X-Plex-Container-Start` and `-Size` headers.
+    private func page<Item: Decodable & Sendable>(
+        section: String, kind: PlexItemKind, filters: [URLQueryItem], start: Int, size: Int
+    ) async throws -> PlexPage<Item> {
+        try await decode(
+            PlexPage<Item>.self,
+            from: "library/sections/\(section)/all",
+            query: [
+                URLQueryItem(name: "type", value: String(kind.rawValue)),
+                URLQueryItem(name: "sort", value: Self.stableSort),
+            ] + filters,
+            headers: [
+                "X-Plex-Container-Start": String(max(start, 0)),
+                "X-Plex-Container-Size": String(max(size, 0)),
+            ])
+    }
+
+    /// The items with these keys, in batches. Unknown keys are left out: Plex skips them, and
+    /// answers 404 when it knows none of a batch.
+    private func metadata<Item: Decodable & Sendable>(_ ratingKeys: [String]) async throws -> [Item] {
+        var items: [Item] = []
+        for batchStart in stride(from: 0, to: ratingKeys.count, by: Self.metadataBatchSize) {
+            let batch = ratingKeys[batchStart..<min(batchStart + Self.metadataBatchSize, ratingKeys.count)]
+            let path = "library/metadata/" + batch.joined(separator: ",")
+            do {
+                items += try await decode(PlexPage<Item>.self, from: path).items
+            } catch PlexError.notFound {
+                continue
+            }
+        }
+        return items
+    }
+
+    private func decode<Container: Decodable & Sendable>(
+        _ type: Container.Type, from path: String, query: [URLQueryItem] = [],
+        headers: [String: String] = [:]
+    ) async throws -> Container {
+        let data = try await connection.data(for: path, query: query, headers: headers)
+        do {
+            return try JSONDecoder().decode(PlexResponse<Container>.self, from: data).mediaContainer
+        } catch {
+            throw PlexError.invalidResponse
+        }
+    }
+}
