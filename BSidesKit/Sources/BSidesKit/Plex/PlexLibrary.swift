@@ -118,9 +118,3 @@ extension PlexLibrary {
         return PlexPage(items: Array(items[lower..<upper]), offset: lower, totalSize: items.count)
     }
 }
-
-/// What can go wrong talking to Plex, in terms the app can explain.
-public enum PlexError: Error, Equatable, Sendable {
-    /// Nothing at this path, such as a section or album that was deleted.
-    case notFound(String)
-}
