@@ -120,6 +120,8 @@ struct SettingsView: View {
         }
         #if os(macOS)
             .frame(minWidth: 420, minHeight: 360)
+        #else
+            .presentationDetents([.medium, .large])
         #endif
     }
 }

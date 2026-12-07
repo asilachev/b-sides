@@ -4,7 +4,7 @@ A native iPhone and Mac player for the music on your own Plex server, browsed as
 sleeves: the album in the middle stands spine-on, and the ones beside it turn their covers toward
 it.
 
-**Status:** early. The app launches on the iPhone and the Mac with a placeholder shelf; the build
+**Status:** early. The app signs in with plex.tv, loads a music library and opens the shelf; the build
 order is in [docs/plan.md](docs/plan.md).
 Screenshots come with the app (#26, #27).
 
@@ -19,7 +19,10 @@ simulator and for the Mac.
 scripts/check
 ```
 
-To run it, open `App/B-Sides.xcodeproj` in Xcode and pick an iPhone simulator or My Mac.
+To run it, open `App/B-Sides.xcodeproj` in Xcode and pick an iPhone simulator or My Mac. The
+first screen signs in with plex.tv, then lists your servers and their music libraries; "Try the
+Demo" opens a made-up library with no account. On the Mac, signing in needs a build signed with a
+development team, because the token lives in the Keychain (#61).
 
 ## Privacy
 
