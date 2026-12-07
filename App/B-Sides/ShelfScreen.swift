@@ -16,9 +16,22 @@ struct ShelfScreen: View {
     /// Plays the album in the middle (#43).
     let onPlay: ((ShelfAlbum) -> Void)?
 
+    /// What the Mac window shares with the shelf: the album in the middle, for the inspector,
+    /// and the search field's text (#22). `nil` on the iPhone.
+    let selection: ShelfSelection?
+
     @State private var scroll: ShelfScroll
     /// The album in the middle when the sort changed, to keep it there in the new order.
     @State private var keepInMiddle: String?
+    #if os(macOS)
+    /// The pointer over the shelf, for the hover tip (#22).
+    @State private var pointer: CGPoint?
+    /// A trackpad scroll under way.
+    @State private var wheel: ShelfWheel?
+    /// A smooth-scrolling mouse's deltas, until they add up to a record.
+    @State private var wheelNotches = 0.0
+    @FocusState private var isFocused: Bool
+    #endif
 
     /// - Parameters:
     ///   - position: the album in the middle at first.
@@ -28,13 +41,15 @@ struct ShelfScreen: View {
     ///   - onPlay: what the Play button under the shelf does; no button without it.
     init(
         albums: [ShelfAlbum], covers: CoverStore, order: Binding<AlbumOrder>, index: ShelfIndex?,
-        position: Double = 0, fling: Double = 0, onPlay: ((ShelfAlbum) -> Void)? = nil
+        position: Double = 0, fling: Double = 0, onPlay: ((ShelfAlbum) -> Void)? = nil,
+        selection: ShelfSelection? = nil
     ) {
         self.albums = albums
         self.covers = covers
         _order = order
         self.index = index
         self.onPlay = onPlay
+        self.selection = selection
         launchFling = fling
         let last = Double(max(albums.count - 1, 0))
         _scroll = State(initialValue: ShelfScroll(mode: .resting(min(max(position, 0), last))))
@@ -59,6 +74,13 @@ struct ShelfScreen: View {
                 scroll.mode = .resting(Double(index))
             }
             keepInMiddle = nil
+        }
+        .onChange(of: selection?.search) {
+            // Rolls to the best match as the user types (#22); the full search is #21.
+            let rows = albums.map { (artist: $0.artist, title: $0.title) }
+            if let search = selection?.search, let match = ShelfSearch.bestMatch(search, in: rows) {
+                jump(toAlbum: match)
+            }
         }
         #if DEBUG
         .task {
@@ -114,13 +136,16 @@ struct ShelfScreen: View {
                     }
                 }
                 .frame(height: layout.barHeight, alignment: .top)
-                if let selected {
+                if let selected, selection?.showsCaption ?? true {
                     PortraitCaption(album: selected)
                     if let onPlay {
                         ShelfPlayButton(album: selected, play: onPlay)
                     }
                 }
                 Spacer(minLength: 0)
+            }
+            .onChange(of: selected?.id, initial: true) {
+                if let selection, selection.album?.id != selected?.id { selection.album = selected }
             }
         case .landscape:
             VStack(spacing: 0) {
@@ -216,10 +241,18 @@ struct ShelfScreen: View {
                 .offset(y: h / 2 + 9.5)
         }
         .frame(width: width, height: height)
+        #if os(macOS)
+        .overlay(alignment: .topLeading) {
+            hoverTip(geometry: geometry, position: position, width: width, height: height)
+        }
+        #endif
         .contentShape(Rectangle())
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { value in
+                    #if os(macOS)
+                    isFocused = true
+                    #endif
                     let start: Double
                     if case .dragging(let from, _) = scroll.mode {
                         start = from
@@ -233,11 +266,46 @@ struct ShelfScreen: View {
                     scroll.mode = .dragging(start: start, current: current)
                 }
                 .onEnded { value in
+                    #if os(macOS)
+                    // A click on a record that isn't in the middle rolls it there (#22).
+                    if abs(value.translation.width) < 3, abs(value.translation.height) < 3,
+                        let hit = record(at: value.startLocation, geometry: geometry, width: width, height: height),
+                        hit != ShelfScroll.index(of: scroll.position(at: .now), count: albums.count)
+                    {
+                        jump(toAlbum: hit)
+                        return
+                    }
+                    #endif
                     let from = scroll.position(at: .now)
                     let velocity = -value.velocity.width / pointsPerRecord
                     scroll.mode = .flinging(ShelfFling(from: from, velocity: velocity, count: albums.count), start: .now)
                 }
         )
+        #if os(macOS)
+        .onContinuousHover { phase in
+            switch phase {
+            case .active(let location): pointer = location
+            case .ended: pointer = nil
+            }
+        }
+        .background {
+            ScrollWheelMonitor { event in
+                scrolled(event, pointsPerRecord: pointsPerRecord)
+            }
+        }
+        .focusable()
+        .focused($isFocused)
+        .focusEffectDisabled()
+        .onKeyPress(.leftArrow) {
+            roll(by: -1)
+            return .handled
+        }
+        .onKeyPress(.rightArrow) {
+            roll(by: 1)
+            return .handled
+        }
+        .onAppear { isFocused = true }
+        #endif
         .accessibilityElement()
         .accessibilityLabel("Shelf")
         .accessibilityValue(accessibilityValue(at: position))
@@ -247,6 +315,81 @@ struct ShelfScreen: View {
             scroll.mode = .resting(Double(min(max(next, 0), max(albums.count - 1, 0))))
         }
     }
+
+    #if os(macOS)
+    /// The album under the pointer, in a dark tip beside it (frame `Mac · Shelf` → Mac Hover Tip):
+    /// its title, then the artist, the year and what a click or Space does. Hidden while the
+    /// shelf is dragged.
+    @ViewBuilder
+    private func hoverTip(geometry: ShelfGeometry, position: Double, width: Double, height: Double) -> some View {
+        if let pointer, !scroll.isDragging,
+            let hit = record(at: pointer, geometry: geometry, width: width, height: height, position: position)
+        {
+            let isMiddle = hit == ShelfScroll.index(of: position, count: albums.count)
+            ShelfHoverTip(album: albums[hit], isMiddle: isMiddle)
+                .fixedSize()
+                // 18 pt right of and 14 pt below the pointer, as in the frame; to its left near
+                // the right edge, so it stays in the window.
+                .alignmentGuide(.leading) { tip in
+                    pointer.x + 18 + tip.width > width ? -(pointer.x - 18 - tip.width) : -(pointer.x + 18)
+                }
+                .alignmentGuide(.top) { _ in -(pointer.y + 14) }
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// The record under `point`, in the shelf's own coordinates.
+    private func record(
+        at point: CGPoint, geometry: ShelfGeometry, width: Double, height: Double, position: Double? = nil
+    ) -> Int? {
+        geometry.record(
+            atX: point.x - width / 2, y: point.y - height / 2,
+            position: position ?? scroll.position(at: .now), count: albums.count,
+            reach: geometry.reach(inWidth: width))
+    }
+
+    /// Rolls one record per arrow key or wheel notch, on from where a roll under way is heading.
+    private func roll(by step: Int) {
+        let target = ShelfStep.target(
+            from: scroll.position(at: .now), pending: scroll.motionEnd?.target, by: step, count: albums.count)
+        jump(toAlbum: Int(target))
+    }
+
+    /// A scroll over the shelf: a trackpad drags and flings it, a mouse wheel steps a record a
+    /// notch. Returns whether the shelf took the event.
+    private func scrolled(_ event: ScrollWheelMonitor.Event, pointsPerRecord: Double) -> Bool {
+        guard !albums.isEmpty else { return false }
+        if event.isMomentum { return true }
+        switch event.phase {
+        case .began:
+            wheel = ShelfWheel(from: scroll.position(at: .now))
+            fallthrough
+        case .changed:
+            guard var current = wheel else { return true }
+            let position = current.scroll(
+                by: event.delta, at: event.time, pointsPerRecord: pointsPerRecord, count: albums.count)
+            wheel = current
+            scroll.mode = .dragging(start: current.start, current: position)
+        case .ended:
+            guard let current = wheel else { return true }
+            let fling = current.release(at: event.time, pointsPerRecord: pointsPerRecord, count: albums.count)
+            scroll.mode = .flinging(fling, start: .now)
+            wheel = nil
+        case .none:
+            if event.isPrecise {
+                // A smooth-scrolling mouse: a record for every 40 pt of deltas.
+                wheelNotches += event.delta
+                guard abs(wheelNotches) >= 40 else { return true }
+                roll(by: ShelfStep.notch(wheelNotches))
+                wheelNotches = 0
+            } else {
+                let step = ShelfStep.notch(event.delta)
+                if step != 0 { roll(by: step) }
+            }
+        }
+        return true
+    }
+    #endif
 
     private func accessibilityValue(at position: Double) -> String {
         guard !albums.isEmpty else { return "Empty" }
@@ -266,6 +409,10 @@ struct ShelfScroll {
     }
 
     var mode: Mode
+
+    var isDragging: Bool {
+        if case .dragging = mode { true } else { false }
+    }
 
     /// Whether the shelf moves on its own, so the timeline has to tick.
     var isMoving: Bool { motionStart != nil }

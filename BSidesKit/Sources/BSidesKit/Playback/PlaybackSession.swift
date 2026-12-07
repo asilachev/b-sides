@@ -142,13 +142,16 @@ public final class PlaybackSession {
 
     // MARK: Playing
 
-    /// Plays an album from its first track. Its tracks come from `library`, the server's or the
-    /// demo's; the catalog keeps them so each track starts without another request.
-    public func play(album: String, from library: any PlexLibrary) async throws {
+    /// Plays an album from its first track, or from the track `startingAt` names, as when the
+    /// Mac's inspector plays a track from the list (#22); the rest of the album follows. Its
+    /// tracks come from `library`, the server's or the demo's; the catalog keeps them so each
+    /// track starts without another request. A track the album doesn't have plays from the top.
+    public func play(album: String, from library: any PlexLibrary, startingAt track: String? = nil) async throws {
         let tracks = try await library.tracks(album: album)
         guard !tracks.isEmpty else { return }
         await catalog.remember(tracks.map(TrackInfo.init))
-        await player.play(tracks.map(\.ratingKey))
+        let index = track.flatMap { key in tracks.firstIndex { $0.ratingKey == key } } ?? 0
+        await player.play(tracks.map(\.ratingKey), startingAt: index)
     }
 
     /// Sends the reports that waited, such as when the network or the app comes back.

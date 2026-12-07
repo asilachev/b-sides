@@ -98,11 +98,12 @@ final class AppPlayback {
 
     // MARK: Playing
 
-    /// Plays the album from its first track, its tracks from the library on the shelf.
-    func play(album id: String, from model: ConnectModel) async {
+    /// Plays the album from its first track, or from `track` (the Mac inspector's track list,
+    /// #22), its tracks from the library on the shelf.
+    func play(album id: String, from model: ConnectModel, startingAt track: String? = nil) async {
         guard let library = model.library else { return }
         do {
-            try await session.play(album: id, from: library)
+            try await session.play(album: id, from: library, startingAt: track)
         } catch {
             Self.logger.error("Couldn't list an album's tracks: \(PlexToken.redacting("\(error)"), privacy: .public)")
         }

@@ -196,4 +196,32 @@ struct PlaybackSessionTests {
         #expect(session.player.status == .playing)
         #expect(await session.catalog.info(for: tracks[0].ratingKey)?.title == tracks[0].title)
     }
+
+    @Test("Play from a track queues the whole album and starts at that track")
+    func playAlbumFromTrack() async throws {
+        let library = DemoPlexLibrary()
+        let album = try #require(library.allAlbums.first)
+        let tracks = try await library.tracks(album: album.ratingKey)
+        try #require(tracks.count > 2)
+        let session = makeSession()
+        await session.open(.demo(PlayerTests.FakeSource()))
+
+        try await session.play(album: album.ratingKey, from: library, startingAt: tracks[2].ratingKey)
+
+        #expect(session.player.queue.source.map(\.item) == tracks.map(\.ratingKey))
+        #expect(session.player.queue.current?.item == tracks[2].ratingKey)
+    }
+
+    @Test("Play from a track the album doesn't have starts at its first track")
+    func playAlbumFromUnknownTrack() async throws {
+        let library = DemoPlexLibrary()
+        let album = try #require(library.allAlbums.first)
+        let tracks = try await library.tracks(album: album.ratingKey)
+        let session = makeSession()
+        await session.open(.demo(PlayerTests.FakeSource()))
+
+        try await session.play(album: album.ratingKey, from: library, startingAt: "no-such-track")
+
+        #expect(session.player.queue.current?.item == tracks.first?.ratingKey)
+    }
 }

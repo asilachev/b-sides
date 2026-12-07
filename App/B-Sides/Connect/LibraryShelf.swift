@@ -2,15 +2,17 @@ import BSidesKit
 import Foundation
 import SwiftUI
 
-/// The loaded library on the shelf (#13), its covers from the library the model connected to.
+/// The loaded library on the shelf (#13), with the covers `ReadyView` keeps for it.
 ///
 /// A shelf opened from the cache shows before the server answers; its covers keep their coloured
 /// placeholders until the refresh behind it reaches the server.
 struct LibraryShelf: View {
     let model: ConnectModel
     let library: LoadedLibrary
+    let covers: CoverStore
+    /// The Mac window's link to the shelf (#22).
+    var selection: ShelfSelection?
     @Environment(\.playback) private var playback
-    @State private var covers = CoverStore(cache: CoverCache(library: UnreachableLibrary(), directory: nil))
 
     var body: some View {
         // In the order the user chose, remembered across launches (#14).
@@ -21,13 +23,9 @@ struct LibraryShelf: View {
             fling: BSidesApp.launchFling,
             onPlay: playback.map { playback in
                 { album in Task { await playback.play(album: album.id, from: model) } }
-            }
+            },
+            selection: selection
         )
-        .task(id: model.libraryGeneration) {
-            // Covers live in one folder per server; the demo's in its own (#8).
-            let server = library.isDemo ? "demo" : model.choice?.serverID ?? "_"
-            covers = CoverStore(library: model.library ?? UnreachableLibrary(), server: server)
-        }
     }
 }
 

@@ -2,25 +2,31 @@ import BSidesKit
 import SwiftUI
 
 /// The shelf of the loaded library, with the settings button and a note when a refresh behind it
-/// failed (#55).
+/// failed (#55). On the Mac, the library window with its sidebar and inspector (#22).
 struct ReadyView: View {
     let model: ConnectModel
     let library: LoadedLibrary
-    @Environment(\.playback) private var playback
     @State private var showsSettings = Self.launchSettings
+    @State private var covers = CoverStore(cache: CoverCache(library: UnreachableLibrary(), directory: nil))
 
     var body: some View {
+        content
+            .task(id: model.libraryGeneration) {
+                // Covers live in one folder per server; the demo's in its own (#8).
+                let server = library.isDemo ? "demo" : model.choice?.serverID ?? "_"
+                covers = CoverStore(library: model.library ?? UnreachableLibrary(), server: server)
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        #if os(macOS)
+        // The settings live in the app's Settings window (⌘,) on the Mac.
+        MacLibraryWindow(model: model, library: library, covers: covers)
+        #else
         NavigationStack {
-            LibraryShelf(model: model, library: library)
+            LibraryShelf(model: model, library: library, covers: covers)
                 .toolbar {
-                    #if os(macOS)
-                        // A small transport until the Mac window's mini player (#22).
-                        if let playback {
-                            ToolbarItem(placement: .navigation) {
-                                ToolbarTransport(player: playback.player)
-                            }
-                        }
-                    #endif
                     ToolbarItem(placement: .primaryAction) {
                         Button("Settings", systemImage: "gearshape") { showsSettings = true }
                     }
@@ -34,6 +40,7 @@ struct ReadyView: View {
         .sheet(isPresented: $showsSettings) {
             SettingsView(model: model, library: library)
         }
+        #endif
     }
 
     /// `-BSidesSettings YES` opens the settings sheet in a debug build, for screenshots: the
@@ -69,68 +76,80 @@ struct RefreshNote: View {
     }
 }
 
-/// The account, the library and sign-out.
+/// The account, the library and sign-out, in a sheet on the iPhone.
 struct SettingsView: View {
     let model: ConnectModel
     let library: LoadedLibrary
     @Environment(\.dismiss) private var dismiss
-    @State private var confirmsSignOut = false
 
     var body: some View {
         NavigationStack {
-            Form {
-                if library.isDemo {
-                    Section {
-                        LabeledContent("Library", value: "Demo Library")
-                        Button("Leave the Demo") {
-                            dismiss()
-                            model.leaveDemo()
-                        }
-                    } footer: {
-                        Text("Made-up artists and albums, to look around without a Plex account.")
-                    }
-                } else {
-                    Section("Plex") {
-                        LabeledContent("Account", value: "Signed in with plex.tv")
-                        if let server = library.serverName {
-                            LabeledContent("Server", value: server)
-                        }
-                        LabeledContent("Library", value: library.title)
-                        LabeledContent("Albums", value: library.albums.count.formatted())
-                        Button("Choose Another Library") {
-                            dismiss()
-                            Task { await model.chooseAnotherLibrary() }
-                        }
-                    }
-                    Section {
-                        Button("Sign Out", role: .destructive) { confirmsSignOut = true }
-                    } footer: {
-                        Text("Signing out removes your Plex sign-in and the library saved on this device.")
+            SettingsForm(model: model, library: library) { dismiss() }
+                .navigationTitle("Settings")
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
                     }
                 }
-            }
-            .formStyle(.grouped)
-            .navigationTitle("Settings")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
-            .confirmationDialog(
-                "Sign out of Plex?", isPresented: $confirmsSignOut, titleVisibility: .visible
-            ) {
-                Button("Sign Out", role: .destructive) {
-                    dismiss()
-                    Task { await model.signOut() }
-                }
-            } message: {
-                Text("The library saved on this device is removed too.")
-            }
         }
         #if os(macOS)
             .frame(minWidth: 420, minHeight: 360)
         #else
             .presentationDetents([.medium, .large])
         #endif
+    }
+}
+
+/// The settings themselves: the sheet's on the iPhone, the Settings window's on the Mac (#22).
+struct SettingsForm: View {
+    let model: ConnectModel
+    let library: LoadedLibrary
+    /// Closes the sheet or the window before an action that leaves the library.
+    let close: () -> Void
+    @State private var confirmsSignOut = false
+
+    var body: some View {
+        Form {
+            if library.isDemo {
+                Section {
+                    LabeledContent("Library", value: "Demo Library")
+                    Button("Leave the Demo") {
+                        close()
+                        model.leaveDemo()
+                    }
+                } footer: {
+                    Text("Made-up artists and albums, to look around without a Plex account.")
+                }
+            } else {
+                Section("Plex") {
+                    LabeledContent("Account", value: "Signed in with plex.tv")
+                    if let server = library.serverName {
+                        LabeledContent("Server", value: server)
+                    }
+                    LabeledContent("Library", value: library.title)
+                    LabeledContent("Albums", value: library.albums.count.formatted())
+                    Button("Choose Another Library") {
+                        close()
+                        Task { await model.chooseAnotherLibrary() }
+                    }
+                }
+                Section {
+                    Button("Sign Out", role: .destructive) { confirmsSignOut = true }
+                } footer: {
+                    Text("Signing out removes your Plex sign-in and the library saved on this device.")
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .confirmationDialog(
+            "Sign out of Plex?", isPresented: $confirmsSignOut, titleVisibility: .visible
+        ) {
+            Button("Sign Out", role: .destructive) {
+                close()
+                Task { await model.signOut() }
+            }
+        } message: {
+            Text("The library saved on this device is removed too.")
+        }
     }
 }
