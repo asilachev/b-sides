@@ -86,7 +86,7 @@ struct PlexServerLibraryTests {
         #expect(page.items.first?.genres == [PlexTag(tag: "Folk")])
         #expect(page.offset == 0 && page.totalSize == 3 && page.hasMore)
         let request = try Self.last(network, to: url)
-        #expect(request.url?.absoluteString == url + "?type=9&sort=addedAt%2CratingKey")
+        #expect(request.url?.absoluteString == url + "?type=9&sort=addedAt")
         #expect(request.value(forHTTPHeaderField: "X-Plex-Container-Start") == "0")
         #expect(request.value(forHTTPHeaderField: "X-Plex-Container-Size") == "2")
         #expect(request.value(forHTTPHeaderField: "X-Plex-Token") == DemoServer.serverToken)
@@ -103,7 +103,7 @@ struct PlexServerLibraryTests {
 
         #expect(page.items.map(\.titleSort) == ["Quiet Orchard"])
         let request = try Self.last(network, to: url)
-        #expect(request.url?.absoluteString == url + "?type=8&sort=addedAt%2CratingKey")
+        #expect(request.url?.absoluteString == url + "?type=8&sort=addedAt")
         #expect(request.value(forHTTPHeaderField: "X-Plex-Container-Start") == "50")
         #expect(request.value(forHTTPHeaderField: "X-Plex-Container-Size") == "25")
     }
@@ -118,14 +118,14 @@ struct PlexServerLibraryTests {
         _ = try await library.albums(section: "3", updatedSince: 1_700_000_000, start: 0, size: 100)
         #expect(
             try Self.last(network, to: url).url?.absoluteString
-                == url + "?type=9&sort=addedAt%2CratingKey&updatedAt%3E%3E=1699999999")
+                == url + "?type=9&sort=addedAt&updatedAt%3E%3E=1699999999")
 
         network.route(url, .json(200, Self.artists))
         _ = try await library.artists(section: "3", updatedSince: 1_700_000_000, start: 100, size: 100)
         let request = try Self.last(network, to: url)
         #expect(
             request.url?.absoluteString
-                == url + "?type=8&sort=addedAt%2CratingKey&updatedAt%3E%3E=1699999999")
+                == url + "?type=8&sort=addedAt&updatedAt%3E%3E=1699999999")
         #expect(request.value(forHTTPHeaderField: "X-Plex-Container-Start") == "100")
     }
 
@@ -150,7 +150,7 @@ struct PlexServerLibraryTests {
         #expect(sweep.allSatisfy { $0.value(forHTTPHeaderField: "X-Plex-Container-Size") == "1000" })
         #expect(
             sweep.first?.url?.absoluteString
-                == url + "?type=9&sort=addedAt%2CratingKey&includeFields=ratingKey"
+                == url + "?type=9&sort=addedAt&includeFields=ratingKey"
                 + "&excludeElements=Genre%2CStyle%2CMood%2CImage%2CCountry")
     }
 
@@ -248,7 +248,7 @@ struct PlexServerLibraryTests {
         #expect(request.value(forHTTPHeaderField: "X-Plex-Container-Start") == "2")
         #expect(
             request.url?.absoluteString
-                == DemoServer.remote + "/library/sections/3/all?type=9&sort=addedAt%2CratingKey")
+                == DemoServer.remote + "/library/sections/3/all?type=9&sort=addedAt")
         #expect(request.value(forHTTPHeaderField: "X-Plex-Token") == DemoServer.serverToken)
     }
 

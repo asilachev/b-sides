@@ -17,11 +17,12 @@ public struct PlexServerLibrary: PlexLibrary {
     static let keyPageSize = 1000
     /// How many rating keys one `/library/metadata/{key,key,…}` request names, to keep URLs short.
     static let metadataBatchSize = 100
-    /// The order every list is paged in: when the item was added, then its key. A list paged by
-    /// title shifts when an album is renamed mid-load, and a resumed load's offsets then skip or
-    /// repeat items; `addedAt` only grows, and the key breaks ties between albums added in one
-    /// scan (#47, from #7's notes).
-    static let stableSort = "addedAt,ratingKey"
+    /// The order every list is paged in: when the item was added. A list paged by title shifts
+    /// when an album is renamed mid-load, and a resumed load's offsets then skip or repeat items;
+    /// `addedAt` only grows (#47, from #7's notes). Plex documents `addedAt` as a sort field but
+    /// not `ratingKey`, and a field it rejects would fail every list, so ties between albums added
+    /// in one scan aren't broken here: the deletion sweep fetches anything a page boundary skipped.
+    static let stableSort = "addedAt"
 
     public init(connection: PlexServerConnection) {
         self.connection = connection
