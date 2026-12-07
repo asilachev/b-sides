@@ -9,7 +9,7 @@ import Testing
 struct PlexStreamTests {
     let server = PlexStream.Server(
         url: URL(string: "https://192-0-2-1.demo.plex.direct:32400")!,
-        token: "demo-token-5f2c", clientIdentifier: "demo-client"
+        token: PlexToken("demo-token-5f2c"), clientIdentifier: "demo-client"
     )
 
     private func stream(container: String?, codec: String?) -> PlexStream {
@@ -60,7 +60,7 @@ struct PlexStreamTests {
     @Test("A server behind a proxy path keeps its path")
     func proxyPath() {
         let proxied = PlexStream.Server(
-            url: URL(string: "https://demo.example/plex/")!, token: "t", clientIdentifier: "c"
+            url: URL(string: "https://demo.example/plex/")!, token: PlexToken("t"), clientIdentifier: "c"
         )
         let url = PlexStream.directURL(
             part: .init(key: "/library/parts/1/2/file.mp3", container: "mp3", audioCodec: "mp3"),
@@ -84,6 +84,21 @@ struct PlexStreamTests {
         // The profile's own `&` and `=` must stay inside its value.
         #expect(query["X-Plex-Client-Profile-Extra"]?.contains("audioCodec=aac") == true)
         #expect(query["context"] == nil)
+    }
+
+    @Test("A track's first media and part decide its stream")
+    func partFromTrack() throws {
+        let json = """
+            {"ratingKey": "301", "title": "Harbour Lights", "Media": [{"container": "flac",
+            "audioCodec": "flac", "Part": [{"key": "/library/parts/301/1/file.flac"}]}]}
+            """
+        let track = try JSONDecoder().decode(PlexTrack.self, from: Data(json.utf8))
+        let part = try #require(PlexStream.Part(track))
+        #expect(part == .init(key: "/library/parts/301/1/file.flac", container: "flac", audioCodec: "flac"))
+        let bare = try JSONDecoder().decode(
+            PlexTrack.self, from: Data(#"{"ratingKey": "302", "title": "Silent"}"#.utf8)
+        )
+        #expect(PlexStream.Part(bare) == nil)
     }
 
     @Test("Redaction hides the token wherever it appears")

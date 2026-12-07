@@ -31,6 +31,16 @@ public enum PlexStream: Hashable, Sendable {
             self.container = container
             self.audioCodec = audioCodec
         }
+
+        /// The first part of the track's first media, as Plex lists them; `nil` when the track
+        /// has no file.
+        public init?(_ track: PlexTrack) {
+            guard let media = track.media.first, let part = media.parts.first else { return nil }
+            self.init(
+                key: part.key, container: part.container ?? media.container,
+                audioCodec: media.audioCodec
+            )
+        }
     }
 
     /// The server to stream from and who is asking.
@@ -39,11 +49,11 @@ public enum PlexStream: Hashable, Sendable {
         public let url: URL
         /// The server's access token. It goes in the stream URL's query, since AVFoundation
         /// can't add headers to a plain URL.
-        public let token: String
+        public let token: PlexToken
         /// `X-Plex-Client-Identifier`: this install's id, which the transcoder requires.
         public let clientIdentifier: String
 
-        public init(url: URL, token: String, clientIdentifier: String) {
+        public init(url: URL, token: PlexToken, clientIdentifier: String) {
             self.url = url
             self.token = token
             self.clientIdentifier = clientIdentifier
@@ -79,7 +89,7 @@ public enum PlexStream: Hashable, Sendable {
 
     /// `<server><Part.key>?X-Plex-Token=<token>`.
     static func directURL(part: Part, server: Server) -> URL {
-        url(server: server, path: part.key, query: [("X-Plex-Token", server.token)])
+        url(server: server, path: part.key, query: [("X-Plex-Token", server.token.value)])
     }
 
     /// `<server>/music/:/transcode/universal/start.m3u8?…`, asking for HLS with AAC.
@@ -108,7 +118,7 @@ public enum PlexStream: Hashable, Sendable {
                 ("X-Plex-Client-Identifier", server.clientIdentifier),
                 ("X-Plex-Product", "B-Sides"),
                 ("X-Plex-Client-Profile-Extra", profile),
-                ("X-Plex-Token", server.token),
+                ("X-Plex-Token", server.token.value),
             ]
         )
     }
@@ -140,9 +150,10 @@ public enum PlexStream: Hashable, Sendable {
     }
 }
 
-/// Keeps the Plex token out of logs and error text (AGENTS.md → Ground rules: the token never
-/// goes in logs or crash text).
-public enum PlexToken {
+/// Keeps the Plex token out of logs and error text when it rides in a URL, where `PlexToken`'s
+/// own placeholder can't help (AGENTS.md → Ground rules: the token never goes in logs or crash
+/// text).
+extension PlexToken {
     /// `text` with the value of every `X-Plex-Token` query parameter replaced.
     public static func redacting(_ text: String) -> String {
         // The name, and `=` or its encoded form, then the value up to the next separator.
