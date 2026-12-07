@@ -4,22 +4,33 @@ import SwiftUI
 /// The Shelf tab: the title, the shelf and the selected album below it, laid out as the design's
 /// frames `02 Shelf` (iPhone portrait), `03 Shelf · landscape` and `Mac · Shelf` (#13).
 ///
-/// The A–Z bar (#14), tap-to-turn (#15), the sort and shuffle buttons and the album's actions
-/// come with their own issues; their places are left free.
+/// The sort control and the A–Z index come from #14; tap-to-turn (#15), shuffle and the album's
+/// actions come with their own issues, and their places are left free.
 struct ShelfScreen: View {
     let albums: [ShelfAlbum]
     let covers: CoverStore
+    /// The shelf's order; `SortedShelf` sorts `albums` by it.
+    @Binding var order: AlbumOrder
+    /// The A–Z index, for an A–Z shelf; `nil` hides the bar and the letters.
+    let index: ShelfIndex?
 
     @State private var scroll: ShelfScroll
+    /// The album in the middle when the sort changed, to keep it there in the new order.
+    @State private var keepInMiddle: String?
 
     /// - Parameters:
     ///   - position: the album in the middle at first.
     ///   - fling: a speed in records a second to roll at two seconds after launch, as if
     ///     flung: debug builds use it to show a fling, since the simulator can't be swiped from
     ///     a script.
-    init(albums: [ShelfAlbum], covers: CoverStore, position: Double = 0, fling: Double = 0) {
+    init(
+        albums: [ShelfAlbum], covers: CoverStore, order: Binding<AlbumOrder>, index: ShelfIndex?,
+        position: Double = 0, fling: Double = 0
+    ) {
         self.albums = albums
         self.covers = covers
+        _order = order
+        self.index = index
         launchFling = fling
         let last = Double(max(albums.count - 1, 0))
         _scroll = State(initialValue: ShelfScroll(mode: .resting(min(max(position, 0), last))))
@@ -31,28 +42,44 @@ struct ShelfScreen: View {
         GeometryReader { proxy in
             let layout = ShelfLayout(size: proxy.size)
             let geometry = ShelfGeometry(recordHeight: layout.recordHeight, falloff: layout.falloff)
-            TimelineView(.animation(paused: !scroll.isFlinging)) { context in
+            TimelineView(.animation(paused: !scroll.isMoving)) { context in
                 let position = scroll.position(at: context.date)
                 content(layout: layout, geometry: geometry, position: position, size: proxy.size)
             }
         }
         .background(Palette.background.ignoresSafeArea())
         .environment(\.colorScheme, .light)
+        .onChange(of: order) {
+            // The album that was in the middle stays there, wherever the new order files it.
+            if let id = keepInMiddle, let index = albums.firstIndex(where: { $0.id == id }) {
+                scroll.mode = .resting(Double(index))
+            }
+            keepInMiddle = nil
+        }
+        #if DEBUG
+        .task {
+            // `-BSidesJumpLetter <letter>` in a debug build jumps two seconds after launch, as a
+            // tap on the A–Z bar would: the simulator can't be tapped from a script.
+            guard let letter = UserDefaults.standard.string(forKey: "BSidesJumpLetter") else { return }
+            try? await Task.sleep(for: .seconds(2))
+            jump(to: letter)
+        }
+        #endif
         .task {
             guard launchFling != 0 else { return }
             try? await Task.sleep(for: .seconds(2))
             let from = scroll.position(at: .now)
             scroll.mode = .flinging(ShelfFling(from: from, velocity: launchFling, count: albums.count), start: .now)
         }
-        .task(id: scroll.flingStart) {
-            // Puts the shelf to rest when a fling is over, so the timeline stops ticking.
-            guard case .flinging(let fling, let start) = scroll.mode else { return }
-            let left = fling.duration - Date.now.timeIntervalSince(start)
+        .task(id: scroll.motionStart) {
+            // Puts the shelf to rest when a fling or a jump is over, so the timeline stops ticking.
+            guard let start = scroll.motionStart, let end = scroll.motionEnd else { return }
+            let left = end.duration - Date.now.timeIntervalSince(start)
             if left > 0 {
                 try? await Task.sleep(for: .seconds(left))
             }
-            if case .flinging(_, let current) = scroll.mode, current == start {
-                scroll.mode = .resting(fling.target)
+            if scroll.motionStart == start {
+                scroll.mode = .resting(end.target)
             }
         }
     }
@@ -63,13 +90,26 @@ struct ShelfScreen: View {
         switch layout.kind {
         case .portrait:
             VStack(spacing: 0) {
-                header
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 6)
+                HStack(alignment: .bottom) {
+                    header
+                    Spacer(minLength: 12)
+                    sortControl
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 6)
                 shelf(geometry: geometry, position: position, height: layout.shelfHeight, width: size.width)
-                // The A–Z bar's row (#14).
-                Color.clear.frame(height: layout.barHeight)
+                // The A–Z bar's row, under the shelf as in the frame; empty when the shelf isn't
+                // A–Z, so the caption stays put.
+                VStack {
+                    if let index {
+                        ShelfAZBar(index: index, current: index.letter(at: selectedIndex(at: position))) { letter in
+                            jump(to: letter)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 9)
+                    }
+                }
+                .frame(height: layout.barHeight, alignment: .top)
                 if let selected {
                     PortraitCaption(album: selected)
                 }
@@ -78,7 +118,7 @@ struct ShelfScreen: View {
         case .landscape:
             VStack(spacing: 0) {
                 Color.clear.frame(height: 40)
-                shelf(geometry: geometry, position: position, height: layout.shelfHeight, width: size.width)
+                shelf(geometry: geometry, position: position, height: layout.shelfHeight, width: size.width, spineLetters: true)
                 if let selected {
                     LandscapeCaption(album: selected)
                         .frame(height: 25)
@@ -86,12 +126,58 @@ struct ShelfScreen: View {
                 Spacer(minLength: 0)
             }
             .ignoresSafeArea(edges: .horizontal)
+            .overlay(alignment: .topLeading) {
+                // The sort chips over the shelf's top-left corner (frame `03 Shelf · landscape`).
+                ShelfSortChips(order: sortBinding)
+                    .padding(.top, 12)
+            }
         }
+    }
+
+    /// The sort button in portrait on the iPhone, the chips on the Mac (frames `02 Shelf` and
+    /// `Mac · Shelf`).
+    @ViewBuilder
+    private var sortControl: some View {
+        #if os(macOS)
+        ShelfSortChips(order: sortBinding)
+            .padding(.bottom, 4)
+        #else
+        ShelfSortButton(order: sortBinding)
+            .padding(.bottom, 4)
+        #endif
+    }
+
+    /// The order, noting the album in the middle before it changes, to keep it there.
+    private var sortBinding: Binding<AlbumOrder> {
+        Binding {
+            order
+        } set: { newOrder in
+            guard newOrder != order else { return }
+            if !albums.isEmpty {
+                keepInMiddle = albums[selectedIndex(at: scroll.position(at: .now))].id
+            }
+            order = newOrder
+        }
+    }
+
+    private func selectedIndex(at position: Double) -> Int {
+        ShelfScroll.index(of: position, count: albums.count)
+    }
+
+    /// Rolls the shelf to the first album of `letter` (docs/design.md → The shelf → The A–Z index).
+    private func jump(to letter: String) {
+        guard let target = index?.target(for: letter) else { return }
+        jump(toAlbum: target)
+    }
+
+    private func jump(toAlbum target: Int) {
+        let from = scroll.position(at: .now)
+        scroll.mode = .jumping(ShelfJump(from: from, to: Double(target)), start: .now)
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("\(albums.count.formatted()) ALBUMS · A–Z BY ARTIST")
+            Text("\(albums.count.formatted()) ALBUMS · \(order.name.uppercased())")
                 .font(Typeface.mono(9.5, weight: .medium))
                 .tracking(0.8)
                 .foregroundStyle(Palette.ink3)
@@ -102,11 +188,20 @@ struct ShelfScreen: View {
         }
     }
 
-    private func shelf(geometry: ShelfGeometry, position: Double, height: Double, width: Double) -> some View {
+    /// - Parameter spineLetters: whether the A–Z index shows as letters under the spines, as in
+    ///   landscape on the iPhone; portrait and the Mac have the bar instead.
+    private func shelf(
+        geometry: ShelfGeometry, position: Double, height: Double, width: Double, spineLetters: Bool = false
+    ) -> some View {
         let h = geometry.recordHeight
         let pointsPerRecord = ShelfDrag.pointsPerRecord(geometry)
         return ZStack {
             ShelfView(albums: albums, geometry: geometry, position: position, covers: covers)
+            if let index, spineLetters {
+                ShelfSpineLetters(index: index, geometry: geometry, position: position) { target in
+                    jump(toAlbum: target)
+                }
+            }
             // The accent dot under the middle record, 7 pt below its foot.
             Circle()
                 .fill(Palette.accent)
@@ -159,16 +254,30 @@ struct ShelfScroll {
         case resting(Double)
         case dragging(start: Double, current: Double)
         case flinging(ShelfFling, start: Date)
+        /// Rolling to an album the A–Z index picked (#14).
+        case jumping(ShelfJump, start: Date)
     }
 
     var mode: Mode
 
-    var isFlinging: Bool {
-        if case .flinging = mode { true } else { false }
+    /// Whether the shelf moves on its own, so the timeline has to tick.
+    var isMoving: Bool { motionStart != nil }
+
+    /// When the fling or the jump began.
+    var motionStart: Date? {
+        switch mode {
+        case .flinging(_, let start), .jumping(_, let start): start
+        case .resting, .dragging: nil
+        }
     }
 
-    var flingStart: Date? {
-        if case .flinging(_, let start) = mode { start } else { nil }
+    /// How long the fling or the jump lasts, and where it comes to rest.
+    var motionEnd: (duration: Double, target: Double)? {
+        switch mode {
+        case .flinging(let fling, _): (fling.duration, fling.target)
+        case .jumping(let jump, _): (jump.duration, jump.target)
+        case .resting, .dragging: nil
+        }
     }
 
     func position(at date: Date) -> Double {
@@ -176,6 +285,7 @@ struct ShelfScroll {
         case .resting(let position): position
         case .dragging(_, let current): current
         case .flinging(let fling, let start): fling.position(at: date.timeIntervalSince(start))
+        case .jumping(let jump, let start): jump.position(at: date.timeIntervalSince(start))
         }
     }
 
