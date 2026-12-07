@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		B5000000000000000000B001 /* BSidesKit in Frameworks */ = {isa = PBXBuildFile; productRef = B5000000000000000000C001 /* BSidesKit */; };
+		B5000000000000000000B002 /* BSidesDemo in Frameworks */ = {isa = PBXBuildFile; productRef = B5000000000000000000C003 /* BSidesDemo */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -28,6 +29,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B5000000000000000000B001 /* BSidesKit in Frameworks */,
+				B5000000000000000000B002 /* BSidesDemo in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -71,6 +73,7 @@
 			name = "B-Sides";
 			packageProductDependencies = (
 				B5000000000000000000C001 /* BSidesKit */,
+				B5000000000000000000C003 /* BSidesDemo */,
 			);
 			productName = "B-Sides";
 			productReference = B5000000000000000000A002 /* B-Sides.app */;
@@ -204,6 +207,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				"INFOPLIST_FILE[sdk=iphoneos*]" = "iOS-Info.plist";
 				"INFOPLIST_FILE[sdk=iphonesimulator*]" = "iOS-Info.plist";
+				"INFOPLIST_FILE[sdk=macosx*]" = "Mac-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "B-Sides";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
@@ -240,6 +244,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				"INFOPLIST_FILE[sdk=iphoneos*]" = "iOS-Info.plist";
 				"INFOPLIST_FILE[sdk=iphonesimulator*]" = "iOS-Info.plist";
+				"INFOPLIST_FILE[sdk=macosx*]" = "Mac-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "B-Sides";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
@@ -297,6 +302,10 @@
 		B5000000000000000000C001 /* BSidesKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = BSidesKit;
+		};
+		B5000000000000000000C003 /* BSidesDemo */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BSidesDemo;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

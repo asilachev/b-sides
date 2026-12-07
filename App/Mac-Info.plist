@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+	The Mac's Info.plist keys that Xcode can't generate from build settings; Xcode merges them with
+	the generated ones (GENERATE_INFOPLIST_FILE). Only the macOS SDK uses this file.
+	App Transport Security and local network privacy apply on the Mac too, so it gets the same two
+	keys as the iPhone (#48): plain http to local addresses only, and the prompt's reason.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>B-Sides looks for your Plex server on this network so music plays straight from it.</string>
+</dict>
+</plist>

@@ -4,6 +4,10 @@ import SwiftUI
 /// A stand-in for the shelf until #13 draws it: flat spines placed by `ShelfGeometry`, so the app
 /// already runs on the package's logic. No covers, text or swiping yet.
 struct ShelfPlaceholder: View {
+    /// The loaded library's name and size, shown until the real shelf draws its albums.
+    var title = "B-Sides"
+    var albumCount = 0
+
     /// Made-up spine colours (AGENTS.md → Ground rules: demo data only).
     private static let demoSpines: [Color] = [
         Color(red: 0.89, green: 0.42, blue: 0.29), Color(red: 0.95, green: 0.77, blue: 0.31),
@@ -16,7 +20,7 @@ struct ShelfPlaceholder: View {
 
     var body: some View {
         VStack(spacing: 24) {
-            Text("B-Sides")
+            Text(title)
                 .font(.largeTitle.weight(.heavy))
             GeometryReader { proxy in
                 let height = min(270, proxy.size.height * 0.8)
@@ -35,7 +39,7 @@ struct ShelfPlaceholder: View {
                 .frame(width: proxy.size.width, height: proxy.size.height)
             }
             .frame(maxHeight: 320)
-            Text("The shelf arrives with #13.")
+            Text("\(albumCount) albums · the shelf arrives with #13.")
                 .font(.footnote.monospaced())
                 .foregroundStyle(.secondary)
         }
