@@ -101,7 +101,7 @@ struct SignInView: View {
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(ScreenStyle.surface.ignoresSafeArea())
+        .background(Palette.background.ignoresSafeArea())
     }
 }
 
@@ -281,7 +281,7 @@ struct LoadingView: View {
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(ScreenStyle.surface.ignoresSafeArea())
+        .background(Palette.background.ignoresSafeArea())
     }
 }
 
@@ -302,7 +302,7 @@ struct ProblemView: View {
                 Button("Sign Out") { Task { await model.signOut() } }
             }
         }
-        .background(ScreenStyle.surface.ignoresSafeArea())
+        .background(Palette.background.ignoresSafeArea())
     }
 }
 
@@ -314,10 +314,4 @@ extension ConnectProblem.Recovery {
         case .chooseServer: "Choose Another Server"
         }
     }
-}
-
-/// The app's colours outside the shelf (docs/design.md → Look).
-enum ScreenStyle {
-    /// A calm light grey.
-    static let surface = Color(red: 0.93, green: 0.93, blue: 0.94)
 }

@@ -84,7 +84,13 @@ public final class ConnectModel {
     /// shows the cached library.
     public private(set) var refreshProblem: ConnectProblem?
     /// The library the shelf reads covers and tracks from; `nil` until the server is reached.
-    @ObservationIgnored public private(set) var library: (any PlexLibrary)?
+    public private(set) var library: (any PlexLibrary)? {
+        didSet { libraryGeneration += 1 }
+    }
+    /// Counts changes of `library`, so the shelf knows when to make a new cover store.
+    public private(set) var libraryGeneration = 0
+    /// The connection `library` reads from, so a refresh on the same one keeps it.
+    @ObservationIgnored private var libraryConnection: PlexServerConnection?
 
     private let environment: Environment
     private let device: Device
@@ -169,6 +175,7 @@ public final class ConnectModel {
     public func leaveDemo() {
         work?.cancel()
         library = nil
+        libraryConnection = nil
         phase = .signedOut
     }
 
@@ -220,6 +227,7 @@ public final class ConnectModel {
         servers = nil
         serverStatuses = [:]
         library = nil
+        libraryConnection = nil
         choice = nil
         refreshProblem = nil
         retryStep = nil
@@ -347,8 +355,7 @@ public final class ConnectModel {
             sectionTitle: choice.sections.first?.title, sectionCount: choice.sections.count))
         do {
             let connection = connection(to: server, identity: try await identity())
-            let library = environment.makeLibrary(connection)
-            self.library = library
+            let library = use(connection)
             let stores = try openStores(choice)
             try await sync(stores, of: choice, from: library, showingProgress: true)
             try Task.checkCancellation()
@@ -372,6 +379,7 @@ public final class ConnectModel {
             }
             try Task.checkCancellation()
             self.library = library
+            libraryConnection = nil
             phase = .ready(
                 LoadedLibrary.merging(
                     [await store.snapshot], title: "Demo Library", serverName: nil, isDemo: true))
@@ -395,8 +403,7 @@ public final class ConnectModel {
         }
         do {
             let connection = connection(to: server, identity: try await identity())
-            let library = environment.makeLibrary(connection)
-            self.library = library
+            let library = use(connection)
             let stores = try openStores(choice)
             try await sync(stores, of: choice, from: library, showingProgress: false)
             try Task.checkCancellation()
@@ -472,6 +479,16 @@ public final class ConnectModel {
             throw ConnectError.serverGone(name: choice.serverName)
         }
         return server
+    }
+
+    /// The library on `connection`, kept while the connection is the same, so the shelf's covers
+    /// survive a refresh.
+    private func use(_ connection: PlexServerConnection) -> any PlexLibrary {
+        if let library, libraryConnection === connection { return library }
+        let library = environment.makeLibrary(connection)
+        self.library = library
+        libraryConnection = connection
+        return library
     }
 
     /// One connection per server, kept while its details are unchanged.
