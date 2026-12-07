@@ -201,6 +201,8 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				"INFOPLIST_FILE[sdk=iphoneos*]" = "iOS-Info.plist";
+				"INFOPLIST_FILE[sdk=iphonesimulator*]" = "iOS-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "B-Sides";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
@@ -234,6 +236,8 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				"INFOPLIST_FILE[sdk=iphoneos*]" = "iOS-Info.plist";
+				"INFOPLIST_FILE[sdk=iphonesimulator*]" = "iOS-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "B-Sides";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
