@@ -57,6 +57,21 @@ struct ShelfAlbum: Identifiable, Hashable, Sendable {
         ink = SpineInk(red: colour.red, green: colour.green, blue: colour.blue)
     }
 
+    /// An album from the library cache (#7), as the shelf draws it.
+    init(_ album: Album) {
+        id = album.id
+        title = album.title
+        artist = album.artistName ?? "Unknown Artist"
+        year = album.year
+        trackCount = album.trackCount
+        genre = album.genres.first
+        thumb = album.thumb
+        plexColour = SpineColour.pick(plex: album.coverColors, dominant: nil)
+        let colour = plexColour.map(RGB.init) ?? Self.unknownColour
+        spine = colour
+        ink = SpineInk(red: colour.red, green: colour.green, blue: colour.blue)
+    }
+
     /// This album with its spine printed in `colour`, and the ink that goes with it.
     func withSpine(_ colour: CoverColour) -> ShelfAlbum {
         var album = self
