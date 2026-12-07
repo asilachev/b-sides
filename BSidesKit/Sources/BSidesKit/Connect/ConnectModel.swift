@@ -372,6 +372,11 @@ public final class ConnectModel {
 
     private func demoStep() async {
         retryStep = { await self.demoStep() }
+        // The saved library's refresh must not land on top of the demo, nor point the player and
+        // covers at the real server behind it (#68).
+        refreshing?.cancel()
+        refreshing = nil
+        refreshProblem = nil
         phase = .loading(LoadingProgress(sectionTitle: "the demo library"))
         let library = environment.demoLibrary()
         do {
@@ -406,12 +411,14 @@ public final class ConnectModel {
             return
         }
         do {
+            // Only a shelf showing this saved library takes the refresh: never the demo (#68).
+            guard !Task.isCancelled, showsSavedLibrary else { return }
             let connection = connection(to: server, identity: try await identity())
             let library = use(connection)
             let stores = try openStores(choice)
             try await sync(stores, of: choice, from: library, showingProgress: false)
             try Task.checkCancellation()
-            guard case .ready = phase else { return }
+            guard showsSavedLibrary else { return }
             phase = .ready(await loaded(choice, stores))
         } catch {
             guard !Task.isCancelled else { return }
@@ -443,6 +450,12 @@ public final class ConnectModel {
     private func fail(_ error: any Error, serverName: String? = nil) {
         guard !Task.isCancelled, !(error is CancellationError) else { return }
         phase = .failed(ConnectProblem(error, serverName: serverName))
+    }
+
+    /// Whether the shelf shows a saved library, not the demo or another screen.
+    private var showsSavedLibrary: Bool {
+        guard case .ready(let loaded) = phase else { return false }
+        return !loaded.isDemo
     }
 
     private func startRefresh(_ choice: PlexLibraryChoice) {
