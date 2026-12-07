@@ -64,10 +64,7 @@ public actor LibraryStore {
 
     /// The folder that holds every section's cache, in Application Support.
     public static func defaultRoot() throws -> URL {
-        try FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil,
-            create: true
-        ).appending(path: "Library", directoryHint: .isDirectory)
+        try StorageLocation.applicationSupport().appending(path: "Library", directoryHint: .isDirectory)
     }
 
     /// The default folder for one music section of one server, inside `defaultRoot()`.

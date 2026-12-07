@@ -7,10 +7,27 @@ import SwiftUI
 /// demo" shows the made-up library with no account (#55, AGENTS.md → Ground rules).
 @main
 struct BSidesApp: App {
-    @State private var model = ConnectModel(environment: .app, device: .current)
+    @State private var model: ConnectModel
     /// One player for the app, following the library on the shelf (#43, #58).
-    @State private var playback = AppPlayback()
+    @State private var playback: AppPlayback
     @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        // Before anything opens a store: an isolated run must never see the owner's data (#74).
+        Self.isolateDataIfAsked()
+        _model = State(initialValue: ConnectModel(environment: .app, device: .current))
+        _playback = State(initialValue: AppPlayback())
+    }
+
+    /// `-BSidesIsolatedData <folder>` keeps the token, the defaults, the caches and the queue of a
+    /// debug run in that folder, apart from the owner's (AGENTS.md → Running the app, #74).
+    private static func isolateDataIfAsked() {
+        #if DEBUG
+            guard let path = UserDefaults.standard.string(forKey: "BSidesIsolatedData"), !path.isEmpty
+            else { return }
+            StorageLocation.isolatedRoot = URL(filePath: path, directoryHint: .isDirectory)
+        #endif
+    }
 
     var body: some Scene {
         WindowGroup {

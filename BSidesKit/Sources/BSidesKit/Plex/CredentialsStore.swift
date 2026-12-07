@@ -65,7 +65,8 @@ public struct KeychainCredentialsStore: CredentialsStore {
 
     public let service: String
 
-    public init(service: String = Self.appService) {
+    /// `StorageLocation.keychainService`: the app's service, or an isolated run's own (#74).
+    public init(service: String = StorageLocation.keychainService) {
         self.service = service
     }
 

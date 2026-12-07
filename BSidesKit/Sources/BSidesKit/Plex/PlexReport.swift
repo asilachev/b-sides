@@ -103,10 +103,7 @@ public struct FilePlexOutboxStore: PlexOutboxStore {
 
     /// `Application Support/B-Sides`, where every server's outbox lives.
     public static func standardFolder() throws -> URL {
-        try FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil,
-            create: true
-        ).appending(path: "B-Sides", directoryHint: .isDirectory)
+        try StorageLocation.applicationSupport().appending(path: "B-Sides", directoryHint: .isDirectory)
     }
 
     /// Deletes every server's outbox in `folder`, with any unreadable copy set aside, and

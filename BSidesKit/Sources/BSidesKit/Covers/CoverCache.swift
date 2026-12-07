@@ -75,9 +75,7 @@ public actor CoverCache {
     /// `Caches/Covers/<server>`: one folder per server, since thumb paths are only unique on one.
     public static func defaultDirectory(server: String) throws -> URL {
         let safe = server.map { $0.isLetter || $0.isNumber || $0 == "-" ? String($0) : "_" }.joined()
-        return try FileManager.default.url(
-            for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true
-        ).appending(path: "Covers/\(safe.isEmpty ? "_" : safe)", directoryHint: .isDirectory)
+        return try StorageLocation.caches().appending(path: "Covers/\(safe.isEmpty ? "_" : safe)", directoryHint: .isDirectory)
     }
 
     /// The size fetched from the server for a view that needs `pixels`: the next of a few steps,
