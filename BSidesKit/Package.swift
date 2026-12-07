@@ -9,6 +9,11 @@ let package = Package(
     products: [.library(name: "BSidesKit", targets: ["BSidesKit"])],
     targets: [
         .target(name: "BSidesKit", swiftSettings: [.treatAllWarnings(as: .error)]),
-        .testTarget(name: "BSidesKitTests", dependencies: ["BSidesKit"]),
+        // Warnings fail the tests too, so CI fails on any warning (#2).
+        .testTarget(
+            name: "BSidesKitTests",
+            dependencies: ["BSidesKit"],
+            swiftSettings: [.treatAllWarnings(as: .error)]
+        ),
     ]
 )

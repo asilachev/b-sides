@@ -1,0 +1,32 @@
+# Runs `check` on every pull request and on master (AGENTS.md → Commands, #2).
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  # A new push to a pull request replaces its older run; every run on master finishes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    # The Xcode 27 image, with Xcode 27.2 pinned: the Xcode the owner builds with, and the one
+    # the App Store wants. Its iOS 27 and macOS 27 SDKs build for our iOS 26 and macOS 26 targets.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: xcodebuild -version && swift --version
+      - name: Check
+        run: scripts/check
