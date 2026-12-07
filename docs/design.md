@@ -61,6 +61,22 @@ The owner chose this geometry over three alternatives (Taste).
 - the A–Z bar and the letters jump to the first album of an initial;
 - sorts: A–Z, year, date added, plays and colour (the colour sort makes the shelf a spectrum).
 
+## The queue
+
+What plays next, in two tiers (`PlayQueue` in `BSidesKit`, #10); the Up Next screen shows both.
+
+- **Up next:** what the user queued. "Play next" puts tracks at its front, "Add to queue" at its
+  end. It always plays first.
+- **The source:** the album or list the music came from. It continues where it left off once up
+  next is empty, and the queue stops at its end.
+- **Playing a new album keeps up next:** the user queued those tracks on purpose.
+- **Back** steps through the source; from a queued track it returns to the source track that
+  played before it.
+- **Tapping a track** in up next plays it and drops the queued tracks before it; tapping one in the
+  source jumps there, and up next still plays after it.
+- Both tiers can be reordered and edited; the current track and what already played can't. The
+  queue, and how far into the track playback is, survive a relaunch.
+
 ## Liquid Glass
 
 iOS only for now; the Mac uses the system's own glass in its toolbar and sidebar.
