@@ -93,10 +93,9 @@ struct PlexAccountTests {
 struct KeychainCredentialsStoreTests {
     static let store = KeychainCredentialsStore(service: "com.silachev.bsides.tests")
 
-    /// The data protection keychain needs a signed app with a team (#24). `swift test` runs an
-    /// unsigned test bundle, which the Keychain refuses with `errSecMissingEntitlement`, so the
-    /// test is skipped for that error alone, and runs wherever the app is signed, such as a
-    /// test host in the app (#24).
+    /// The data protection keychain needs a signed app with a team (#24). On the Mac an unsigned
+    /// `swift test` run falls back to the login keychain (#61), so the test runs there; it's
+    /// skipped only where no keychain takes the item at all (`errSecMissingEntitlement`).
     static let keychainAvailable: Bool = {
         do {
             try store.setClientIdentifier("probe")

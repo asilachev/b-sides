@@ -128,8 +128,12 @@ final class AppPlayback {
                 !loaded.albums.isEmpty
             else { return }
             autoplayed = true
-            let index = ShelfScroll.index(of: BSidesApp.launchPosition, count: loaded.albums.count)
-            await play(album: loaded.albums[index].id, from: model)
+            // The shelf's own order (SortedShelf, #14), so it's the album the shelf shows.
+            let order = UserDefaults.standard.string(forKey: "ShelfOrder")
+                .flatMap(AlbumOrder.init(rawValue:)) ?? .artist
+            let albums = order.sorted(loaded.albums)
+            let index = ShelfScroll.index(of: BSidesApp.launchPosition, count: albums.count)
+            await play(album: albums[index].id, from: model)
             Self.logger.notice(
                 "Autoplay: \(String(describing: self.player.status), privacy: .public), track \(self.player.track?.item ?? "none", privacy: .public)")
         #endif

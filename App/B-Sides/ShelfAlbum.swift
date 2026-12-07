@@ -66,7 +66,8 @@ struct ShelfAlbum: Identifiable, Hashable, Sendable {
         trackCount = album.trackCount
         genre = album.genres.first
         thumb = album.thumb
-        plexColour = SpineColour.pick(plex: album.coverColors, dominant: nil)
+        // The colour the colour sort orders by, so the spectrum matches the spines (#14).
+        plexColour = SpineColour.of(album)
         let colour = plexColour.map(RGB.init) ?? Self.unknownColour
         spine = colour
         ink = SpineInk(red: colour.red, green: colour.green, blue: colour.blue)

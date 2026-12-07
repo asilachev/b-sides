@@ -13,8 +13,9 @@ struct LibraryShelf: View {
     @State private var covers = CoverStore(cache: CoverCache(library: UnreachableLibrary(), directory: nil))
 
     var body: some View {
-        ShelfScreen(
-            albums: library.albums.map(ShelfAlbum.init),
+        // In the order the user chose, remembered across launches (#14).
+        SortedShelf(
+            library: library.albums,
             covers: covers,
             position: BSidesApp.launchPosition,
             fling: BSidesApp.launchFling,
