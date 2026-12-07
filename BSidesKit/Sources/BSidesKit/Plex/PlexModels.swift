@@ -67,6 +67,10 @@ public struct PlexSection: Decodable, Hashable, Sendable {
 /// A genre, style or mood.
 public struct PlexTag: Decodable, Hashable, Sendable {
     public let tag: String
+
+    public init(tag: String) {
+        self.tag = tag
+    }
 }
 
 /// The four corner colours Plex computes for a cover, as six-digit hex without `#`.
@@ -109,6 +113,19 @@ public struct PlexArtist: Decodable, Hashable, Sendable {
     public let thumb: String?
     public let addedAt: Int?
     public let updatedAt: Int?
+
+    /// For fakes and tests; the app gets artists by decoding Plex's JSON.
+    public init(
+        ratingKey: String, title: String, titleSort: String? = nil, thumb: String? = nil,
+        addedAt: Int? = nil, updatedAt: Int? = nil
+    ) {
+        self.ratingKey = ratingKey
+        self.title = title
+        self.titleSort = titleSort
+        self.thumb = thumb
+        self.addedAt = addedAt
+        self.updatedAt = updatedAt
+    }
 }
 
 /// An album. Its cover is `thumb`; `art` is often the artist's background.
@@ -139,6 +156,34 @@ public struct PlexAlbum: Decodable, Hashable, Sendable {
         case userRating, addedAt, updatedAt
         case genres = "Genre"
         case ultraBlurColors = "UltraBlurColors"
+    }
+
+    /// For fakes and tests; the app gets albums by decoding Plex's JSON.
+    public init(
+        ratingKey: String, title: String, titleSort: String? = nil,
+        parentRatingKey: String? = nil, parentTitle: String? = nil, year: Int? = nil,
+        originallyAvailableAt: String? = nil, studio: String? = nil, thumb: String? = nil,
+        leafCount: Int? = nil, viewCount: Int? = nil, lastViewedAt: Int? = nil,
+        userRating: Double? = nil, addedAt: Int? = nil, updatedAt: Int? = nil,
+        genres: [PlexTag] = [], ultraBlurColors: PlexUltraBlurColors? = nil
+    ) {
+        self.ratingKey = ratingKey
+        self.title = title
+        self.titleSort = titleSort
+        self.parentRatingKey = parentRatingKey
+        self.parentTitle = parentTitle
+        self.year = year
+        self.originallyAvailableAt = originallyAvailableAt
+        self.studio = studio
+        self.thumb = thumb
+        self.leafCount = leafCount
+        self.viewCount = viewCount
+        self.lastViewedAt = lastViewedAt
+        self.userRating = userRating
+        self.addedAt = addedAt
+        self.updatedAt = updatedAt
+        self.genres = genres
+        self.ultraBlurColors = ultraBlurColors
     }
 
     public init(from decoder: any Decoder) throws {
