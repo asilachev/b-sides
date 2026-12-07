@@ -61,6 +61,9 @@ lists it.
 
 - `BSidesKit/`: a Swift package with the app's logic and no UI: the Plex client, the library and
   its cache, playback and the queue, and the shelf's geometry. `swift test` runs it without Xcode.
+  Every network call goes through `HTTPTransport`, so tests use a fake plex.tv and never the
+  network; the token is a `PlexToken`, which prints as redacted, and lives behind
+  `CredentialsStore` (the Keychain in the app) (#5).
   - `BSidesDemo`, a second library in the package: the made-up library as Plex JSON and a
     `DemoPlexLibrary` that serves it, with covers drawn by `DemoCover`, for tests, previews and
     screenshots (#3). `scripts/demo-library.py` writes the JSON; change the script, not the JSON.

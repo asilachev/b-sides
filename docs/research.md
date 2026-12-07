@@ -80,3 +80,17 @@ Checked against the iTunes Search API (iPhone and Mac apps, US store) on 2026-12
 | Side Two, Test Pressing, Rarities, Backed With | nobody |
 | Spines, Sidelong, Edgewise, Innersleeve, Sleevenote | no music app (set aside: they describe the look) |
 | Gatefold, Sleeve, Side B, Flipside, Riffle, Longplay, Deep Cut, Listening Room, LinerNotes, Crate | music apps |
+
+## Plex sign-in
+
+What #5 built on top of Plex API → Sign-in, from the same sources:
+
+- **PIN flow first, JWT later (#39).** Plex calls the PIN flow legacy but still documents and
+  supports it, so B-Sides ships it and keeps the token behind `CredentialsStore`, where a
+  refreshing 7-day JWT fits later. High confidence: Plex's own docs.
+- **A PIN's lifetime isn't documented,** so B-Sides counts it from the response's `expiresIn` on
+  the device clock, and a 404 for the PIN also means it expired.
+- **Only a 401 from `GET plex.tv/api/v2/user`** means a stored token is invalid; any other answer,
+  or none, keeps the user signed in. High confidence: Plex's own docs.
+- **plex.tv rate-limits sign-in** with no published numbers, so a `429` while polling doubles the
+  wait, up to 30 seconds. Medium confidence: the community OpenAPI spec.

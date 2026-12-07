@@ -21,9 +21,3 @@ public protocol PlexLibrary: Sendable {
     /// The image at a cover's `thumb` path, at least `size` pixels on each side.
     func cover(_ thumb: String, size: Int) async throws -> Data
 }
-
-/// What can go wrong talking to Plex, in terms the app can explain.
-public enum PlexError: Error, Equatable, Sendable {
-    /// Nothing at this path, such as a section or album that was deleted.
-    case notFound(String)
-}
