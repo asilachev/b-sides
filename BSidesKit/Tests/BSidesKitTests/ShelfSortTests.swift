@@ -15,21 +15,21 @@ struct ColourSortTests {
     @Test("The spine colour is the top-left of the cover colours")
     func spineColourIsTheTopLeft() {
         let colour = SpineColour.of(album("1", "1F45C2"))
-        #expect(colour == SpineColour(red: 0x1F / 255, green: 0x45 / 255, blue: 0xC2 / 255))
+        #expect(colour == CoverColour(red: 0x1F / 255, green: 0x45 / 255, blue: 0xC2 / 255))
         #expect(SpineColour.of(album("2", nil)) == nil)
-        #expect(SpineColour(hex: "12345") == nil)
-        #expect(SpineColour(hex: "zzzzzz") == nil)
+        #expect(CoverColour(hex: "12345") == nil)
+        #expect(CoverColour(hex: "zzzzzz") == nil)
     }
 
     @Test("Hue is measured in degrees from red")
     func hueInDegrees() {
-        #expect(SpineColour(hex: "FF0000")?.hue == 0)
-        #expect(SpineColour(hex: "FFFF00")?.hue == 60)
-        #expect(SpineColour(hex: "00FF00")?.hue == 120)
-        #expect(SpineColour(hex: "0000FF")?.hue == 240)
-        #expect(SpineColour(hex: "FF00FF")?.hue == 300)
-        #expect(abs((SpineColour(hex: "FF0080")?.hue ?? 0) - 329.9) < 0.1)
-        #expect(SpineColour(hex: "808080")?.hue == 0)
+        #expect(CoverColour(hex: "FF0000")?.hue == 0)
+        #expect(CoverColour(hex: "FFFF00")?.hue == 60)
+        #expect(CoverColour(hex: "00FF00")?.hue == 120)
+        #expect(CoverColour(hex: "0000FF")?.hue == 240)
+        #expect(CoverColour(hex: "FF00FF")?.hue == 300)
+        #expect(abs((CoverColour(hex: "FF0080")?.hue ?? 0) - 329.9) < 0.1)
+        #expect(CoverColour(hex: "808080")?.hue == 0)
     }
 
     @Test("The colour sort runs the hues from orange round to red, then greys, then no colour")
@@ -57,10 +57,10 @@ struct ColourSortTests {
 
     @Test("Reds either side of 0° stand together at the end of the hues")
     func redsStandTogether() {
-        let justAbove = SpectrumPlace(SpineColour(hex: "D02010")!)  // about 5°
-        let justBelow = SpectrumPlace(SpineColour(hex: "D01030")!)  // about 350°
-        let orange = SpectrumPlace(SpineColour(hex: "EE8D13")!)
-        let magenta = SpectrumPlace(SpineColour(hex: "C020C0")!)
+        let justAbove = SpectrumPlace(CoverColour(hex: "D02010")!)  // about 5°
+        let justBelow = SpectrumPlace(CoverColour(hex: "D01030")!)  // about 350°
+        let orange = SpectrumPlace(CoverColour(hex: "EE8D13")!)
+        let magenta = SpectrumPlace(CoverColour(hex: "C020C0")!)
         #expect(orange < magenta)
         #expect(magenta < justBelow)
         #expect(justBelow < justAbove)
@@ -68,11 +68,11 @@ struct ColourSortTests {
 
     @Test("A tinted near-black or a washed-out colour stands with the greys")
     func nearGreysAreGreys() {
-        #expect(SpectrumPlace(SpineColour(hex: "191C22")!).isGrey)  // blue-black
-        #expect(SpectrumPlace(SpineColour(hex: "200808")!).isGrey)  // red-black, dark
-        #expect(SpectrumPlace(SpineColour(hex: "FCF9FA")!).isGrey)  // off-white
-        #expect(!SpectrumPlace(SpineColour(hex: "012766")!).isGrey)  // navy is a colour
-        #expect(!SpectrumPlace(SpineColour(hex: "4E512A")!).isGrey)  // olive is a colour
+        #expect(SpectrumPlace(CoverColour(hex: "191C22")!).isGrey)  // blue-black
+        #expect(SpectrumPlace(CoverColour(hex: "200808")!).isGrey)  // red-black, dark
+        #expect(SpectrumPlace(CoverColour(hex: "FCF9FA")!).isGrey)  // off-white
+        #expect(!SpectrumPlace(CoverColour(hex: "012766")!).isGrey)  // navy is a colour
+        #expect(!SpectrumPlace(CoverColour(hex: "4E512A")!).isGrey)  // olive is a colour
     }
 
     @Test("Spines of the same colour fall back to A–Z")

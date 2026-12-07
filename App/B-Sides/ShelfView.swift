@@ -25,15 +25,13 @@ struct ShelfView: View {
                 ShelfFloor(recordHeight: geometry.recordHeight, width: proxy.size.width)
                 ForEach(indices, id: \.self) { index in
                     ShelfRecord(
-                        album: albums[index],
+                        album: covers.dressed(albums[index]),
                         placement: geometry.record(at: Double(index) - position),
                         base: geometry.record(at: 0),
-                        cover: albums[index].thumb.flatMap { covers.image($0, pixels: pixels) }
+                        cover: covers.image(albums[index], pixels: pixels)
                     )
-                    .task(id: albums[index].thumb) {
-                        if let thumb = albums[index].thumb {
-                            await covers.load(thumb, pixels: pixels)
-                        }
+                    .task(id: CoverStore.Key(albums[index], pixels: pixels)) {
+                        await covers.load(albums[index], pixels: pixels)
                     }
                 }
             }

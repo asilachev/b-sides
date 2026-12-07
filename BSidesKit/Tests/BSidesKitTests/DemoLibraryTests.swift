@@ -115,6 +115,16 @@ struct DemoLibraryTests {
         #expect(try await library.cover(thumb, size: 120) == png)
         #expect(Set(albums.map { DemoCover(album: $0).motif }).count == DemoCover.Motif.allCases.count)
     }
+
+    @Test("Some albums have no Plex colours and some no cover, so the shelf's fallbacks show")
+    func fallbacksInFixtures() async throws {
+        let albums = try await allAlbums()
+        let colourless = albums.filter { $0.ultraBlurColors == nil }
+        #expect(colourless.count == 12)
+        #expect(albums.filter { $0.thumb == nil }.count == 3)
+        // A colourless album's cover is still drawn in a palette, not one default for them all.
+        #expect(Set(colourless.map { DemoCover(album: $0).cover.background }).count > 4)
+    }
 }
 
 /// Plex's JSON decodes as the app expects (docs/research.md → Plex API).

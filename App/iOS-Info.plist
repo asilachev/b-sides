@@ -2,11 +2,23 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
 	The iPhone's Info.plist keys that Xcode can't generate from build settings; Xcode merges them
-	with the generated ones (GENERATE_INFOPLIST_FILE). Only the iOS SDKs use this file.
+	with the generated ones (GENERATE_INFOPLIST_FILE). Only the iOS SDKs use this file; the Mac's
+	is Mac-Info.plist.
 	UIBackgroundModes audio keeps music playing in the background and with the screen locked (#9).
+	NSAllowsLocalNetworking lets plain http reach a Plex server on the LAN when its plex.direct
+	name doesn't resolve, as behind a router with DNS rebinding protection (#48). It covers local
+	addresses only: remote servers still need https.
+	NSLocalNetworkUsageDescription explains the local network prompt (#48).
 -->
 <plist version="1.0">
 <dict>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>B-Sides looks for your Plex server on this network so music plays straight from it.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

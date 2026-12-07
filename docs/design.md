@@ -47,7 +47,17 @@ The owner chose this geometry over three alternatives (Taste).
 
 **The spine:**
 
-- the cover's colour, from Plex's colours or the cover's dominant colour (#8);
+- the cover's colour (`SpineColour` in `BSidesKit`, #8):
+  - Plex's `UltraBlurColors` when the server sends them, the top-left corner alone: it is the
+    sleeve's background where its lettering usually starts, and a blend of corners that differ
+    (a navy sleeve with an orange sun) gives a brown that is nowhere on the cover;
+  - else the cover's dominant colour: the cover drawn at 24 × 24, its pixels sorted into 512
+    boxes (three bits a channel), the average of the fullest box. Measured once per cover and
+    kept beside the cached covers;
+  - an album with no cover, or one the server lost, gets a sleeve drawn in its colour (a
+    printed-sleeve palette picked by its key when Plex has no colour), with a motif and the
+    artist and title at its foot (`GeneratedCover`);
+  - grey only until the cover loads;
 - the artist in capitals (bold), then the title (regular, 80% opacity), reading top to bottom;
   text size `min(8.2, 0.56 × spine width)`, the title cut with an ellipsis when it doesn't fit;
 - the year in the mono face at the foot, at 55% opacity;
@@ -80,7 +90,8 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   design's colour-sorted shelf;
 - then the greys, white to black: a chroma under 0.12, or a strongest channel under 0.16 (a
   near-black of any tint), reads as grey on a spine;
-- then albums with no colour.
+- then albums with no Plex colour: their spines take the cover's dominant colour only once the
+  cover loads (#8), which the library doesn't keep yet, so they sort last.
 
 **The A–Z index** (`ShelfIndex` in `BSidesKit`, #14):
 

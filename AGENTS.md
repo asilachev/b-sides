@@ -65,12 +65,19 @@ lists it.
   network; the token is a `PlexToken`, which prints as redacted, and lives behind
   `CredentialsStore` (the Keychain in the app) (#5). `PlexServers` lists the servers,
   `PlexServerConnection` picks and fails over between their connections, and `PlexLibraryChoice`
-  keeps the user's server and sections, ids and names only (#6).
+  keeps the user's server and sections, ids and names only (#6). `PlexReporter` follows the
+  `Player` to send timelines, scrobbles and ratings, which wait in a saved outbox
+  (`FilePlexOutboxStore`, one per server) while the server is unreachable (#11).
   - `Library/`: the cache (#7). `LibraryStore` keeps a section as versioned JSON in Application
     Support (`library.json` plus `tracks/<album>.json`, excluded from backup); `LibrarySync`
     fills it from any `PlexLibrary`. Bump `schemaVersion` only with a step in
     `LibraryFileFormat.migrations`: old files migrate, never wipe. Only sign-out removes it
     (`removeAll()` from `PlexAccount.onSignOut`).
+  - `Connect/`: the flow from launch to the shelf (#55). `ConnectModel` (`@Observable`, main
+    actor) holds the `ConnectPhase`, signs in, lists servers and sections, loads the choice through
+    `PlexServerLibrary` and `LibrarySync`, opens the shelf from the cache at relaunch, and signs
+    out leaving no token, choice or cache. `ConnectProblem` turns errors into words with one
+    recovery. Its tests drive the whole flow against fakes.
   - `BSidesDemo`, a second library in the package: the made-up library as Plex JSON and a
     `DemoPlexLibrary` that serves it, with covers drawn by `DemoCover`, for tests, previews and
     screenshots (#3). `scripts/demo-library.py` writes the JSON; change the script, not the JSON.
@@ -78,7 +85,12 @@ lists it.
   (bundle id `com.silachev.bsides`, module `BSides`, iPhone only on iOS), that uses `BSidesKit`
   as a local package. Swift 6, warnings as errors, main-actor isolation by default. Its sources
   sit in a synchronized folder, so a new file in `App/B-Sides/` joins the target without editing
-  the project file.
+  the project file. `App/B-Sides/Connect/` holds the screens from sign-in to the shelf, plain
+  native controls until #4 designs them, and `WebSignIn`, which keeps plex.tv's page open in the
+  system's web authentication sheet while the PIN is polled. `iOS-Info.plist` and
+  `Mac-Info.plist` hold the keys build settings can't: background audio, and local networking
+  for plain http to a LAN server, local addresses only (#48). Debug builds take
+  `-BSidesLaunch demo|signIn` and `-BSidesSettings YES` for screenshots.
 - `docs/`: design, plan, decisions and research.
 
 <!-- layer core 1.0.1 · from agent-app-boilerplate; change it there and run adopt -->

@@ -46,7 +46,10 @@ only a client does.
   string. `updatedAt>>=` finds what changed but not what was deleted, so a full sweep is still
   needed now and then.
 - **Covers (#8):** `thumb` is the cover (`art` is often the artist's); `/photo/:/transcode` resizes
-  it. `UltraBlurColors` gives four corner colours, sometimes as a list of one.
+  it. `UltraBlurColors` gives four corner colours, sometimes as a list of one. The `thumb` path
+  (`/library/metadata/<key>/thumb/<time>`) ends in a timestamp that changes when the art does, so
+  `CoverCache` keys covers by it (#8); fairly sure, from the paths Plex's API documentation shows,
+  still to check on a real server.
 - **Playback (#9, #11):** direct play is `Part.key` plus the token; the universal transcoder is only
   for formats the system can't play. `/:/timeline` every 10 s and on every change, `/:/scrobble`
   when a track ends, `/:/rate` with 0–10. Remote music playback needs no Plex Pass.

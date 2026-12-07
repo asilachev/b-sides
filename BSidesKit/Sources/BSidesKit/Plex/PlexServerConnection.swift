@@ -115,17 +115,20 @@ public actor PlexServerConnection {
     /// the server's token as a header. When no answer comes, it reconnects and tries once more on
     /// whatever connection answers then. `PlexServerLibrary` (#47) sends every request through it.
     func data(
-        for path: String, query: [URLQueryItem] = [], headers: [String: String] = [:]
+        for path: String, method: String = "GET", query: [URLQueryItem] = [],
+        headers: [String: String] = [:]
     ) async throws -> Data {
         let connection = try await usableConnection()
         do {
-            return try await send(path, query: query, headers: headers, to: connection)
+            return try await send(
+                path, method: method, query: query, headers: headers, to: connection)
         } catch Unanswered.unanswered {
             try Task.checkCancellation()
             await reconnect()
             let next = try await usableConnection()
             do {
-                return try await send(path, query: query, headers: headers, to: next)
+                return try await send(
+                    path, method: method, query: query, headers: headers, to: next)
             } catch Unanswered.unanswered {
                 current = nil
                 status = .offline
@@ -146,12 +149,24 @@ public actor PlexServerConnection {
         throw PlexError.serverUnreachable
     }
 
+    /// Sends `method` to `path` with `query`, such as `PUT /:/scrobble` (#11), with the same
+    /// failover as a read. The token goes as a header, never in the URL, so `query` must not hold
+    /// it; `headers` are added to the identity's.
+    @discardableResult
+    public func send(
+        _ method: String, _ path: String, query: [URLQueryItem] = [],
+        headers: [String: String] = [:]
+    ) async throws -> Data {
+        try await data(for: path, method: method, query: query, headers: headers)
+    }
+
     private func send(
-        _ path: String, query: [URLQueryItem], headers: [String: String],
+        _ path: String, method: String, query: [URLQueryItem], headers: [String: String],
         to connection: PlexConnection
     ) async throws -> Data {
         var request = identity.request(
-            Self.url(connection.uri.appending(path: path), query: query), token: server.accessToken)
+            Self.url(connection.uri.appending(path: path), query: query), method: method,
+            token: server.accessToken)
         for (name, value) in headers {
             request.setValue(value, forHTTPHeaderField: name)
         }

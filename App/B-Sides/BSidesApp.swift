@@ -1,28 +1,24 @@
-import BSidesDemo
 import BSidesKit
 import SwiftUI
 
 /// B-Sides: one multiplatform app for the iPhone and the Mac (docs/decisions.md → Native SwiftUI).
 ///
-/// Until the real library arrives (#7), the app shows the made-up demo library, which doubles as
-/// a demo mode: 120 invented albums with generated covers (AGENTS.md → Ground rules).
+/// It opens on sign-in, or on the shelf from the cache when a library was loaded before; "Try the
+/// demo" shows the made-up library with no account (#55, AGENTS.md → Ground rules).
 @main
 struct BSidesApp: App {
-    private let albums: [Album]
-    private let covers: CoverStore
-
-    init() {
-        let library = DemoPlexLibrary()
-        albums = library.allAlbums.map(Album.init)
-        covers = CoverStore(library: library)
-    }
+    @State private var model = ConnectModel(environment: .app, device: .current)
 
     var body: some Scene {
         WindowGroup {
-            SortedShelf(library: albums, covers: covers, position: Self.launchPosition, fling: Self.launchFling)
-                #if DEBUG && os(iOS)
-                .task { Self.applyLaunchOrientation() }
-                #endif
+            ConnectView(model: model)
+                .task {
+                    #if DEBUG && os(iOS)
+                    Self.applyLaunchOrientation()
+                    #endif
+                    await model.start()
+                    await Self.debugLaunch(model)
+                }
                 #if os(macOS)
                 // Room for the 232 pt shelf, its A–Z bar and the caption.
                 .frame(minWidth: 640, minHeight: 600)
@@ -30,6 +26,18 @@ struct BSidesApp: App {
         }
         #if os(macOS)
         .defaultSize(width: 1_100, height: 720)
+        #endif
+    }
+
+    /// `-BSidesLaunch demo` opens the demo and `-BSidesLaunch signIn` starts signing in, in a debug
+    /// build, for screenshots: the simulator can't be tapped from a script.
+    private static func debugLaunch(_ model: ConnectModel) async {
+        #if DEBUG
+        switch UserDefaults.standard.string(forKey: "BSidesLaunch") {
+        case "demo": await model.tryDemo()
+        case "signIn": await model.signIn()
+        default: break
+        }
         #endif
     }
 
@@ -47,7 +55,7 @@ struct BSidesApp: App {
 
     /// Where the shelf starts. A debug build takes `-BSidesShelfPosition <records>` on the
     /// command line, a fraction for a mid-swipe, so screenshots can show any state.
-    private static var launchPosition: Double {
+    static var launchPosition: Double {
         #if DEBUG
         UserDefaults.standard.double(forKey: "BSidesShelfPosition")
         #else
@@ -57,7 +65,7 @@ struct BSidesApp: App {
 
     /// `-BSidesShelfFling <records a second>` in a debug build flings the shelf two seconds
     /// after launch, to watch the glide and the snap without a finger.
-    private static var launchFling: Double {
+    static var launchFling: Double {
         #if DEBUG
         UserDefaults.standard.double(forKey: "BSidesShelfFling")
         #else

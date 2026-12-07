@@ -1,36 +1,17 @@
 import Foundation
 
-/// A spine's colour, in sRGB with each channel from 0 to 1 (docs/design.md → The shelf → The
-/// spine).
-public struct SpineColour: Hashable, Sendable {
-    public let red: Double
-    public let green: Double
-    public let blue: Double
-
-    public init(red: Double, green: Double, blue: Double) {
-        self.red = red
-        self.green = green
-        self.blue = blue
-    }
-
-    /// Six hex digits, as Plex sends cover colours; `nil` for anything else.
-    public init?(hex: String) {
-        guard hex.count == 6, let value = UInt32(hex, radix: 16) else { return nil }
-        red = Double((value >> 16) & 0xFF) / 255
-        green = Double((value >> 8) & 0xFF) / 255
-        blue = Double(value & 0xFF) / 255
-    }
-
-    /// The colour of an album's spine; `nil` when the album has no colours yet.
+extension SpineColour {
+    /// The colour the colour sort orders an album by: its spine's colour as the library knows
+    /// it, Plex's (`pick`); `nil` when Plex sent none (#14).
     ///
-    /// The one place the spine colour comes from: the shelf paints the spine with it and the
-    /// colour sort orders by it, so the two always agree. Today it's the top-left of Plex's
-    /// cover colours, the cover's background in Plex's colours and in the demo covers; #8 makes
-    /// it the cover's dominant colour.
-    public static func of(_ album: Album) -> SpineColour? {
-        album.coverColors.flatMap { SpineColour(hex: $0.topLeft) }
+    /// The shelf prints a spine with no Plex colour in the cover's dominant colour once the cover
+    /// loads (#8), but that colour isn't in the library yet, so such albums sort after the rest.
+    public static func of(_ album: Album) -> CoverColour? {
+        pick(plex: album.coverColors, dominant: nil)
     }
+}
 
+extension CoverColour {
     /// Rec. 601 luma, as `SpineInk` uses.
     public var luma: Double { 0.299 * red + 0.587 * green + 0.114 * blue }
 
@@ -77,7 +58,7 @@ public struct SpectrumPlace: Comparable, Sendable {
     /// Along the group: degrees from `startHue` for a colour, darkness (1 − luma) for a grey.
     let rank: Double
 
-    public init(_ colour: SpineColour) {
+    public init(_ colour: CoverColour) {
         let isGrey = colour.chroma < Self.greyChroma
             || max(colour.red, colour.green, colour.blue) < Self.nearBlack
         if isGrey {
