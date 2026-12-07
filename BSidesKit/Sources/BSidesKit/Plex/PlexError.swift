@@ -16,6 +16,14 @@ public enum PlexError: Error, Equatable, Sendable {
     case pinExpired
     /// The Keychain refused a read or a write, with its `OSStatus`.
     case keychain(Int32)
+    /// plex.tv or a server refused the token (HTTP 401): the user signed this device out, or the
+    /// server's owner stopped sharing it (#6).
+    case unauthorized
+    /// No connection to the server answered (#6).
+    case serverUnreachable
+    /// The server is starting up or migrating its database and answers 503 to everything until it
+    /// is ready; try again after `retryAfter` seconds when it says (#6).
+    case serverStartingUp(retryAfter: Int?)
 }
 
 extension PlexError: CustomStringConvertible {
@@ -26,6 +34,10 @@ extension PlexError: CustomStringConvertible {
         case .unexpectedStatus(let status): "plex.tv answered with HTTP status \(status)"
         case .pinExpired: "The sign-in code expired before it was approved"
         case .keychain(let status): "The Keychain failed with status \(status)"
+        case .unauthorized: "Plex didn't accept the token"
+        case .serverUnreachable: "No connection to the server answered"
+        case .serverStartingUp(let seconds?): "The server is starting up; try again in \(seconds) s"
+        case .serverStartingUp(nil): "The server is starting up"
         }
     }
 }

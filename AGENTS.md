@@ -63,7 +63,9 @@ lists it.
   its cache, playback and the queue, and the shelf's geometry. `swift test` runs it without Xcode.
   Every network call goes through `HTTPTransport`, so tests use a fake plex.tv and never the
   network; the token is a `PlexToken`, which prints as redacted, and lives behind
-  `CredentialsStore` (the Keychain in the app) (#5).
+  `CredentialsStore` (the Keychain in the app) (#5). `PlexServers` lists the servers,
+  `PlexServerConnection` picks and fails over between their connections, and `PlexLibraryChoice`
+  keeps the user's server and sections, ids and names only (#6).
   - `Library/`: the cache (#7). `LibraryStore` keeps a section as versioned JSON in Application
     Support (`library.json` plus `tracks/<album>.json`, excluded from backup); `LibrarySync`
     fills it from any `PlexLibrary`. Bump `schemaVersion` only with a step in

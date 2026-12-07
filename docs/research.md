@@ -94,3 +94,24 @@ What #5 built on top of Plex API → Sign-in, from the same sources:
   or none, keeps the user signed in. High confidence: Plex's own docs.
 - **plex.tv rate-limits sign-in** with no published numbers, so a `429` while polling doubles the
   wait, up to 30 seconds. Medium confidence: the community OpenAPI spec.
+
+## Plex servers
+
+What #6 built on top of Plex API → Servers, from the same sources:
+
+- **Each server has its own `accessToken`;** requests to a server use it, not the plex.tv token.
+  On a shared server it differs. High confidence: Plex's own docs.
+- **Connection order:** local before remote before relay ("relay should only be used as a last
+  resort as bandwidth on relay connections is limited", Plex's docs), then https before http,
+  then IPv4 before IPv6 (python-plexapi's order). B-Sides probes every candidate at once with
+  `GET /identity`, checks `machineIdentifier`, and takes the best-ranked one that answers, not the
+  first to answer. Medium confidence for the order beyond Plex's sentence.
+- **Plain http on the LAN:** python-plexapi also tries `http://address:port` for each https
+  `plex.direct` address, because routers with DNS rebinding protection block `plex.direct` names
+  that point at private addresses. B-Sides does so for local connections unless `httpsRequired`;
+  the app needs an App Transport Security exception for it (#48). Medium confidence.
+- **Starting up:** a server that is starting or migrating its database answers every request
+  with `503` and `Retry-After` (Plex's docs → Maintenance), so B-Sides says it's starting up
+  rather than offline. High confidence.
+- **Not yet checked on a real server:** the resources list's exact fields, `/identity` over each
+  kind of connection, and whether `Retry-After` is ever an HTTP date (B-Sides reads seconds only).
