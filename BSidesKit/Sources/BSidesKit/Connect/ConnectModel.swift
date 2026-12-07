@@ -35,6 +35,8 @@ public final class ConnectModel {
         /// The folder the library caches live in (`LibraryStore.defaultRoot()` in the app); `nil`
         /// keeps them in memory.
         public var cacheRoot: URL?
+        /// Other folders of the user's data that sign-out removes, such as the cover cache.
+        public var signOutFolders: [URL]
         /// Makes the `PlexLibrary` for a connected server: `PlexServerLibrary`, over HTTP (#47);
         /// tests serve the demo library instead.
         public var makeLibrary: @Sendable (PlexServerConnection) -> any PlexLibrary
@@ -51,6 +53,7 @@ public final class ConnectModel {
             choices: any LibraryChoiceStore,
             transport: any HTTPTransport = URLSessionTransport(),
             cacheRoot: URL?,
+            signOutFolders: [URL] = [],
             makeLibrary: @escaping @Sendable (PlexServerConnection) -> any PlexLibrary = {
                 PlexServerLibrary(connection: $0)
             },
@@ -62,6 +65,7 @@ public final class ConnectModel {
             self.choices = choices
             self.transport = transport
             self.cacheRoot = cacheRoot
+            self.signOutFolders = signOutFolders
             self.makeLibrary = makeLibrary
             self.demoLibrary = demoLibrary
             self.pollInterval = pollInterval
@@ -452,9 +456,13 @@ public final class ConnectModel {
         isSignOutWired = true
         let choices = environment.choices
         let root = environment.cacheRoot
+        let folders = environment.signOutFolders
         await account.onSignOut {
             try? choices.removeChoice()
             if let root { try? LibraryStore.removeEveryCache(root: root) }
+            for folder in folders where FileManager.default.fileExists(atPath: folder.path) {
+                try? FileManager.default.removeItem(at: folder)
+            }
         }
     }
 

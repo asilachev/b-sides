@@ -1,63 +1,89 @@
 import BSidesKit
 import CoreGraphics
-import Foundation
-import ImageIO
 import Observation
 import SwiftUI
 
-/// Album covers, loaded from the library at the size the shelf draws them and kept in memory.
-/// The shelf shows a coloured placeholder until a cover arrives (#13).
+/// The covers and spine colours the shelf shows, for SwiftUI to observe (#8, #13).
 ///
-/// The cache holds the most recently asked-for covers up to a budget in bytes, so rolling
-/// through a library of thousands of albums doesn't keep every cover; a disk cache comes with
-/// the library cache (#7).
+/// `CoverCache` in BSidesKit does the work: memory, disk, the server's photo transcoder, the
+/// dominant colour and the sleeve drawn for a missing cover. This keeps the covers on screen,
+/// keyed by album and size so a view can read them synchronously while it draws, and the spine
+/// colour each album turned out to have when Plex sent none. The shelf shows the album's colour
+/// until its cover arrives.
 @MainActor @Observable
 final class CoverStore {
     /// About 30 covers at the iPhone's portrait size (810 px), more in landscape.
     static let budget = 96 * 1024 * 1024
 
-    private let library: any PlexLibrary
+    let cache: CoverCache
     private var images: [Key: CGImage] = [:]
+    /// Spine colours measured from covers, or picked for drawn ones, by album.
+    private var spines: [String: CoverColour] = [:]
     @ObservationIgnored private var recent: [Key] = []
-    @ObservationIgnored private var loading: Set<Key> = []
     @ObservationIgnored private var bytes = 0
 
     struct Key: Hashable {
-        let thumb: String
+        let album: String
+        let thumb: String?
         let pixels: Int
+
+        init(_ album: ShelfAlbum, pixels: Int) {
+            self.album = album.id
+            thumb = album.thumb
+            self.pixels = pixels
+        }
     }
 
-    init(library: any PlexLibrary) {
-        self.library = library
+    init(cache: CoverCache) {
+        self.cache = cache
+    }
+
+    /// Covers from `library`, cached on disk in `server`'s own folder under Caches (thumb paths
+    /// are only unique on one server).
+    convenience init(library: any PlexLibrary, server: String) {
+        self.init(cache: CoverCache(library: library, directory: try? CoverCache.defaultDirectory(server: server)))
     }
 
     /// The cover, if it's loaded.
-    func image(_ thumb: String, pixels: Int) -> CGImage? {
-        images[Key(thumb: thumb, pixels: pixels)]
+    func image(_ album: ShelfAlbum, pixels: Int) -> CGImage? {
+        images[Key(album, pixels: pixels)]
     }
 
-    /// Loads the cover unless it's loaded or on its way. A cover that fails to load keeps its
+    /// The album with its spine colour and ink: Plex's colour, else the one found from its
+    /// cover once that has loaded (docs/design.md → The spine).
+    func dressed(_ album: ShelfAlbum) -> ShelfAlbum {
+        guard album.plexColour == nil, let colour = spines[album.id] else { return album }
+        return album.withSpine(colour)
+    }
+
+    /// Loads the cover unless it's loaded. A cover that can't be had now (offline) keeps its
     /// placeholder; the shelf asks again the next time the record comes into view.
-    func load(_ thumb: String, pixels: Int) async {
-        let key = Key(thumb: thumb, pixels: pixels)
+    func load(_ album: ShelfAlbum, pixels: Int) async {
+        let key = Key(album, pixels: pixels)
         if images[key] != nil {
             touch(key)
             return
         }
-        guard !loading.contains(key) else { return }
-        loading.insert(key)
-        defer { loading.remove(key) }
-        guard let image = await Self.decode(library: library, thumb: thumb, pixels: pixels) else {
-            return
+        // A colour measured in an earlier launch prints the spine before the cover decodes.
+        if album.plexColour == nil, spines[album.id] == nil, let thumb = album.thumb,
+            let known = await cache.dominantColour(thumb)
+        {
+            spines[album.id] = known
         }
-        images[key] = image
-        bytes += image.bytesPerRow * image.height
+        guard let artwork = await cache.artwork(for: album.coverSubject, pixels: pixels) else { return }
+        if album.plexColour == nil, spines[album.id] != artwork.spine {
+            spines[album.id] = artwork.spine
+        }
+        if images[key] == nil {
+            images[key] = artwork.image
+            bytes += artwork.image.bytesPerRow * artwork.image.height
+        }
         touch(key)
         evict()
     }
 
     private func touch(_ key: Key) {
-        recent.removeAll { $0 == key }
+        if let index = recent.lastIndex(of: key) { recent.remove(at: index) }
         recent.append(key)
     }
 
@@ -68,16 +94,5 @@ final class CoverStore {
                 bytes -= image.bytesPerRow * image.height
             }
         }
-    }
-
-    /// Fetches and decodes off the main actor, so rolling the shelf never waits for a PNG.
-    @concurrent
-    private static func decode(library: any PlexLibrary, thumb: String, pixels: Int) async -> CGImage? {
-        guard
-            let data = try? await library.cover(thumb, size: pixels),
-            let source = CGImageSourceCreateWithData(data as CFData, nil)
-        else { return nil }
-        let options = [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
-        return CGImageSourceCreateImageAtIndex(source, 0, options)
     }
 }

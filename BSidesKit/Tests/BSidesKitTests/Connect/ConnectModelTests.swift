@@ -18,6 +18,8 @@ struct ConnectModelTests {
         let credentials: InMemoryCredentialsStore
         let choices: InMemoryLibraryChoiceStore
         let cacheRoot: URL
+        /// Stands for the cover cache, which sign-out removes too.
+        var coverFolder: URL { cacheRoot.deletingLastPathComponent().appending(path: cacheRoot.lastPathComponent + "-covers") }
         var makeLibrary: @Sendable (PlexServerConnection) -> any PlexLibrary = { _ in
             DemoPlexLibrary()
         }
@@ -39,7 +41,7 @@ struct ConnectModelTests {
             ConnectModel(
                 environment: .init(
                     credentials: credentials, choices: choices, transport: network,
-                    cacheRoot: cacheRoot, makeLibrary: makeLibrary,
+                    cacheRoot: cacheRoot, signOutFolders: [coverFolder], makeLibrary: makeLibrary,
                     demoLibrary: { DemoPlexLibrary() }, pollInterval: .milliseconds(5),
                     probeTimeout: 0.5),
                 device: .init(version: "1.0", kind: "iPhone", name: "Demo’s iPhone"))
@@ -298,12 +300,14 @@ struct ConnectModelTests {
         await model.start()
         try await signInAndOpenTapes(model)
         #expect(FileManager.default.fileExists(atPath: world.cacheRoot.path))
+        try FileManager.default.createDirectory(at: world.coverFolder, withIntermediateDirectories: true)
 
         await model.signOut()
         #expect(model.phase == .signedOut)
         #expect(world.credentials.token() == nil)
         #expect(world.choices.choice() == nil)
         #expect(!FileManager.default.fileExists(atPath: world.cacheRoot.path))
+        #expect(!FileManager.default.fileExists(atPath: world.coverFolder.path))
         // The install keeps its identifier, so plex.tv doesn't list a second device.
         #expect(world.credentials.storedClientIdentifier() == "demo-client-0001")
     }

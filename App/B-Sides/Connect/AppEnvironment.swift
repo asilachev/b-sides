@@ -15,6 +15,9 @@ extension ConnectModel.Environment {
             credentials: KeychainCredentialsStore(),
             choices: UserDefaultsLibraryChoiceStore(),
             cacheRoot: try? LibraryStore.defaultRoot(),
+            // Caches/Covers: the servers' cover art, which sign-out removes with the library.
+            signOutFolders: [try? CoverCache.defaultDirectory(server: "_").deletingLastPathComponent()]
+                .compactMap { $0 },
             demoLibrary: { DemoPlexLibrary() }
         )
     }

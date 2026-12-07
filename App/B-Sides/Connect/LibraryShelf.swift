@@ -9,7 +9,7 @@ import SwiftUI
 struct LibraryShelf: View {
     let model: ConnectModel
     let library: LoadedLibrary
-    @State private var covers = CoverStore(library: UnreachableLibrary())
+    @State private var covers = CoverStore(cache: CoverCache(library: UnreachableLibrary(), directory: nil))
 
     var body: some View {
         ShelfScreen(
@@ -19,25 +19,10 @@ struct LibraryShelf: View {
             fling: BSidesApp.launchFling
         )
         .task(id: model.libraryGeneration) {
-            covers = CoverStore(library: model.library ?? UnreachableLibrary())
+            // Covers live in one folder per server; the demo's in its own (#8).
+            let server = library.isDemo ? "demo" : model.choice?.serverID ?? "_"
+            covers = CoverStore(library: model.library ?? UnreachableLibrary(), server: server)
         }
-    }
-}
-
-extension ShelfAlbum {
-    /// An album from the library cache (#7), as the shelf draws it.
-    init(_ album: Album) {
-        id = album.id
-        title = album.title
-        artist = album.artistName ?? "Unknown Artist"
-        year = album.year
-        trackCount = album.trackCount
-        genre = album.genres.first
-        thumb = album.thumb
-        // The top-left corner is the cover's background, as in `init(_: PlexAlbum)`.
-        let colour = album.coverColors.flatMap { RGB(hex: $0.topLeft) } ?? Self.unknownColour
-        spine = colour
-        ink = SpineInk(red: colour.red, green: colour.green, blue: colour.blue)
     }
 }
 
