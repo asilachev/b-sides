@@ -4,7 +4,17 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+# The Command Line Tools' Swift 6.4.2, without Xcode, often builds the tests without Swift
+# Testing's macro plugin ("plugin for module 'TestingMacros' not found"). Loading the plugin by
+# hand works around it; Xcode's toolchain, which CI uses, doesn't need it.
+developer_dir=$(xcode-select -p)
+plugin="$developer_dir/usr/lib/swift/host/plugins/testing/libTestingMacros.dylib"
+set --
+if [ "$developer_dir" = /Library/Developer/CommandLineTools ] && [ -f "$plugin" ]; then
+  set -- -Xswiftc -load-plugin-library -Xswiftc "$plugin"
+fi
+
 # BSidesKit's tests. Package.swift turns every warning into an error, in the tests too.
-swift test --package-path BSidesKit
+swift test --package-path BSidesKit "$@"
 
 # #1 adds the app builds for the iOS simulator and for macOS here.
