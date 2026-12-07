@@ -64,6 +64,11 @@ lists it.
   Every network call goes through `HTTPTransport`, so tests use a fake plex.tv and never the
   network; the token is a `PlexToken`, which prints as redacted, and lives behind
   `CredentialsStore` (the Keychain in the app) (#5).
+  - `Library/`: the cache (#7). `LibraryStore` keeps a section as versioned JSON in Application
+    Support (`library.json` plus `tracks/<album>.json`, excluded from backup); `LibrarySync`
+    fills it from any `PlexLibrary`. Bump `schemaVersion` only with a step in
+    `LibraryFileFormat.migrations`: old files migrate, never wipe. Only sign-out removes it
+    (`removeAll()` from `PlexAccount.onSignOut`).
   - `BSidesDemo`, a second library in the package: the made-up library as Plex JSON and a
     `DemoPlexLibrary` that serves it, with covers drawn by `DemoCover`, for tests, previews and
     screenshots (#3). `scripts/demo-library.py` writes the JSON; change the script, not the JSON.

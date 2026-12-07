@@ -37,6 +37,31 @@ public struct DemoPlexLibrary: PlexLibrary {
         try page(of: fixtures.albums, section: section, start: start, size: size)
     }
 
+    // The server-side filters of an incremental refresh (#7), answered from the fixtures.
+
+    public func artists(
+        section: String, updatedSince: Int, start: Int, size: Int
+    ) async throws -> PlexPage<PlexArtist> {
+        try page(
+            of: fixtures.artists.filter { ($0.updatedAt ?? 0) >= updatedSince },
+            section: section, start: start, size: size)
+    }
+
+    public func albums(
+        section: String, updatedSince: Int, start: Int, size: Int
+    ) async throws -> PlexPage<PlexAlbum> {
+        try page(
+            of: fixtures.albums.filter { ($0.updatedAt ?? 0) >= updatedSince },
+            section: section, start: start, size: size)
+    }
+
+    public func ratingKeys(section: String, kind: PlexItemKind) async throws -> [String] {
+        switch kind {
+        case .artist: try page(of: fixtures.artists, section: section, start: 0, size: .max).items.map(\.ratingKey)
+        case .album: try page(of: fixtures.albums, section: section, start: 0, size: .max).items.map(\.ratingKey)
+        }
+    }
+
     public func tracks(album ratingKey: String) async throws -> [PlexTrack] {
         guard let tracks = fixtures.tracksByAlbum[ratingKey] else {
             throw PlexError.notFound("/library/metadata/\(ratingKey)/children")
@@ -58,7 +83,7 @@ public struct DemoPlexLibrary: PlexLibrary {
             throw PlexError.notFound("/library/sections/\(section)/all")
         }
         let lower = min(max(start, 0), items.count)
-        let upper = min(lower + max(size, 0), items.count)
+        let upper = lower + min(max(size, 0), items.count - lower)
         return PlexPage(items: Array(items[lower..<upper]), offset: lower, totalSize: items.count)
     }
 }
