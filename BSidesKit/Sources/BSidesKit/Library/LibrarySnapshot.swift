@@ -60,8 +60,7 @@ public struct LoadCheckpoint: Hashable, Codable, Sendable {
     }
 }
 
-/// The shelf's sort orders (docs/design.md → The shelf → sorts). Colour comes with the spine
-/// colours (#8).
+/// The shelf's sort orders (docs/design.md → The shelf → sorts, #7 and #14).
 public enum AlbumOrder: String, CaseIterable, Hashable, Codable, Sendable {
     /// A–Z by artist, ignoring a leading "The", then by year, oldest first.
     case artist
@@ -71,6 +70,9 @@ public enum AlbumOrder: String, CaseIterable, Hashable, Codable, Sendable {
     case dateAdded
     /// Most played first; ties go to the one played last.
     case plays
+    /// The spine colours as a spectrum: hues from orange round to red, then greys from white to
+    /// black, then albums with no colour (`SpectrumPlace`, #14).
+    case colour
 
     /// The albums in this order. Ties always fall back to A–Z, then to the rating key, so the
     /// order is the same on every sort.
@@ -80,9 +82,7 @@ public enum AlbumOrder: String, CaseIterable, Hashable, Codable, Sendable {
         // Each artist's name is folded and compared once, to rank the artists; comparing albums
         // is then mostly comparing numbers, so a 10,000-album shelf sorts in a fraction of a
         // second (#7's timing test).
-        let withArtist = albums.map { album in
-            (album, album.artistID.flatMap { artists[$0] }.map { $0.titleSort ?? $0.title } ?? album.artistName)
-        }
+        let withArtist = albums.map { album in (album, Self.artistName(of: album, artists: artists)) }
         let keys = Set(withArtist.compactMap(\.1)).compactMap { name in
             Self.sortKey(name).map { (name: name, key: $0) }
         }
@@ -100,7 +100,8 @@ public enum AlbumOrder: String, CaseIterable, Hashable, Codable, Sendable {
                 album: album,
                 // Albums without an artist go after the rest.
                 artistRank: artist.flatMap { rank[$0] } ?? ranked.count,
-                title: album.titleSort ?? album.title)
+                title: album.titleSort ?? album.title,
+                spectrum: self == .colour ? SpineColour.of(album).map(SpectrumPlace.init) : nil)
         }
         return keyed.sorted(by: areInIncreasingOrder).map(\.album)
     }
@@ -110,6 +111,8 @@ public enum AlbumOrder: String, CaseIterable, Hashable, Codable, Sendable {
         /// The artist's place in A–Z.
         let artistRank: Int
         let title: String
+        /// Where the spine colour stands in the spectrum; only for the colour sort.
+        let spectrum: SpectrumPlace?
     }
 
     private func areInIncreasingOrder(_ a: Keyed, _ b: Keyed) -> Bool {
@@ -125,6 +128,8 @@ public enum AlbumOrder: String, CaseIterable, Hashable, Codable, Sendable {
             if let order = Self.compare(a.album.lastPlayedAt, b.album.lastPlayedAt, descending: true) {
                 return order
             }
+        case .colour:
+            if let order = Self.compare(a.spectrum, b.spectrum, descending: false) { return order }
         }
         return Self.alphabetical(a, b)
     }
@@ -148,6 +153,12 @@ public enum AlbumOrder: String, CaseIterable, Hashable, Codable, Sendable {
         case (_?, nil): true
         default: nil
         }
+    }
+
+    /// The name A–Z files an album under: its artist's sort name when the artist is cached, else
+    /// the album artist's name as the album has it.
+    public static func artistName(of album: Album, artists: [String: Artist] = [:]) -> String? {
+        album.artistID.flatMap { artists[$0] }.map { $0.titleSort ?? $0.title } ?? album.artistName
     }
 
     /// A name as the shelf sorts it: without a leading "The", case and accents folded.

@@ -8,18 +8,18 @@ import SwiftUI
 /// a demo mode: 120 invented albums with generated covers (AGENTS.md → Ground rules).
 @main
 struct BSidesApp: App {
-    private let albums: [ShelfAlbum]
+    private let albums: [Album]
     private let covers: CoverStore
 
     init() {
         let library = DemoPlexLibrary()
-        albums = ShelfOrder.byArtist(library.allAlbums).map(ShelfAlbum.init)
+        albums = library.allAlbums.map(Album.init)
         covers = CoverStore(library: library)
     }
 
     var body: some Scene {
         WindowGroup {
-            ShelfScreen(albums: albums, covers: covers, position: Self.launchPosition, fling: Self.launchFling)
+            SortedShelf(library: albums, covers: covers, position: Self.launchPosition, fling: Self.launchFling)
                 #if DEBUG && os(iOS)
                 .task { Self.applyLaunchOrientation() }
                 #endif

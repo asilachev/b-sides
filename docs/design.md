@@ -63,6 +63,39 @@ The owner chose this geometry over three alternatives (Taste).
 - tap the middle spine: the record turns to face you; tap it again to open the album;
 - the A–Z bar and the letters jump to the first album of an initial;
 - sorts: A–Z, year, date added, plays and colour (the colour sort makes the shelf a spectrum).
+  `AlbumOrder` in `BSidesKit` sorts; ties always fall back to A–Z. The choice is remembered across
+  launches (#14).
+
+**The sort control** (#14): in portrait on the iPhone, the glass sort button at the header's right
+opens a menu of the sorts; in landscape, glass chips over the shelf's top-left corner (A–Z, Year,
+Added, Colour, Plays, the chosen one on a white pill); on the Mac, the same chips in the header.
+The header's line reads the sort, such as `120 ALBUMS · BY COLOUR`. Changing the sort keeps the
+middle album in the middle. Shuffle, drawn beside the sort button, has no issue yet.
+
+**Colour sort** (`SpectrumPlace` in `BSidesKit`, #14):
+
+- the colour is the spine's own (`SpineColour.of`), so the spectrum matches the spines;
+- colours first, by hue, from orange (20°) through yellow, green, cyan, blue, violet and magenta
+  round to red, so the reds either side of 0° stand together, next to the whites, as in the
+  design's colour-sorted shelf;
+- then the greys, white to black: a chroma under 0.12, or a strongest channel under 0.16 (a
+  near-black of any tint), reads as grey on a spine;
+- then albums with no colour.
+
+**The A–Z index** (`ShelfIndex` in `BSidesKit`, #14):
+
+- initials follow the A–Z sort's key: a leading "The" is ignored ("The Paper Moths" under P),
+  accents are folded, and anything else, digits, symbols or another script, files under `#`;
+- the bar runs A to Z, then `#`, in the mono face at 9 pt; the middle album's initial is bold in
+  the accent colour, and letters no album files under are quieter (ink 3), a step beyond the
+  frame, which draws them all alike;
+- a tap, or a finger sliding along the bar, rolls the shelf to the first album of the letter, in
+  0.3 s for a near one and never more than 0.7 s (`ShelfJump`); a letter with no albums goes to
+  the next one that has some;
+- in landscape, a letter sits under the spine where each initial starts, on the accent dot's line,
+  and rolls with the shelf; near the middle it steps left of the dot. A tap jumps to it;
+- **only for A–Z.** The design draws no index for year, date added, plays or colour, so for those
+  the bar and the letters hide and the bar's row stays empty, so nothing below moves.
 
 ## The queue
 

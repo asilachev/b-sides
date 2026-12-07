@@ -175,23 +175,3 @@ struct ShelfMotionTests {
         #expect(ShelfFling(from: 9.3, velocity: 5, count: 10).target == 9)
     }
 }
-
-@Suite("Shelf order")
-struct ShelfOrderTests {
-    @Test("A–Z by artist, then each artist's albums by year, undated last")
-    func alphabeticalByArtistThenYear() {
-        let albums = ShelfOrder.byArtist(DemoPlexLibrary().allAlbums)
-        #expect(albums.count == 120)
-        for (a, b) in zip(albums, albums.dropFirst()) {
-            let artist = (a.parentTitle ?? "").localizedStandardCompare(b.parentTitle ?? "")
-            #expect(artist != .orderedDescending)
-            if artist == .orderedSame {
-                #expect((a.year ?? .max) <= (b.year ?? .max))
-            }
-        }
-        // Each artist's albums stand together.
-        let artists = albums.compactMap(\.parentTitle).map { $0.lowercased() }
-        let runs = zip(artists, artists.dropFirst()).filter { $0 != $1 }.count + 1
-        #expect(runs == Set(artists).count)
-    }
-}

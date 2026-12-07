@@ -41,15 +41,20 @@ struct ShelfAlbum: Identifiable, Hashable, Sendable {
     static let unknownColour = RGB(red: 0.6, green: 0.61, blue: 0.63)
 
     init(_ album: PlexAlbum) {
-        id = album.ratingKey
+        self.init(Album(album))
+    }
+
+    init(_ album: Album) {
+        id = album.id
         title = album.title
-        artist = album.parentTitle ?? "Unknown Artist"
+        artist = album.artistName ?? "Unknown Artist"
         year = album.year
-        trackCount = album.leafCount
-        genre = album.genres.first?.tag
+        trackCount = album.trackCount
+        genre = album.genres.first
         thumb = album.thumb
-        // The top-left corner is the cover's background in Plex's colours, and in DemoCover's.
-        let colour = album.ultraBlurColors.flatMap { RGB(hex: $0.topLeft) } ?? Self.unknownColour
+        // The colour the colour sort orders by, so the spectrum matches the spines (#14).
+        let colour = SpineColour.of(album).map { RGB(red: $0.red, green: $0.green, blue: $0.blue) }
+            ?? Self.unknownColour
         spine = colour
         ink = SpineInk(red: colour.red, green: colour.green, blue: colour.blue)
     }
