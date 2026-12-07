@@ -183,6 +183,13 @@ def main():
             "UltraBlurColors": dict(zip(
                 ("topLeft", "bottomRight", "topRight", "bottomLeft"), palette())),
         }
+        # Not every server sends cover colours in album lists (docs/research.md → Plex API), and
+        # some albums have no cover: a few demo albums lack each, so the shelf's fallbacks show
+        # (#8): the cover's dominant colour, and a sleeve drawn for a missing cover.
+        if index % 10 == 6:
+            del album["UltraBlurColors"]
+        if index % 40 == 13:
+            del album["thumb"]
         if year is not None:
             album["year"] = year
             album["originallyAvailableAt"] = f"{year}-{rng.randrange(1, 13):02d}-{rng.randrange(1, 29):02d}"
@@ -211,7 +218,7 @@ def main():
                     "parentRatingKey": album_key,
                     "parentKey": f"/library/metadata/{album_key}",
                     "parentTitle": album_title,
-                    "parentThumb": album["thumb"],
+                    "parentThumb": album.get("thumb"),
                     "grandparentRatingKey": artist["ratingKey"],
                     "grandparentKey": f"/library/metadata/{artist['ratingKey']}",
                     "grandparentTitle": artist["title"],
@@ -230,6 +237,8 @@ def main():
                 }
                 if compilation:
                     track["originalTitle"] = rng.choice(artists[:-1])["title"]
+                if track["parentThumb"] is None:
+                    del track["parentThumb"]
                 tracks.append(track)
         albums.append(album)
 

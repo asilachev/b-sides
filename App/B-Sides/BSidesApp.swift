@@ -14,7 +14,7 @@ struct BSidesApp: App {
     init() {
         let library = DemoPlexLibrary()
         albums = ShelfOrder.byArtist(library.allAlbums).map(ShelfAlbum.init)
-        covers = CoverStore(library: library)
+        covers = CoverStore(library: library, server: "demo")
     }
 
     var body: some Scene {
