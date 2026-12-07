@@ -39,3 +39,6 @@ under the GPLv3 and, as part of B-Sides, through Apple's App Store under its ter
 ## Credits
 
 - Fonts: Fira Sans Extra Condensed and IBM Plex Mono, both under the SIL Open Font License.
+- Demo library: every artist, album and track in the tests, previews and screenshots is made up by
+  `scripts/demo-library.py`, and every demo cover is drawn in code (`DemoCover`). No real music
+  data or album art is in the repo.
