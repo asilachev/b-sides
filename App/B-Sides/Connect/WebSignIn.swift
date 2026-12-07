@@ -8,17 +8,21 @@ import SwiftUI
 /// user closes it, `onClose` runs, and the model stops polling.
 final class WebSignIn: NSObject, ASWebAuthenticationPresentationContextProviding {
     private var session: ASWebAuthenticationSession?
+    /// Which sheet is open, so a late completion from a sheet already replaced is ignored.
+    private var sessionID: UUID?
 
     /// Opens `url`, closing any sheet already open.
     func open(_ url: URL, onClose: @escaping @MainActor () -> Void) {
         close()
+        let id = UUID()
         // No callback ever arrives on this scheme: plex.tv doesn't redirect in the PIN flow.
         let session = ASWebAuthenticationSession(url: url, callback: .customScheme("bsides")) {
             [weak self] _, _ in
             Task { @MainActor in
-                // Ignore a sheet the app closed itself.
-                guard let self, self.session != nil else { return }
+                // Ignore a sheet the app closed itself, or one a newer sheet replaced.
+                guard let self, self.sessionID == id else { return }
                 self.session = nil
+                self.sessionID = nil
                 onClose()
             }
         }
@@ -26,6 +30,7 @@ final class WebSignIn: NSObject, ASWebAuthenticationPresentationContextProviding
         // Keeps plex.tv's own sign-in cookie, so a user already signed in there only approves.
         session.prefersEphemeralWebBrowserSession = false
         self.session = session
+        sessionID = id
         session.start()
     }
 
@@ -33,6 +38,7 @@ final class WebSignIn: NSObject, ASWebAuthenticationPresentationContextProviding
     func close() {
         guard let session else { return }
         self.session = nil
+        sessionID = nil
         session.cancel()
     }
 
