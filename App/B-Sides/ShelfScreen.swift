@@ -14,9 +14,26 @@ struct ShelfScreen: View {
     /// The A–Z index, for an A–Z shelf; `nil` hides the bar and the letters.
     let index: ShelfIndex?
 
+    /// The Mac window's: told the album in the middle whenever it changes, for the inspector.
+    let onSelect: ((ShelfAlbum?) -> Void)?
+    /// The Mac window's search field: the shelf rolls to the best match as it changes (#22).
+    let search: String
+    /// Whether the selected album shows under the shelf; the Mac hides it while the inspector
+    /// shows the album.
+    let showsCaption: Bool
+
     @State private var scroll: ShelfScroll
     /// The album in the middle when the sort changed, to keep it there in the new order.
     @State private var keepInMiddle: String?
+    #if os(macOS)
+    /// The pointer over the shelf, for the hover tip (#22).
+    @State private var pointer: CGPoint?
+    /// A trackpad scroll under way.
+    @State private var wheel: ShelfWheel?
+    /// A smooth-scrolling mouse's deltas, until they add up to a record.
+    @State private var wheelNotches = 0.0
+    @FocusState private var isFocused: Bool
+    #endif
 
     /// - Parameters:
     ///   - position: the album in the middle at first.
@@ -25,12 +42,16 @@ struct ShelfScreen: View {
     ///     a script.
     init(
         albums: [ShelfAlbum], covers: CoverStore, order: Binding<AlbumOrder>, index: ShelfIndex?,
-        position: Double = 0, fling: Double = 0
+        position: Double = 0, fling: Double = 0,
+        search: String = "", showsCaption: Bool = true, onSelect: ((ShelfAlbum?) -> Void)? = nil
     ) {
         self.albums = albums
         self.covers = covers
         _order = order
         self.index = index
+        self.search = search
+        self.showsCaption = showsCaption
+        self.onSelect = onSelect
         launchFling = fling
         let last = Double(max(albums.count - 1, 0))
         _scroll = State(initialValue: ShelfScroll(mode: .resting(min(max(position, 0), last))))
@@ -55,6 +76,13 @@ struct ShelfScreen: View {
                 scroll.mode = .resting(Double(index))
             }
             keepInMiddle = nil
+        }
+        .onChange(of: search) {
+            // Rolls to the best match as the user types (#22); the full search is #21.
+            let rows = albums.map { (artist: $0.artist, title: $0.title) }
+            if let match = ShelfSearch.bestMatch(search, in: rows) {
+                jump(toAlbum: match)
+            }
         }
         #if DEBUG
         .task {
@@ -110,11 +138,12 @@ struct ShelfScreen: View {
                     }
                 }
                 .frame(height: layout.barHeight, alignment: .top)
-                if let selected {
+                if let selected, showsCaption {
                     PortraitCaption(album: selected)
                 }
                 Spacer(minLength: 0)
             }
+            .onChange(of: selected?.id, initial: true) { onSelect?(selected) }
         case .landscape:
             VStack(spacing: 0) {
                 Color.clear.frame(height: 40)
