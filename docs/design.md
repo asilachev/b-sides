@@ -73,12 +73,17 @@ What plays next, in two tiers (`PlayQueue` in `BSidesKit`, #10); the Up Next scr
 - **The source:** the album or list the music came from. It continues where it left off once up
   next is empty, and the queue stops at its end.
 - **Playing a new album keeps up next:** the user queued those tracks on purpose.
-- **Back** steps through the source; from a queued track it returns to the source track that
-  played before it.
+- **Back** restarts the track when it's more than 3 seconds in. Otherwise it steps through the
+  source; from a queued track it returns to the source track that played before it (#9).
 - **Tapping a track** in up next plays it and drops the queued tracks before it; tapping one in the
   source jumps there, and up next still plays after it.
 - Both tiers can be reordered and edited; the current track and what already played can't. The
   queue, and how far into the track playback is, survive a relaunch.
+- **Playing** (#9): `Player` in `BSidesKit` drives the queue through an `AudioEngine`
+  (`AVQueuePlayer`), keeping the next track loaded so an album plays gapless. FLAC, ALAC, AAC and
+  MP3 play as stored; anything else streams from the server's transcoder as HLS with AAC, which
+  isn't gapless. The queue stops at its end. The lock screen, Control Center, the Mac's Now
+  Playing and headphone buttons control it (`NowPlaying`); AirPlay comes from the system picker.
 
 ## Liquid Glass
 
