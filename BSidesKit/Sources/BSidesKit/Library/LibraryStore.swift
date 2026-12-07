@@ -14,7 +14,8 @@ import Foundation
 ///
 /// **The cache survives every update** (AGENTS.md → Ground rules). Each file carries a schema
 /// version. A file from an older version is migrated step by step, a copy of the original is kept
-/// as `<name>.v<n>.json`, and the migrated file is saved; it is never wiped. Every field added
+/// as `<name>.v<n>.json`, and the migrated file is saved; it is never wiped (only sign-out
+/// removes it, through `removeAll()`, because the user asked). Every field added
 /// later decodes as empty from an older file, so adding a field needs no new version: bump the
 /// version, and add a step to `LibraryFileFormat.migrations`, only when a field changes meaning or
 /// shape. A file that doesn't parse is moved aside as `<name>.unreadable.json`, not deleted.
@@ -27,6 +28,8 @@ public actor LibraryStore {
     private let format: LibraryFileFormat
     private var tracksByAlbum: [String: TrackFile] = [:]
     private var isDirty = false
+    /// Set by `removeAll()`: a sync still running then can't write the library back.
+    private var isRemoved = false
 
     /// Opens the cache in `directory`, creating it if needed. Reads from disk only.
     ///
@@ -59,13 +62,50 @@ public actor LibraryStore {
         snapshot = decoded?.snapshot ?? LibrarySnapshot()
     }
 
-    /// The default folder for one music section of one server, in Application Support.
-    public static func defaultDirectory(server: String, section: String) throws -> URL {
-        let support = try FileManager.default.url(
+    /// The folder that holds every section's cache, in Application Support.
+    public static func defaultRoot() throws -> URL {
+        try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil,
-            create: true)
-        return support.appending(path: "Library", directoryHint: .isDirectory)
-            .appending(path: Self.fileName(server) + "-" + Self.fileName(section))
+            create: true
+        ).appending(path: "Library", directoryHint: .isDirectory)
+    }
+
+    /// The default folder for one music section of one server, inside `defaultRoot()`.
+    public static func defaultDirectory(server: String, section: String) throws -> URL {
+        try defaultRoot().appending(path: Self.fileName(server) + "-" + Self.fileName(section))
+    }
+
+    // MARK: Sign-out
+
+    /// Removes this cache from memory and disk, for sign-out: "Sign out removes the token and the
+    /// cached library" (docs/plan.md → #5). The one time the cache is wiped, because the user
+    /// asked. The store stays empty afterwards, even if a sync is still running.
+    ///
+    /// The app wires it to `PlexAccount.onSignOut`, with `removeEveryCache()` for the sections
+    /// that aren't open:
+    ///
+    /// ```swift
+    /// await account.onSignOut {
+    ///     try? await store.removeAll()
+    ///     try? LibraryStore.removeEveryCache()
+    /// }
+    /// ```
+    public func removeAll() throws {
+        isRemoved = true
+        isDirty = false
+        snapshot = LibrarySnapshot()
+        tracksByAlbum = [:]
+        if let directory, FileManager.default.fileExists(atPath: directory.path) {
+            try FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    /// Removes every section's cache under `root` (by default `defaultRoot()`), for sign-out.
+    public static func removeEveryCache(root: URL? = nil) throws {
+        let root = try root ?? defaultRoot()
+        if FileManager.default.fileExists(atPath: root.path) {
+            try FileManager.default.removeItem(at: root)
+        }
     }
 
     // MARK: Reading
@@ -88,11 +128,13 @@ public actor LibraryStore {
     // MARK: Changing (LibrarySync)
 
     func upsert(artists: [Artist]) {
+        guard !isRemoved else { return }
         for artist in artists { snapshot.artists[artist.id] = artist }
         isDirty = isDirty || !artists.isEmpty
     }
 
     func upsert(albums: [Album]) {
+        guard !isRemoved else { return }
         for album in albums { snapshot.albums[album.id] = album }
         isDirty = isDirty || !albums.isEmpty
     }
@@ -115,11 +157,13 @@ public actor LibraryStore {
     }
 
     func setCheckpoint(_ checkpoint: LoadCheckpoint?) {
+        guard !isRemoved else { return }
         snapshot.checkpoint = checkpoint
         isDirty = true
     }
 
     func markSynced(at date: Date) {
+        guard !isRemoved else { return }
         // Whole seconds, like Plex's times, so the value reads back from JSON exactly.
         snapshot.syncedAt = Date(plexTime: date.plexTime)
         isDirty = true
@@ -127,6 +171,7 @@ public actor LibraryStore {
 
     /// Caches an album's tracks and saves them straight away, in their own file.
     func storeTracks(_ tracks: [Track], album id: String) throws {
+        guard !isRemoved else { return }
         let file = TrackFile(albumUpdatedAt: snapshot.albums[id]?.updatedAt, tracks: tracks)
         tracksByAlbum[id] = file
         if let url = trackURL(album: id) { try format.write(file, to: url) }
@@ -134,7 +179,7 @@ public actor LibraryStore {
 
     /// Writes the artists and albums to disk if they changed since the last save.
     public func save() throws {
-        guard isDirty else { return }
+        guard isDirty, !isRemoved else { return }
         if let directory {
             try format.write(LibraryFile(snapshot: snapshot), to: directory.appending(path: "library.json"))
         }

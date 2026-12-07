@@ -161,6 +161,39 @@ struct LibraryCacheTests {
         #expect(Set(try await demo.albums(section: section, ratingKeys: wanted).map(\.ratingKey)) == Set(wanted.prefix(2)))
     }
 
+    @Test("Signing out removes the cached library, from memory and disk")
+    func signOutRemovesCache() async throws {
+        let root = TemporaryDirectory()
+        let open = root.url.appending(path: "server-7")
+        let other = root.url.appending(path: "server-8")
+        let sync = LibrarySync(
+            library: DemoPlexLibrary(), section: DemoPlexLibrary.musicSection,
+            store: try LibraryStore(directory: open))
+        try await sync.load()
+        let albumID = try #require(await sync.store.snapshot.albums.keys.first)
+        _ = try await sync.tracks(album: albumID)
+        _ = try LibraryStore(directory: other)
+
+        let account = PlexAccount(
+            store: InMemoryCredentialsStore(token: PlexToken(Demo.token)),
+            transport: FakePlexTV([.offline]))
+        let store = sync.store
+        await account.onSignOut {
+            try? await store.removeAll()
+            try? LibraryStore.removeEveryCache(root: root.url)
+        }
+        try await account.signOut()
+
+        #expect(await store.snapshot == LibrarySnapshot())
+        #expect(await store.cachedTracks(album: albumID, allowStale: true) == nil)
+        #expect(!FileManager.default.fileExists(atPath: root.url.path))
+        // A sync still running when the user signed out doesn't write the library back.
+        try await sync.load()
+        try await store.save()
+        #expect(await store.snapshot.albums.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: open.appending(path: "library.json").path))
+    }
+
     @Test("The cache survives a round trip to disk")
     func roundTrip() async throws {
         let folder = TemporaryDirectory()
