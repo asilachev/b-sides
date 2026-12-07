@@ -22,7 +22,7 @@ it, so Claude Code, Codex and any other agent read the same rules.
 | [`docs/design.md`](docs/design.md) | The design file, the screens, the shelf's geometry, the queue, Liquid Glass rules and the owner's taste |
 | [`docs/plan.md`](docs/plan.md) | The build order: milestones and issues |
 | [`docs/decisions.md`](docs/decisions.md) | The owner's decisions: name, licence, stack, distribution |
-| [`docs/research.md`](docs/research.md) | Why we build our own; the stack, licence and name research |
+| [`docs/research.md`](docs/research.md) | Why we build our own; the stack, Plex API, licence and name research |
 
 ## Ground rules
 
@@ -61,6 +61,17 @@ lists it.
 
 - `BSidesKit/`: a Swift package with the app's logic and no UI: the Plex client, the library and
   its cache, playback and the queue, and the shelf's geometry. `swift test` runs it without Xcode.
+  Every network call goes through `HTTPTransport`, so tests use a fake plex.tv and never the
+  network; the token is a `PlexToken`, which prints as redacted, and lives behind
+  `CredentialsStore` (the Keychain in the app) (#5).
+  - `Library/`: the cache (#7). `LibraryStore` keeps a section as versioned JSON in Application
+    Support (`library.json` plus `tracks/<album>.json`, excluded from backup); `LibrarySync`
+    fills it from any `PlexLibrary`. Bump `schemaVersion` only with a step in
+    `LibraryFileFormat.migrations`: old files migrate, never wipe. Only sign-out removes it
+    (`removeAll()` from `PlexAccount.onSignOut`).
+  - `BSidesDemo`, a second library in the package: the made-up library as Plex JSON and a
+    `DemoPlexLibrary` that serves it, with covers drawn by `DemoCover`, for tests, previews and
+    screenshots (#3). `scripts/demo-library.py` writes the JSON; change the script, not the JSON.
 - `App/`: the SwiftUI app for iOS 26 and macOS 26 (#1). One multiplatform target, `B-Sides`
   (bundle id `com.silachev.bsides`, module `BSides`, iPhone only on iOS), that uses `BSidesKit`
   as a local package. Swift 6, warnings as errors, main-actor isolation by default. Its sources
