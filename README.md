@@ -9,10 +9,11 @@ Screenshots come with the app (#26, #27).
 
 ## Build
 
-The app's logic lives in the `BSidesKit` Swift package. With Swift 6.2 or later:
+The app's logic lives in the `BSidesKit` Swift package. With Swift 6.2 or later, this runs what
+CI runs on every pull request:
 
 ```sh
-swift test --package-path BSidesKit
+scripts/check
 ```
 
 The app itself (iOS 26 and macOS 26, SwiftUI) arrives with #1 and needs Xcode.

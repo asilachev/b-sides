@@ -46,11 +46,16 @@ it, so Claude Code, Codex and any other agent read the same rules.
 
 | Name | Command |
 | --- | --- |
-| `check` | `swift test --package-path BSidesKit` (#1 adds the iOS and macOS app builds) |
+| `check` | `scripts/check`: BSidesKit's tests, with warnings as errors (#1 adds the iOS and macOS app builds) |
 | `test` | `swift test --package-path BSidesKit` |
 | `build` | none yet (#1 adds the app; #24 the archive for TestFlight) |
 | `shots` | none yet (#27 scripts them from demo data) |
 | `live` | none yet (#25 checks that TestFlight has the build) |
+
+**CI:** `.github/workflows/check.yml` runs `scripts/check` on every pull request and on `master`,
+on GitHub's `xcode-27` runner (macOS 27, arm64) with Xcode 27.2 pinned through `DEVELOPER_DIR`
+(#2). Moving to a newer Xcode is a change to that one line; check that the runner image still
+lists it.
 
 ## Code layout
 
