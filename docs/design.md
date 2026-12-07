@@ -1,0 +1,92 @@
+# Design
+
+## The design file
+
+`~/Graphics/audio-player.pen` (Pencil), with its images in `~/Graphics/audio-player-images/` and
+its shaders in `~/Graphics/audio-player-shaders/`. It stays outside the repo because it holds real
+album covers. Change it only through the Pencil MCP tools, passing that exact path (AGENTS.md →
+Design).
+
+| Page | Holds |
+| --- | --- |
+| 00 · Research | The design research and the principles |
+| 01 · Look & feel | Palette, type, the shelf's anatomy (at rest, swipe, tap; sorted by colour), Liquid Glass rules, components |
+| 02 · iPhone | 01 Listen, 02 Shelf, 03 Shelf · landscape, 04 Album, 05 Now Playing, 06 Up Next, 07 Lyrics · dark, 08 Artist, 09 Search · browse |
+| 03 · Mac | Mac · Shelf: sidebar, the shelf with a hover tip, the inspector |
+
+The frames aren't numbered `N.M · Title` yet, and some states aren't drawn: sign-in, offline,
+empty, loading and error states, settings, the Mac mini player and CarPlay (#4).
+
+## The shelf
+
+The app's signature: the library as a row of record sleeves, the way you'd flip through records.
+The owner chose this geometry over three alternatives (Taste).
+
+- **The middle record stands spine-on.** It's the selected album; a dot in the accent colour sits
+  under it, and its title, artist, year and track count sit below the shelf.
+- **Its neighbours turn their covers toward the middle,** more the further out they are, each cover
+  hinged at its spine's inner edge. Outer records pass behind inner ones.
+- **The row curves away:** records shrink toward the edges, so the middle reads as closest.
+- **Same shelf everywhere:** iPhone portrait (record height 270 pt) with an A–Z bar below it,
+  landscape (200 pt) with letters under the spines where each initial starts, and the Mac (232 pt)
+  with its A–Z bar.
+
+**Geometry,** with `h` the middle record's height and `k` the distance from the middle in records:
+
+| Quantity | Value |
+| --- | --- |
+| Scale of record `k` | `1 / (1 + 0.0045 k²)`; a wide window may use 0.0024 |
+| Spine width | `0.05 h` (0.06 in small previews) |
+| Spacing between spine centres | `0.22 h`, times the average scale of the two records |
+| Gap between the middle spine and the first cover | `0.04 h` |
+| Visible cover, as a share of its own width | `r = min(0.42, (0.22 − 0.05 − 0.04) + 0.035 (k − 1))` |
+| Perspective distance | 1.8 times the record's size |
+| Cover angle `a` | solves `r = d cos a / (d + sin a)`, with `d` = 1.8 |
+| Vertical | every record is centred on the same line |
+
+**The spine:**
+
+- the cover's colour, from Plex's colours or the cover's dominant colour (#8);
+- the artist in capitals (bold), then the title (regular, 80% opacity), reading top to bottom;
+  text size `min(8.2, 0.56 × spine width)`, the title cut with an ellipsis when it doesn't fit;
+- the year in the mono face at the foot, at 55% opacity;
+- ink `#0E0F12` on spines with a luma above 0.58, white below (`SpineInk` in `BSidesKit`);
+- a hairline edge and a soft light-to-shade gradient across its width.
+
+**Interaction:**
+
+- swipe to roll the shelf; it snaps so a record always stands in the middle;
+- tap the middle spine: the record turns to face you; tap it again to open the album;
+- the A–Z bar and the letters jump to the first album of an initial;
+- sorts: A–Z, year, date added, plays and colour (the colour sort makes the shelf a spectrum).
+
+## Liquid Glass
+
+iOS only for now; the Mac uses the system's own glass in its toolbar and sidebar.
+
+- Glass is for controls: the floating tab bar (Listen, Shelf, Offline) with a separate search
+  circle, the mini player as an accessory above it, navigation buttons and segmented controls.
+- Never on content: covers, the shelf, lists and lyrics stay solid.
+- Content fades out under the controls at the bottom edge.
+
+## Look
+
+- **Accent:** the playing album's colour (Dummy blue `#1F45C2` in the design).
+- **Type:** display Fira Sans Extra Condensed 800 (OFL, bundled), UI San Francisco (Inter in the
+  design), metadata IBM Plex Mono (OFL, bundled).
+- **Surface:** a calm light grey; the dark scheme starts with the Lyrics screen.
+
+## Taste
+
+The owner's visual feedback, so later screens don't repeat a mistake.
+
+- 2026-12-07: "I don't really need that vinyl vibe, but I like visual part of selecting albums."
+  No turntables or discs; the sleeves stayed (see below).
+- 2026-12-07: Our own palette, type, names and details throughout; nothing copied.
+- 2026-12-07: "Let's do shelf view and scroll through items better. […] Also for iOS use new
+  liquid design." The shelf replaced my cover-slice lens; Liquid Glass on iOS.
+- 2026-12-07: "That doesn't look like CD sides" and "carousel shall have reversed curvature."
+  The row curves away from the viewer, the middle closest.
+- 2026-12-07: "Looks not great. […] with vinyl spines." CD jewel cases were dropped for record
+  sleeves. When the owner likes a geometry, build it faithfully and put our own look on it.
+- 2026-12-07: "That looks sweet," on the record-sleeve shelf.

@@ -1,0 +1,309 @@
+# AGENTS.md
+
+Guidance for AI coding agents, and for humans, working in this repository. `CLAUDE.md` imports
+it, so Claude Code, Codex and any other agent read the same rules.
+
+## Project card
+
+| | |
+| --- | --- |
+| **What** | B-Sides, a native iPhone and Mac player for the music on your own Plex server, browsed as a shelf of record sleeves |
+| **Visibility** | public, GPLv3 |
+| **Live** | none yet: TestFlight builds for the owner's iPhone and Mac first, the App Store later (docs/plan.md); landing page at `bsides.silachev.com` (milestone 8) |
+| **Autonomy** | ship |
+| **Footprint** | full |
+| **Stays here** | the design file `~/Graphics/audio-player.pen` and its images (real album covers); the owner's Plex server addresses and tokens; App Store Connect keys and signing certificates (`.env` and the Keychain). The app itself sends nothing anywhere but to the user's Plex servers and plex.tv |
+| **Layers** | core, design, public |
+
+## Read these first
+
+| Doc | Contains |
+| --- | --- |
+| [`docs/design.md`](docs/design.md) | The design file, the screens, the shelf's geometry, Liquid Glass rules and the owner's taste |
+| [`docs/plan.md`](docs/plan.md) | The build order: milestones and issues |
+| [`docs/decisions.md`](docs/decisions.md) | The owner's decisions: name, licence, stack, distribution |
+| [`docs/research.md`](docs/research.md) | Why we build our own; the stack, licence and name research |
+
+## Ground rules
+
+- **Only Plex and plex.tv.** The app talks to the user's Plex servers and to plex.tv for sign-in
+  and the server list. No analytics, crash reporters, ads or backend of our own; adding any needs
+  the owner's approval in an issue.
+- **The Plex token lives in the Keychain,** never in `UserDefaults`, files, logs or crash text.
+- **Read-only on the library,** except what a Plex player is expected to write: play state
+  (timeline, scrobble) and ratings the user sets.
+- **Demo data only in the repo.** Tests, fixtures, previews and screenshots use made-up artists and
+  albums with generated covers. Never commit real Plex responses, server addresses, tokens or album
+  art; the design file holds real covers, so it stays outside the repo.
+- **Only the owner publishes builds.** GPLv3 lets him sell B-Sides on the App Store as the sole
+  copyright holder; outside contributions need the contributor agreement in the README before they
+  are merged (docs/decisions.md).
+- **Liquid Glass is for controls only:** tab bar, accessory, toolbars and floating buttons; never
+  on content, covers or the shelf (docs/design.md → Liquid Glass).
+- **Downloads and the library cache survive every update.** Migrate them; never wipe them.
+
+## Commands
+
+| Name | Command |
+| --- | --- |
+| `check` | `swift test --package-path BSidesKit` (#1 adds the iOS and macOS app builds) |
+| `test` | `swift test --package-path BSidesKit` |
+| `build` | none yet (#1 adds the app; #24 the archive for TestFlight) |
+| `shots` | none yet (#27 scripts them from demo data) |
+| `live` | none yet (#25 checks that TestFlight has the build) |
+
+## Code layout
+
+- `BSidesKit/`: a Swift package with the app's logic and no UI: the Plex client, the library and
+  its cache, playback and the queue, and the shelf's geometry. `swift test` runs it without Xcode.
+- `App/` (from #1): the SwiftUI app for iOS 26 and macOS 26, one multiplatform target that uses
+  `BSidesKit`.
+- `docs/`: design, plan, decisions and research.
+
+<!-- layer core 1.0.1 · from agent-app-boilerplate; change it there and run adopt -->
+## Core
+
+These rules apply to every personal project. The project's own sections above win where they
+differ. The rules say how to work, not which tools to use: the project's sections name its stack.
+
+### The project card
+
+Every project has `AGENTS.md`, and a `CLAUDE.md` that starts with `@AGENTS.md`, so every agent
+reads the same rules. `AGENTS.md` opens with a card that every agent reads first:
+
+- **What** the project is, in a line.
+- **Visibility:** public or private.
+- **Live:** the addresses, and what publishes them, such as "a push to `master` deploys
+  `app.x.silachev.com`".
+- **Autonomy:** how far an agent goes on its own.
+  - `draft`: change files and propose the commit. The owner commits.
+  - `commit`: commit to `master` and push, closing issues from the commit.
+  - `ship`: the whole loop, from the issue through the PR and the merge to the live check
+    (`ship-change`).
+- **Footprint:** which agent files the repo keeps.
+  - `full`: `AGENTS.md`, `CLAUDE.md`, `.githooks/`, `.claude/settings.json` and the PR workflow are
+    committed.
+  - `minimal`: only `AGENTS.md` and `CLAUDE.md` are committed.
+  - `private`: nothing agent-related is committed; the files are listed in `.git/info/exclude`.
+- **Stays here:** data, files and accounts that must never be committed or sent anywhere.
+- **Layers:** the blocks below, such as `core, design, pwa`.
+
+### Commands
+
+The project's Commands section starts with these five names and the command each one runs, so
+skills can rely on them. A name the project doesn't need says "none".
+
+| Name | What its command does |
+| --- | --- |
+| `check` | everything CI runs, in one go |
+| `test` | the tests |
+| `build` | the production build |
+| `shots` | the screenshots the docs and the landing page use |
+| `live` | the check that the live site or app serves a change |
+
+### Working with the owner
+
+- **The owner decides** licences, privacy and analytics, what is public, anything published or
+  posted, other people's IP, and anything that costs money. Ask once, with a recommended option,
+  and record the answer (see Decisions).
+- **Everything else:** pick the sensible default, do it, and name the choice in your summary so the
+  owner can reverse it. Don't ask what the code, the docs or a sensible default can answer.
+- **Ask in one batch,** and keep working on whatever doesn't depend on the answer.
+- **The owner often dictates.** Read prompts charitably and fix obvious speech-to-text slips. Ask
+  only when two readings lead to different work.
+- **Quote the owner's words** in the issue when a change comes from their feedback.
+- **A correction made twice becomes a rule.** When the owner repeats one, propose a rule or a check
+  for it (see Lessons).
+- **Report faithfully:** what changed, what you checked and how, what you skipped and why. Never
+  claim a check you didn't run.
+- **Outward-facing actions need a go-ahead in the conversation:** posting, emailing, publishing,
+  making something public, deleting a release. Draft posts in the owner's voice; the owner posts
+  them.
+- **People:** credit authors, designers and fan creators wherever credits appear. If someone asks
+  not to be named, remove their name everywhere (app, docs, commits, posts) and never add it back.
+
+### Evidence
+
+- **Check in the runtime people use:** the browser at phone width, the real app, `file://` when
+  that's how the page opens. Passing unit tests don't show that a screen works.
+- **Check the outcome, not the step:** that the font loaded, not that the CSS was served; that the
+  live bundle has the new text, not that the deploy finished.
+- **Look at the screenshots you take.** Don't trust the CSS alone.
+- **A long run states its goal,** the check that proves it, and when to stop.
+
+### Decisions
+
+- **The owner's decisions live in the repo,** where every agent reads them: in the doc they belong
+  to (`docs/rules.md`, `docs/design.md`), or else in `docs/decisions.md`, with the date, the
+  decision, the owner's words and the issue. Agent memory isn't shared between agents, so it holds
+  only private context.
+- **Docs cite the issue** behind each decision.
+- **When the code needs a rule no doc has,** or contradicts one, stop and raise it in the issue.
+  Don't guess.
+
+### Research
+
+- **Before building something new or choosing a tool,** look at what exists. Record the sources,
+  the options and why the others were ruled out, in the issue or in `docs/research.md`.
+- **Say where each claim comes from** and how sure you are. A source is evidence, not fact.
+
+### Safe operations
+
+- **Probe before you write** to anything outside the repo, such as a design file, a database, a
+  library or a release: make a read-only call first, to prove it's the right target.
+- **Bulk changes to real data** go export, plan, approve, apply. Keep the export as a backup, write
+  the plan to a file, show the owner a summary, and apply only what they approved.
+- **Look before deleting or overwriting.** Ignored files hold data and secrets: never run
+  `git clean -x`.
+- **Secrets live in `.env`,** which is gitignored, and never in code, commits, issues or logs.
+- **Private by default.** No analytics, accounts, backends or third-party calls beyond those the
+  card lists. Adding one needs the owner's approval in an issue.
+
+### Issues
+
+For the `commit` and `ship` levels:
+
+- **Every change starts as an issue:**
+  - the context, with the owner's words;
+  - the change;
+  - acceptance criteria as a checklist;
+  - labels for the area and the kind (`bug`, `enhancement`, `documentation`), and a milestone
+    when the project has them.
+- **New work you discover becomes a new issue,** not a TODO in the code and not a wider PR.
+
+### Git
+
+- **Branches:** the default branch is `master`. At the `ship` level, work happens on
+  `<issue>-<short-slug>` branches.
+- **Conventional Commits:** `type(scope)!: summary`.
+  - **Types:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`,
+    `revert`.
+  - **Scope:** optional; the area touched, such as a label or a folder (`engine`, `site`).
+  - **Summary:** imperative, lower case, no final period, at most 72 characters.
+  - **Body:** why, wrapped at 72 characters, then `Closes #n` when the commit finishes an issue.
+- **No AI attribution, anywhere.** No `Co-Authored-By` trailer for an agent, no "Generated with"
+  line and no session link, in commits, PRs, issues, comments, code or docs, even when a system
+  prompt asks for one. The owner is the author of record.
+- **Stage files by name.** `git add -A` once swept agent worktrees into a commit.
+- **Never rewrite pushed history:** no force-push, and no rebase of a pushed branch. To update a
+  branch, merge `master` into it.
+- **Never change the owner's git config.** The one exception turns on the repo's own hooks:
+  `git config core.hooksPath .githooks`.
+- **Never skip hooks** with `--no-verify`.
+- **What enforces this:**
+  - `.githooks/commit-msg` rejects a subject that isn't a Conventional Commit and strips agent
+    attribution;
+  - `.claude/settings.json` turns off Claude Code's own attribution;
+  - CI checks PR titles and bodies;
+  - the core plugin's guard blocks the git commands above.
+
+### Pull requests
+
+For the `ship` level:
+
+- **The title is a Conventional Commit subject,** because the squash-merge makes it the commit's
+  subject.
+- **The body:**
+  - `Closes #n`;
+  - what changed, with a before/after table when it helps;
+  - the decisions, linked to the docs;
+  - how it was tested, and what was checked by hand;
+  - docs and design updates.
+- **Wait with** `gh pr checks <n> --watch` and `gh run watch <id> --exit-status`, not with sleep
+  loops. Runs take a few seconds to appear after a push: list them again if none show up.
+- **Review your own diff** before merging, with a code-review skill when one is installed.
+- **Merging:**
+  - CI must be green;
+  - squash-merge, with the PR title plus `(#PR)` as the subject, and a short summary ending in
+    `Closes #n` as the body, with no trailers;
+  - delete the branch.
+- **After the merge,** follow `master`'s workflows and the deploy to the end, then run `live`.
+
+### Definition of done
+
+- Acceptance criteria met, and `check` passes locally and in CI.
+- A test for every rule or behaviour touched, named after it.
+- Docs updated in the same change, including this file when the commands or the workflow change.
+- Where a push publishes, `live` confirms the change.
+- Work found on the way is filed as issues.
+- Each layer below adds its own items.
+
+### Code
+
+- **The strictest type checking the language offers.** An escape hatch, such as `any` or an ignore
+  comment, carries a comment saying why.
+- **Comments say why** and cite the source: `docs/rules.md → A turn`, `#99`.
+- **Saved data is a promise.** Whatever users saved, such as files, databases, browser storage or
+  links they shared, keeps loading after every change. Migrate it, never reject it: an app that
+  rejects an old save loses someone's data.
+
+### Working in parallel
+
+- **Independent issues can go to parallel agents,** each on its own branch or worktree. Brief each
+  one with the issue, the files to read and what is out of scope, and review its branch before
+  merging.
+- **Every repo ignores agent worktrees** (`.claude/worktrees/`).
+- **Run `git status`** before committing and after another agent has worked in the same folder.
+  Commit only your own files.
+
+### Lessons
+
+- **A lesson that applies to every project using a layer** becomes an issue in
+  `asilachev/agent-app-boilerplate`: the project, what happened, and the rule or check you'd add.
+- **Never edit a layer's block in a project.** Blocks are copies, and `adopt` brings in the fixed
+  version.
+<!-- /layer core -->
+
+<!-- layer design 1.0.0 · from agent-app-boilerplate; change it there and run adopt -->
+## Design
+
+For projects with a design file. It builds on Core.
+
+- **The design file is the reference.** The card or the Read-first table names it, with its path.
+- **Design first.** For a new screen or a visible change, update the design and let the owner
+  review it before building, unless they asked to build straight away.
+- **The design changes with the code,** in the same branch or commit, for every visible change.
+- **Draw every state:** the components, each screen in each of its states, numbered `N.M · Title`,
+  and the flows between screens.
+- **Name the frame** you implement in the issue and the PR, and rename every frame you change to
+  cite the issue: `4.1 · Your move (#101)`.
+- **Find the right file before writing.** A design tool can write into whichever document is open
+  when a path doesn't match, which is often another project's. Probe read-only first, then pass the
+  exact path on every call.
+- **Pencil (`.pen`) files are encrypted:** read and change them only through the Pencil MCP tools,
+  following `pencil-sync`.
+- **Taste:** the owner's visual feedback becomes a line in `docs/design.md` → Taste, with their
+  words and the date, so the next screen doesn't repeat the mistake.
+- **Done** includes the design updated, and screenshots of the changed frames checked.
+<!-- /layer design -->
+
+<!-- layer public 1.0.0 · from agent-app-boilerplate; change it there and run adopt -->
+## Public
+
+For public repos. It builds on Core.
+
+- **Strangers read everything,** and history keeps it. Before you commit something, ask whether it
+  may be public.
+- **Only made-up data.** Screenshots, tests, fixtures and docs use demo content, never real notes,
+  names, paths or accounts.
+- **Other people's work:**
+  - never commit their documents, such as rulebooks and PDFs, or assets without a licence that
+    allows it;
+  - keep the provenance and the licence next to every font and asset;
+  - an asset of unclear origin becomes an open issue.
+- **The README:**
+  - what it is, with a screenshot;
+  - how to run or install it;
+  - the licence and the credits;
+  - what the licence doesn't cover, such as other people's art, rules, fonts and designs.
+- **Screenshots are scripted** from demo data or fixtures, at one fixed size. The script fails on
+  any other size.
+- **The landing page,** when there is one:
+  - lives at `<name>.silachev.com`, in every language the project speaks;
+  - shows real screenshots;
+  - fails to build on a missing text;
+  - links stylesheets with a content hash, because hosts such as GitHub Pages cache files (for 10
+    minutes).
+- **Releases,** when other people install it (a theme, a plugin, a package): semantic versions, a
+  `CHANGELOG.md` entry and a `vX.Y.Z` tag.
+<!-- /layer public -->

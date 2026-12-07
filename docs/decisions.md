@@ -1,0 +1,59 @@
+# Decisions
+
+The owner's decisions about this project, newest first. A decision that belongs to another doc,
+such as a screen or the shelf in `docs/design.md`, lives there instead.
+
+## 2026-12-07 · No named inspirations
+
+> Remove references to any sources of inspiration
+
+The repo, its history, its issues and its pull requests don't name the apps that inspired B-Sides'
+design or features, and the credits name only what B-Sides ships, such as fonts and demo art. The
+design research stays in the design file, outside the repo. To keep the history clean, the GitHub
+repo was started again on 2026-12-07 with the same issues and numbers; the earlier copy is
+private.
+
+## 2026-12-07 · Layers: core, design and public
+
+The owner's usual defaults: autonomy `ship`, footprint `full`. The `look` layer is left out: its
+Nord house style is for internal tools and dashboards, and B-Sides has its own design
+(docs/design.md). English first; more languages would add the `languages` layer.
+
+## 2026-12-07 · TestFlight first, the App Store later
+
+> TestFlight first, App Store later
+
+Builds reach the owner's iPhone and Mac through TestFlight, which needs the Apple Developer
+Program. The App Store release is the last milestone. Ruled out: the App Store from day one (review
+work before the app is any good) and free personal signing (builds expire every 7 days).
+
+## 2026-12-07 · Public repo under GPLv3, with in-app purchases
+
+> I want to have repo public (to build my portfolio)
+
+The owner also wants to sell in-app purchases. Any licence lets the copyright holder sell; the
+licence decides what others may do. GPLv3 keeps the code open source for the portfolio, while App
+Store terms conflict with the GPL, so nobody but the copyright holder can legally publish a copy
+there (VLC was pulled from the App Store in 2011 over this). Open-source apps that their own
+authors list on the App Store work the same way. Outside contributions need a contributor agreement
+that lets the owner ship them under App Store terms. Ruled out: MIT (anyone may sell a copy, even
+with paid features unlocked), FSL (public but not open source) and a private repo (no portfolio).
+
+## 2026-12-07 · Native SwiftUI for iOS 26 and macOS 26
+
+One multiplatform SwiftUI target in Swift 6, deploying to iOS 26 and macOS 26 and later. Liquid
+Glass, background audio, the lock screen, CarPlay and a real Mac sidebar come from the system.
+The logic lives in the `BSidesKit` package, which tests without Xcode. No third-party packages to
+start. Ruled out: Mac Catalyst (an iPad app on the Mac) and React Native or Flutter (no real Liquid
+Glass). See docs/research.md → Stack.
+
+## 2026-12-07 · The name is B-Sides
+
+> Don't focus on visual
+
+> Maybe B sides or something like this?
+
+Names that describe the shelf (Spines, Sidelong, Edgewise, Stacks) were set aside: the name says
+what the app is about, not how it looks. B-Sides is the other side of the record, the music you dig
+for. Repo `asilachev/b-sides`, landing page `bsides.silachev.com`. Names checked against the App
+Store are in docs/research.md → Name.
