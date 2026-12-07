@@ -1,0 +1,137 @@
+import BSidesDemo
+import BSidesKit
+import Foundation
+import Network
+import SwiftUI
+import os
+
+extension EnvironmentValues {
+    /// The app's playback, for the shelf's Play button and the Mac's toolbar.
+    @Entry var playback: AppPlayback?
+}
+
+/// The app's playback (#43, #58): one `PlaybackSession`, with its `Player` on AVFoundation and the
+/// queue saved in Application Support, `NowPlaying` for the lock screen, Control Center, the Mac's
+/// Now Playing and the media keys, and a watch on the network that sends Plex the reports that
+/// waited while it was away.
+///
+/// It follows `ConnectModel`: the shelf's library is the one that plays, and the chosen server's
+/// connection is the one that streams and hears the reports.
+@MainActor
+final class AppPlayback {
+    let session: PlaybackSession
+    var player: Player { session.player }
+
+    private let nowPlaying: NowPlaying
+    private let path = NWPathMonitor()
+    private let catalog = TrackCatalog()
+    /// The library the session plays from, so a refresh that keeps it changes nothing.
+    private var followed: ObjectIdentifier?
+    private var autoplayed = false
+
+    init() {
+        session = PlaybackSession(
+            engine: QueuePlayerEngine(),
+            queueStore: try? FileQueueStore.standard(),
+            scope: UserDefaultsQueueScopeStore(),
+            outboxes: .files,
+            catalog: catalog)
+        nowPlaying = NowPlaying(player: session.player)
+        path.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            Task { @MainActor in self?.session.flush() }
+        }
+        path.start(queue: .main)
+    }
+
+    isolated deinit {
+        path.cancel()
+    }
+
+    // MARK: Following the library
+
+    /// Points the player at what `model` shows: the demo, the chosen server once it answers, or
+    /// nothing after leaving the demo or signing out.
+    func follow(_ model: ConnectModel) async {
+        switch model.phase {
+        case .ready(let loaded):
+            await open(model, isDemo: loaded.isDemo)
+            await autoplayIfAsked(loaded, model: model)
+        case .signedOut:
+            // Only a server's shelf signs out; the demo's leaves to the same screen.
+            if session.libraryKey?.hasPrefix("server:") == true {
+                await session.signOut()
+            } else if session.libraryKey != nil {
+                await session.close()
+            }
+            followed = nil
+        default:
+            break
+        }
+    }
+
+    /// Opens the shelf's library in the session, once per library: the demo, or the chosen
+    /// server once its connection exists. A shelf opened from the cache has none until the
+    /// server answers.
+    private func open(_ model: ConnectModel, isDemo: Bool) async {
+        let library: PlaybackSession.Library
+        let identity: ObjectIdentifier
+        if isDemo, let demo = model.library as? DemoPlexLibrary {
+            identity = ObjectIdentifier(DemoPlexLibrary.self)
+            let folder = (try? DemoTrackSource.defaultFolder()) ?? FileManager.default.temporaryDirectory
+            library = .demo(DemoTrackSource(library: demo, catalog: catalog, folder: folder))
+        } else if let server = model.library as? PlexServerLibrary {
+            identity = ObjectIdentifier(server.connection)
+            library = .server(
+                server.connection, PlexTrackSource(connection: server.connection, catalog: catalog))
+        } else {
+            return
+        }
+        guard followed != identity else { return }
+        followed = identity
+        await session.open(library)
+        #if DEBUG
+            Self.logger.notice(
+                "Opened \(self.session.libraryKey ?? "nothing", privacy: .public): \(String(describing: self.player.status), privacy: .public) at \(Int(self.player.elapsed)) s, reporter \(self.session.reporter != nil)")
+        #endif
+    }
+
+    // MARK: Playing
+
+    /// Plays the album from its first track, its tracks from the library on the shelf.
+    func play(album id: String, from model: ConnectModel) async {
+        guard let library = model.library else { return }
+        do {
+            try await session.play(album: id, from: library)
+        } catch {
+            Self.logger.error("Couldn't list an album's tracks: \(PlexToken.redacting("\(error)"), privacy: .public)")
+        }
+    }
+
+    /// The app went to the background or quit: keep the queue and the position.
+    func save() {
+        session.save()
+    }
+
+    /// The app came back: send what waited.
+    func flush() {
+        session.flush()
+    }
+
+    private static let logger = Logger(subsystem: "com.silachev.bsides", category: "playback")
+
+    /// `-BSidesAutoplay YES` in a debug build plays the album in the middle of the shelf once the
+    /// shelf opens, for screenshots and for checking playback without a click.
+    private func autoplayIfAsked(_ loaded: LoadedLibrary, model: ConnectModel) async {
+        #if DEBUG
+            guard !autoplayed, UserDefaults.standard.bool(forKey: "BSidesAutoplay"),
+                !loaded.albums.isEmpty
+            else { return }
+            autoplayed = true
+            let index = ShelfScroll.index(of: BSidesApp.launchPosition, count: loaded.albums.count)
+            await play(album: loaded.albums[index].id, from: model)
+            Self.logger.notice(
+                "Autoplay: \(String(describing: self.player.status), privacy: .public), track \(self.player.track?.item ?? "none", privacy: .public)")
+        #endif
+    }
+}

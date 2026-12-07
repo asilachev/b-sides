@@ -9,6 +9,8 @@ import SwiftUI
 struct ShelfScreen: View {
     let albums: [ShelfAlbum]
     let covers: CoverStore
+    /// Plays the album in the middle (#43).
+    let onPlay: ((ShelfAlbum) -> Void)?
 
     @State private var scroll: ShelfScroll
 
@@ -17,9 +19,14 @@ struct ShelfScreen: View {
     ///   - fling: a speed in records a second to roll at two seconds after launch, as if
     ///     flung: debug builds use it to show a fling, since the simulator can't be swiped from
     ///     a script.
-    init(albums: [ShelfAlbum], covers: CoverStore, position: Double = 0, fling: Double = 0) {
+    ///   - onPlay: what the Play button under the shelf does; no button without it.
+    init(
+        albums: [ShelfAlbum], covers: CoverStore, position: Double = 0, fling: Double = 0,
+        onPlay: ((ShelfAlbum) -> Void)? = nil
+    ) {
         self.albums = albums
         self.covers = covers
+        self.onPlay = onPlay
         launchFling = fling
         let last = Double(max(albums.count - 1, 0))
         _scroll = State(initialValue: ShelfScroll(mode: .resting(min(max(position, 0), last))))
@@ -72,6 +79,9 @@ struct ShelfScreen: View {
                 Color.clear.frame(height: layout.barHeight)
                 if let selected {
                     PortraitCaption(album: selected)
+                    if let onPlay {
+                        ShelfPlayButton(album: selected, play: onPlay)
+                    }
                 }
                 Spacer(minLength: 0)
             }
