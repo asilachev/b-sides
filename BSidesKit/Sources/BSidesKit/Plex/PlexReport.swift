@@ -97,12 +97,27 @@ public struct FilePlexOutboxStore: PlexOutboxStore {
     /// `Application Support/B-Sides/plex-outbox-<server>.json`, for the server with this machine
     /// identifier.
     public static func standard(serverID: String) throws -> FilePlexOutboxStore {
-        let folder = try FileManager.default.url(
+        let safe = serverID.filter { $0.isLetter || $0.isNumber || $0 == "-" }
+        return FilePlexOutboxStore(url: try standardFolder().appending(path: "plex-outbox-\(safe).json"))
+    }
+
+    /// `Application Support/B-Sides`, where every server's outbox lives.
+    public static func standardFolder() throws -> URL {
+        try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil,
             create: true
         ).appending(path: "B-Sides", directoryHint: .isDirectory)
-        let safe = serverID.filter { $0.isLetter || $0.isNumber || $0 == "-" }
-        return FilePlexOutboxStore(url: folder.appending(path: "plex-outbox-\(safe).json"))
+    }
+
+    /// Deletes every server's outbox in `folder`, with any unreadable copy set aside, and
+    /// nothing else: sign-out leaves no waiting updates behind (#58, docs/decisions.md).
+    public static func removeEvery(in folder: URL) throws {
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: folder.path(percentEncoded: false)) else { return }
+        for url in try fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        where url.lastPathComponent.hasPrefix("plex-outbox-") {
+            try fileManager.removeItem(at: url)
+        }
     }
 
     public func load() throws -> [PlexReport] {

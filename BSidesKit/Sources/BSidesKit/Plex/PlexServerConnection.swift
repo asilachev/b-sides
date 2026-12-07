@@ -137,6 +137,16 @@ public actor PlexServerConnection {
         }
     }
 
+    /// Where to stream a track from (#43): the connection that answers now, connecting first if
+    /// there is none, with the server's own token and this install's id for the transcoder.
+    /// The player can't follow a failover mid-track, so each track asks again.
+    public func streamServer() async throws -> PlexStream.Server {
+        let connection = try await usableConnection()
+        return PlexStream.Server(
+            url: connection.uri, token: server.accessToken,
+            clientIdentifier: identity.clientIdentifier)
+    }
+
     // MARK: Requests
 
     /// No response arrived: the connection stopped answering.

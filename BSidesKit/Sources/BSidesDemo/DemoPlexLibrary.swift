@@ -69,6 +69,14 @@ public struct DemoPlexLibrary: PlexLibrary {
         return tracks
     }
 
+    /// One track by its rating key, as `/library/metadata/{key}` answers (#43).
+    public func track(ratingKey: String) async throws -> PlexTrack {
+        guard let track = fixtures.tracksByKey[ratingKey] else {
+            throw PlexError.notFound("/library/metadata/\(ratingKey)")
+        }
+        return track
+    }
+
     public func cover(_ thumb: String, size: Int) async throws -> Data {
         guard let album = fixtures.albumsByThumb[thumb] else {
             throw PlexError.notFound(thumb)
@@ -94,6 +102,7 @@ private struct Fixtures: Sendable {
     let artists: [PlexArtist]
     let albums: [PlexAlbum]
     let tracksByAlbum: [String: [PlexTrack]]
+    let tracksByKey: [String: PlexTrack]
     let albumsByThumb: [String: PlexAlbum]
 
     static func load() throws -> Fixtures {
@@ -106,6 +115,7 @@ private struct Fixtures: Sendable {
             artists: try decode("artists"),
             albums: albums,
             tracksByAlbum: byAlbum,
+            tracksByKey: Dictionary(tracks.map { ($0.ratingKey, $0) }, uniquingKeysWith: { first, _ in first }),
             albumsByThumb: Dictionary(
                 albums.compactMap { album in album.thumb.map { ($0, album) } },
                 uniquingKeysWith: { first, _ in first }
