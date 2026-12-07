@@ -63,8 +63,10 @@ The owner uses B-Sides on this Mac with their real Plex account, so an agent's r
 touch it (#74; a demo run once opened the owner's library and played a real track, #68).
 
 - **Always isolate:** start every debug run you launch with `-BSidesIsolatedData <scratch
-  folder>`. The run then keeps its token (under its own Keychain service), defaults, library
-  cache, queue, outbox and covers in that folder, and never sees the owner's.
+  folder>`. The run then keeps its library cache, queue, outbox, covers and demo audio in that
+  folder, its token under its own Keychain service and its library choice in its own defaults
+  suite (both shared by every isolated run), and never sees the owner's. Only the shelf's sort
+  order is still shared with the owner's app.
 - **Add `-BSidesLaunch demo`** unless the owner asked you to sign in, and
   `-ApplePersistenceIgnoreState YES` on the Mac.
 - **Quit only what you started,** by its pid. Never `pkill B-Sides`: the owner may have it open.
