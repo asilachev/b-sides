@@ -27,6 +27,8 @@ public struct ShelfGeometry: Equatable, Sendable {
     static let visibleCoverStep = 0.035
     /// The most of a cover that ever shows.
     static let maxVisibleCover = 0.42
+    /// How far either side of the cap, in records, the visible cover eases into it.
+    static let capEase = 0.25
 
     /// The middle record's height, in points.
     public let recordHeight: Double
@@ -40,6 +42,13 @@ public struct ShelfGeometry: Equatable, Sendable {
         falloff: Double = ShelfGeometry.standardFalloff,
         spineShare: Double = ShelfGeometry.standardSpineShare
     ) {
+        precondition(recordHeight >= 0, "A record can't have a negative height")
+        precondition(falloff >= 0, "Records shrink outward, never grow")
+        precondition(
+            spineShare > 0
+                && Self.spacingShare - spineShare - Self.firstGapShare >= Self.visibleCoverStep,
+            "The spine must leave room for the first cover"
+        )
         self.recordHeight = recordHeight
         self.falloff = falloff
         self.spineShare = spineShare
@@ -84,14 +93,31 @@ public struct ShelfGeometry: Equatable, Sendable {
     }
 
     /// The share of a cover's width that shows: what the spacing leaves the first record after
-    /// its spine and the gap, a little more per record outward, at most 0.42. Between the middle
-    /// and the first record it grows from nothing, so a record turns as it rolls into the middle.
+    /// its spine and the gap, a little more per record outward, at most 0.42.
+    ///
+    /// Between whole records it changes without a jolt in how fast the cover turns. From the
+    /// middle to the first record it grows from nothing along a curve that arrives at the
+    /// outward slope, and it eases into the cap over a quarter record either side. Whole
+    /// positions keep the design's values.
     func visibleCover(at k: Double) -> Double {
         let first = Self.spacingShare - spineShare - Self.firstGapShare
+        let step = Self.visibleCoverStep
+        let cap = Self.maxVisibleCover
         if k < 1 {
-            return first * k
+            // r(0) = 0, r(1) = first, r'(1) = step.
+            return (2 * first - step) * k + (step - first) * k * k
         }
-        return min(Self.maxVisibleCover, first + Self.visibleCoverStep * (k - 1))
+        let capStart = 1 + (cap - first) / step
+        let ease = Self.capEase
+        if k <= capStart - ease {
+            return first + step * (k - 1)
+        }
+        if k >= capStart + ease {
+            return cap
+        }
+        // Meets the line and the cap with the slope of each.
+        let rest = capStart + ease - k
+        return cap - step * rest * rest / (4 * ease)
     }
 
     /// The angle `a`, in radians, that shows `r` of a cover hinged at one edge, seen in
@@ -144,7 +170,8 @@ public struct ShelfRecordPlacement: Equatable, Sendable {
         return spineEdge + (coverSide == .left ? -1 : 1) * visibleCover * size
     }
 
-    /// The x of the spine's edge furthest from the middle, in points.
+    /// The x of the spine's edge furthest from the middle, in points. The middle record counts
+    /// as one on the right, so this is its right edge.
     public var spineOuterEdge: Double {
         x + (coverSide == .left ? 1 : -1) * spineWidth / 2
     }

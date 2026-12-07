@@ -37,10 +37,10 @@ The owner chose this geometry over three alternatives (Taste).
 | --- | --- |
 | Scale of record `k` | `1 / (1 + 0.0045 k²)`; a wide window may use 0.0024 |
 | Spine width | `0.05 h` (0.06 in small previews) |
-| Spacing between spine centres | `0.22 h`, times the average scale of the two records; `BSidesKit` integrates the scale, `x(k) = 0.22 h · atan(√c k) / √c` with `c` the scale's 0.0045, which keeps mid-swipe motion smooth; each step is within 0.1 pt of the pairwise average, and the landscape frame's spines within 0.2 pt (#12) |
+| Spacing between spine centres | `0.22 h`, times the average scale of the two records; `BSidesKit` integrates the scale, `x(k) = 0.22 h · atan(√c k) / √c` with `c` the scale's falloff (0.0045, or 0.0024 in a wide window), which keeps mid-swipe motion smooth; each step is within 0.1 pt of the pairwise average, and the landscape frame's spines within 0.2 pt (#12) |
 | Gap between the middle spine and the first cover | `0.04 h` |
 | Visible cover, as a share of its own width | `r = min(0.42, (0.22 − 0.05 − 0.04) + 0.035 (k − 1))` |
-| Mid-swipe, between the middle and the first record | `r` grows from 0 to its first-record value, so a record turns as it rolls in or out of the middle (#12) |
+| Mid-swipe, between whole records | From the middle to the first record, `r` grows from 0 to its first-record value along a curve that arrives at the outward slope, so a record turns as it rolls in or out of the middle; it eases into the 0.42 cap over a quarter record either side. Covers turn without a jolt, and whole positions keep the values above (#12) |
 | Perspective distance | 1.8 times the record's size |
 | Cover angle `a` | solves `r = d cos a / (d + sin a)`, with `d` = 1.8 |
 | Vertical | every record is centred on the same line |

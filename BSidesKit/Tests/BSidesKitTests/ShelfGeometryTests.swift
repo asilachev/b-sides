@@ -107,13 +107,13 @@ struct ShelfGeometryTests {
         // heights in points, and each cover's tilt in degrees.
         let landscape = ShelfGeometry(recordHeight: 200)
         let measured: [(k: Int, x: Double, height: Double, tilt: Double)] = [
-            (1, 43.9, 199.1, 78.42), (2, 87.4, 196.5, 75.31), (3, 130.2, 192.2, 72.19),
-            (6, 250.8, 172.1, 62.88), (9, 356.1, 146.6, 53.60), (12, 444.4, 121.4, 52.72),
+            (1, 43.901, 199.104, 78.42), (2, 87.414, 196.464, 75.31), (3, 130.169, 192.215, 72.19),
+            (6, 250.840, 172.117, 62.88), (9, 356.109, 146.574, 53.60), (12, 444.414, 121.359, 52.72),
         ]
         for m in measured {
             let record = landscape.record(at: Double(m.k))
-            #expect(abs(record.x - m.x) < 0.25, "x of record \(m.k)")
-            #expect(abs(record.size - m.height) < 0.05, "height of record \(m.k)")
+            #expect(abs(record.x - m.x) < 0.2, "x of record \(m.k)")
+            #expect(abs(record.size - m.height) < 0.01, "height of record \(m.k)")
             #expect(abs(record.coverAngle * 180 / .pi - m.tilt) < 0.01, "tilt of record \(m.k)")
         }
         #expect(abs(landscape.record(at: 0).spineWidth - 10) < 1e-9)
@@ -129,6 +129,25 @@ struct ShelfGeometryTests {
             #expect(left.coverAngle == right.coverAngle)
             #expect(left.coverInnerEdge == -right.coverInnerEdge)
         }
+    }
+
+    @Test("Mid-swipe, covers turn without a jolt")
+    func coversTurnWithoutAJolt() {
+        // How fast a cover turns is the same just before and just after the first record and
+        // either end of the ease into the cap, where the visible share changes its formula.
+        let capStart = 1 + (0.42 - 0.13) / 0.035
+        let delta = 1e-5
+        func turnRate(_ a: Double, _ b: Double) -> Double {
+            (shelf.record(at: b).coverAngle - shelf.record(at: a).coverAngle) / (b - a)
+        }
+        for k in [0.5, 1, 2.5, capStart - 0.25, capStart, capStart + 0.25] {
+            let before = turnRate(k - delta, k)
+            let after = turnRate(k, k + delta)
+            #expect(abs(after - before) < 1e-3, "at \(k)")
+        }
+        // Whole positions keep the design's values.
+        #expect(abs(shelf.record(at: 9).visibleCover - 0.41) < 1e-12)
+        #expect(shelf.record(at: 10).visibleCover == 0.42)
     }
 
     @Test("Mid-swipe, every record moves smoothly between snapped positions")
