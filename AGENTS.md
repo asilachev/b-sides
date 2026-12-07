@@ -19,7 +19,7 @@ it, so Claude Code, Codex and any other agent read the same rules.
 
 | Doc | Contains |
 | --- | --- |
-| [`docs/design.md`](docs/design.md) | The design file, the screens, the shelf's geometry, Liquid Glass rules and the owner's taste |
+| [`docs/design.md`](docs/design.md) | The design file, the screens, the shelf's geometry, the queue, Liquid Glass rules and the owner's taste |
 | [`docs/plan.md`](docs/plan.md) | The build order: milestones and issues |
 | [`docs/decisions.md`](docs/decisions.md) | The owner's decisions: name, licence, stack, distribution |
 | [`docs/research.md`](docs/research.md) | Why we build our own; the stack, licence and name research |
