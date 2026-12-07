@@ -128,6 +128,14 @@ What plays next, in two tiers (`PlayQueue` in `BSidesKit`, #10); the Up Next scr
   MP3 play as stored; anything else streams from the server's transcoder as HLS with AAC, which
   isn't gapless. The queue stops at its end. The lock screen, Control Center, the Mac's Now
   Playing and headphone buttons control it (`NowPlaying`); AirPlay comes from the system picker.
+- **One player per app** (#43): `PlaybackSession` points it at the library on the shelf. The saved
+  queue comes back at launch only into the library it was saved from; opening another library
+  empties it, since rating keys belong to one server. The demo plays made-up audio, quiet ticks
+  as long as each track, written on first play to the cache folder.
+- **Reporting** (#58): one `PlexReporter` per chosen server, next to the player, sends waiting
+  updates when the app comes back to the foreground and when the network returns. Switching
+  server keeps the old server's outbox for when it's chosen again; sign-out deletes them all
+  (docs/decisions.md). The demo reports nothing.
 
 ## Liquid Glass
 

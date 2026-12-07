@@ -6,12 +6,21 @@ import SwiftUI
 struct ReadyView: View {
     let model: ConnectModel
     let library: LoadedLibrary
+    @Environment(\.playback) private var playback
     @State private var showsSettings = Self.launchSettings
 
     var body: some View {
         NavigationStack {
             LibraryShelf(model: model, library: library)
                 .toolbar {
+                    #if os(macOS)
+                        // A small transport until the Mac window's mini player (#22).
+                        if let playback {
+                            ToolbarItem(placement: .navigation) {
+                                ToolbarTransport(player: playback.player)
+                            }
+                        }
+                    #endif
                     ToolbarItem(placement: .primaryAction) {
                         Button("Settings", systemImage: "gearshape") { showsSettings = true }
                     }

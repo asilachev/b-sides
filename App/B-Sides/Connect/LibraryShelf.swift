@@ -9,6 +9,7 @@ import SwiftUI
 struct LibraryShelf: View {
     let model: ConnectModel
     let library: LoadedLibrary
+    @Environment(\.playback) private var playback
     @State private var covers = CoverStore(cache: CoverCache(library: UnreachableLibrary(), directory: nil))
 
     var body: some View {
@@ -17,7 +18,10 @@ struct LibraryShelf: View {
             library: library.albums,
             covers: covers,
             position: BSidesApp.launchPosition,
-            fling: BSidesApp.launchFling
+            fling: BSidesApp.launchFling,
+            onPlay: playback.map { playback in
+                { album in Task { await playback.play(album: album.id, from: model) } }
+            }
         )
         .task(id: model.libraryGeneration) {
             // Covers live in one folder per server; the demo's in its own (#8).

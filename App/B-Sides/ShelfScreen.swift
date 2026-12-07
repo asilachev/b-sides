@@ -13,6 +13,8 @@ struct ShelfScreen: View {
     @Binding var order: AlbumOrder
     /// The A–Z index, for an A–Z shelf; `nil` hides the bar and the letters.
     let index: ShelfIndex?
+    /// Plays the album in the middle (#43).
+    let onPlay: ((ShelfAlbum) -> Void)?
 
     @State private var scroll: ShelfScroll
     /// The album in the middle when the sort changed, to keep it there in the new order.
@@ -23,14 +25,16 @@ struct ShelfScreen: View {
     ///   - fling: a speed in records a second to roll at two seconds after launch, as if
     ///     flung: debug builds use it to show a fling, since the simulator can't be swiped from
     ///     a script.
+    ///   - onPlay: what the Play button under the shelf does; no button without it.
     init(
         albums: [ShelfAlbum], covers: CoverStore, order: Binding<AlbumOrder>, index: ShelfIndex?,
-        position: Double = 0, fling: Double = 0
+        position: Double = 0, fling: Double = 0, onPlay: ((ShelfAlbum) -> Void)? = nil
     ) {
         self.albums = albums
         self.covers = covers
         _order = order
         self.index = index
+        self.onPlay = onPlay
         launchFling = fling
         let last = Double(max(albums.count - 1, 0))
         _scroll = State(initialValue: ShelfScroll(mode: .resting(min(max(position, 0), last))))
@@ -112,6 +116,9 @@ struct ShelfScreen: View {
                 .frame(height: layout.barHeight, alignment: .top)
                 if let selected {
                     PortraitCaption(album: selected)
+                    if let onPlay {
+                        ShelfPlayButton(album: selected, play: onPlay)
+                    }
                 }
                 Spacer(minLength: 0)
             }
