@@ -18,7 +18,7 @@ struct ConnectModelTests {
         let credentials: InMemoryCredentialsStore
         let choices: InMemoryLibraryChoiceStore
         let cacheRoot: URL
-        var makeLibrary: @Sendable (PlexServerConnection) throws -> any PlexLibrary = { _ in
+        var makeLibrary: @Sendable (PlexServerConnection) -> any PlexLibrary = { _ in
             DemoPlexLibrary()
         }
 
@@ -71,7 +71,7 @@ struct ConnectModelTests {
     }
 
     /// Signs in and opens the demo server's "Tapes" library, which `DemoPlexLibrary` serves.
-    func signInAndOpenTapes(_ model: ConnectModel) async throws {
+    func signInAndOpenTapes(_ model: ConnectModel, library title: String = "Tapes") async throws {
         await model.signIn()
         guard case .choosingServer(let servers?) = model.phase else {
             Issue.record("Expected the server list, got \(model.phase)")
@@ -83,7 +83,7 @@ struct ConnectModelTests {
             Issue.record("Expected the library list, got \(model.phase)")
             return
         }
-        await model.open(sections.filter { $0.title == "Tapes" }, on: server)
+        await model.open(sections.filter { $0.title == title }, on: server)
     }
 
     // MARK: Launch
@@ -232,17 +232,26 @@ struct ConnectModelTests {
         #expect(sections.map(\.title) == ["Records", "Tapes"])
     }
 
-    @Test("Without the server library (#47) loading says so instead of failing silently")
-    func serverLibrarySeam() async throws {
-        var world = World()
-        world.makeLibrary = { _ in throw ConnectError.serverLibraryUnavailable }
-        let model = world.model()
-        try await signInAndOpenTapes(model)
+    @Test("The app reads a chosen server's music over HTTP")
+    func serverLibraryByDefault() {
+        let environment = ConnectModel.Environment(
+            credentials: InMemoryCredentialsStore(), choices: InMemoryLibraryChoiceStore(),
+            cacheRoot: nil, demoLibrary: { DemoPlexLibrary() })
+        let library = environment.makeLibrary(DemoServer.connection(on: DemoServer.network()))
+        #expect(library is PlexServerLibrary)
+    }
+
+    @Test("A library the server no longer has asks for another choice")
+    func sectionGone() async throws {
+        // The demo library serves only "Tapes", so "Records" answers 404 like a deleted section.
+        let model = World().model()
+        try await signInAndOpenTapes(model, library: "Records")
         guard case .failed(let problem) = model.phase else {
             Issue.record("Expected a problem, got \(model.phase)")
             return
         }
-        #expect(problem.message.contains("can’t load music from a Plex server yet"))
+        #expect(problem.recovery == .chooseServer)
+        #expect(problem.message == "Demo Server no longer has this library. Choose another one.")
     }
 
     @Test("Errors read as words a person understands")

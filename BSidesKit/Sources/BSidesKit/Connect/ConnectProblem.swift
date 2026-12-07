@@ -91,10 +91,6 @@ public struct ConnectProblem: Hashable, Sendable {
                 recovery: .chooseServer)
         case .notSignedIn:
             ConnectProblem(message: "You’re signed out. Sign in to Plex.", recovery: .signIn)
-        case .serverLibraryUnavailable:
-            ConnectProblem(
-                message: "This build of B-Sides can’t load music from a Plex server yet. Try the demo in the meantime.",
-                recovery: .retry)
         }
     }
 
@@ -125,6 +121,4 @@ public enum ConnectError: Error, Hashable, Sendable {
     case serverGone(name: String)
     /// No token in the Keychain.
     case notSignedIn
-    /// No HTTP `PlexLibrary` in this build yet: it arrives with #47.
-    case serverLibraryUnavailable
 }

@@ -35,8 +35,9 @@ public final class ConnectModel {
         /// The folder the library caches live in (`LibraryStore.defaultRoot()` in the app); `nil`
         /// keeps them in memory.
         public var cacheRoot: URL?
-        /// Makes the `PlexLibrary` for a connected server. The HTTP client comes with #47.
-        public var makeLibrary: @Sendable (PlexServerConnection) throws -> any PlexLibrary
+        /// Makes the `PlexLibrary` for a connected server: `PlexServerLibrary`, over HTTP (#47);
+        /// tests serve the demo library instead.
+        public var makeLibrary: @Sendable (PlexServerConnection) -> any PlexLibrary
         /// The made-up library behind "Try the demo" (`DemoPlexLibrary`, which BSidesKit can't
         /// import).
         public var demoLibrary: @Sendable () -> any PlexLibrary
@@ -50,7 +51,9 @@ public final class ConnectModel {
             choices: any LibraryChoiceStore,
             transport: any HTTPTransport = URLSessionTransport(),
             cacheRoot: URL?,
-            makeLibrary: @escaping @Sendable (PlexServerConnection) throws -> any PlexLibrary,
+            makeLibrary: @escaping @Sendable (PlexServerConnection) -> any PlexLibrary = {
+                PlexServerLibrary(connection: $0)
+            },
             demoLibrary: @escaping @Sendable () -> any PlexLibrary,
             pollInterval: Duration = .seconds(1),
             probeTimeout: TimeInterval = 5
@@ -344,7 +347,7 @@ public final class ConnectModel {
             sectionTitle: choice.sections.first?.title, sectionCount: choice.sections.count))
         do {
             let connection = connection(to: server, identity: try await identity())
-            let library = try environment.makeLibrary(connection)
+            let library = environment.makeLibrary(connection)
             self.library = library
             let stores = try openStores(choice)
             try await sync(stores, of: choice, from: library, showingProgress: true)
@@ -392,7 +395,7 @@ public final class ConnectModel {
         }
         do {
             let connection = connection(to: server, identity: try await identity())
-            let library = try environment.makeLibrary(connection)
+            let library = environment.makeLibrary(connection)
             self.library = library
             let stores = try openStores(choice)
             try await sync(stores, of: choice, from: library, showingProgress: false)
