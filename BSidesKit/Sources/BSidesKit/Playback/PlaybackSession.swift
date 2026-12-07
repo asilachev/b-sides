@@ -190,10 +190,10 @@ public struct UserDefaultsQueueScopeStore: QueueScopeStore {
     public init() {}
 
     public func load() -> String? {
-        UserDefaults.standard.string(forKey: Self.key)
+        StorageLocation.defaults.string(forKey: Self.key)
     }
 
     public func save(_ key: String?) {
-        UserDefaults.standard.set(key, forKey: Self.key)
+        StorageLocation.defaults.set(key, forKey: Self.key)
     }
 }

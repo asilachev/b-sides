@@ -78,7 +78,7 @@ public struct UserDefaultsLibraryChoiceStore: LibraryChoiceStore, @unchecked Sen
     public static let key = "plex.libraryChoice"
     private let defaults: UserDefaults
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults = StorageLocation.defaults) {
         self.defaults = defaults
     }
 

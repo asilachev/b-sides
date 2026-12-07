@@ -19,9 +19,7 @@ public struct DemoTrackSource: TrackSource {
 
     /// `Caches/B-Sides/Demo Audio`: the system may empty it; the files are made again.
     public static func defaultFolder() throws -> URL {
-        try FileManager.default.url(
-            for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true
-        ).appending(path: "B-Sides/Demo Audio", directoryHint: .isDirectory)
+        try StorageLocation.caches().appending(path: "B-Sides/Demo Audio", directoryHint: .isDirectory)
     }
 
     public func track(for item: String) async throws -> PlayableTrack {

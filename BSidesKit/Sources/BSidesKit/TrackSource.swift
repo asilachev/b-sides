@@ -51,10 +51,7 @@ public struct FileQueueStore: QueueStore {
 
     /// `Application Support/B-Sides/queue.json`.
     public static func standard() throws -> FileQueueStore {
-        let folder = try FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil,
-            create: true
-        ).appending(path: "B-Sides", directoryHint: .isDirectory)
+        let folder = try StorageLocation.applicationSupport().appending(path: "B-Sides", directoryHint: .isDirectory)
         return FileQueueStore(url: folder.appending(path: "queue.json"))
     }
 

@@ -57,6 +57,22 @@ on GitHub's `xcode-27` runner (macOS 27, arm64) with Xcode 27.2 pinned through `
 (#2). Moving to a newer Xcode is a change to that one line; check that the runner image still
 lists it.
 
+## Running the app
+
+The owner uses B-Sides on this Mac with their real Plex account, so an agent's run must never
+touch it (#74; a demo run once opened the owner's library and played a real track, #68).
+
+- **Always isolate:** start every debug run you launch with `-BSidesIsolatedData <scratch
+  folder>`. The run then keeps its library cache, queue, outbox, covers and demo audio in that
+  folder, its token under its own Keychain service and its library choice in its own defaults
+  suite (both shared by every isolated run), and never sees the owner's. Only the shelf's sort
+  order is still shared with the owner's app.
+- **Add `-BSidesLaunch demo`** unless the owner asked you to sign in, and
+  `-ApplePersistenceIgnoreState YES` on the Mac.
+- **Quit only what you started,** by its pid. Never `pkill B-Sides`: the owner may have it open.
+- **Never sign in with the owner's account** or play from their server unless they ask in the
+  conversation.
+
 ## Code layout
 
 - `BSidesKit/`: a Swift package with the app's logic and no UI: the Plex client, the library and
