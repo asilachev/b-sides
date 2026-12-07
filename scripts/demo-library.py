@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Writes the made-up demo library as Plex-shaped JSON (#3).
+
+Tests, previews and screenshots never use real Plex data (AGENTS.md → Ground rules), so every
+artist, album and track here is invented from the word lists below, and the output is the same on
+every run. Run it from the repo root after changing it, and commit the JSON it writes:
+
+    scripts/demo-library.py
+
+The shapes follow Plex Media Server's JSON (docs/research.md → Plex API): a `MediaContainer` with
+`Directory` for library sections and `Metadata` for artists, albums and tracks.
+"""
+
+import json
+import random
+from pathlib import Path
+
+OUT = Path(__file__).resolve().parent.parent / "BSidesKit/Sources/BSidesDemo/DemoLibrary"
+SECTION = "7"
+ALBUM_COUNT = 120
+# 2023-11-14, so "added" dates look plausible and stay fixed.
+EPOCH = 1_700_000_000
+
+rng = random.Random(20261207)
+
+# Artist names: two invented words, or "The" and a plural. Unlikely pairs on purpose, so none is
+# a real act.
+FIRST = [
+    "Velvet", "Paper", "Copper", "Quiet", "Lantern", "Marble", "Saffron", "Hollow", "Static",
+    "Juniper", "Neon", "Pale", "Orchard", "Tin", "Glass", "Cobalt", "Amber", "Northern", "Slow",
+    "Wild", "Silver", "Dusk", "Linen", "Clay",
+]
+SECOND = [
+    "Harbor", "Moths", "Engines", "Atlas", "Ferns", "Signals", "Radios", "Gardens", "Comets",
+    "Tides", "Kites", "Herons", "Rooms", "Stations", "Ribbons", "Owls", "Rivers", "Parades",
+]
+SOLO_FIRST = ["Mara", "Otis", "Ines", "Teo", "Lumi", "Cass", "Rafe", "Noor", "Elio", "Vera"]
+SOLO_LAST = ["Quill", "Ashgrove", "Delacroix-Finn", "Ostrander", "Vale", "Brightwater", "Kessel"]
+
+TITLE_WORDS = [
+    "Morning", "Static", "Blue", "Hours", "Weather", "Small", "Lights", "Cities", "Summer",
+    "Machines", "Echo", "Northern", "Gold", "Paper", "Rooms", "Drift", "Signal", "Field",
+    "Night", "Swim", "Harvest", "Window", "Satellite", "Orange", "Low", "Tide", "Second",
+    "Glass", "Avenue", "Fever", "Waves", "Velvet", "Ghost", "Spring", "Radio", "Island",
+]
+LONG_TITLES = [
+    "Everything We Said in the Car on the Way Back From the Coast That Summer",
+    "A Short Collection of Songs About Long Distances and the People Who Drive Them",
+    "Notes Toward an Understanding of Weather, Recorded Mostly at Night",
+    "If the Lights Go Out Again Tonight, Meet Me Where the River Bends",
+]
+TRACK_WORDS = [
+    "Intro", "Coastline", "Low Light", "Paper Planes", "Undertow", "Halfway", "Signal Fire",
+    "Slow Burn", "Afterglow", "Northbound", "Glasshouse", "Overpass", "Lullaby", "Static Bloom",
+    "Long Way Home", "Daybreak", "Sleepwalker", "Echo Park", "Satellites", "Outro",
+]
+GENRES = ["Indie", "Electronic", "Jazz", "Folk", "Ambient", "Soul", "Rock", "Pop"]
+LABELS = ["Lantern Records", "Small Hours", "Tidewater Sound", "Copperline", "Field Notes Music"]
+CODECS = [("flac", "flac", 1011), ("alac", "m4a", 980), ("aac", "m4a", 256), ("mp3", "mp3", 320)]
+
+
+def artist_names():
+    names = set()
+    while len(names) < 30:
+        if rng.random() < 0.25:
+            names.add(f"The {rng.choice(FIRST)} {rng.choice(SECOND)}")
+        else:
+            names.add(f"{rng.choice(FIRST)} {rng.choice(SECOND)}")
+    while len(names) < 40:
+        names.add(f"{rng.choice(SOLO_FIRST)} {rng.choice(SOLO_LAST)}")
+    return sorted(names)
+
+
+def title():
+    words = rng.sample(TITLE_WORDS, rng.choice([1, 2, 2, 3]))
+    return " ".join(words)
+
+
+def sort_title(text):
+    """Plex drops a leading article in titleSort."""
+    for article in ("The ", "A ", "An "):
+        if text.startswith(article):
+            return text[len(article):]
+    return text
+
+
+# Cover palettes: background, ink, accent and a fourth corner, picked to look like printed sleeves
+# rather than random colours. Plex's own cover colours (`UltraBlurColors`) carry them.
+PALETTES = [
+    ("1f45c2", "eeeeef", "f2b33d", "0e0f12"), ("e8dcc8", "c2412d", "1d3b53", "8a7f6c"),
+    ("0e0f12", "f2b33d", "e8dcc8", "3a3d45"), ("2f5d50", "e9c46a", "f4f1de", "1b3a32"),
+    ("f4f1de", "e07a5f", "3d405b", "81b29a"), ("6d2e46", "d5b9b2", "a26769", "ece2d0"),
+    ("264653", "2a9d8f", "e9c46a", "f4a261"), ("faf3dd", "5f0f40", "fb8b24", "9a031e"),
+    ("3d5a80", "98c1d9", "e0fbfc", "ee6c4d"), ("ffe8d6", "6b705c", "cb997e", "3f4238"),
+    ("14213d", "fca311", "e5e5e5", "000000"), ("bc4749", "f2e8cf", "386641", "6a994e"),
+    ("edede9", "d6ccc2", "1f45c2", "52525b"), ("8d99ae", "2b2d42", "ef233c", "edf2f4"),
+    ("ffcdb2", "b5838d", "6d6875", "e5989b"), ("003049", "d62828", "f77f00", "fcbf49"),
+]
+
+
+def palette():
+    return rng.choice(PALETTES)
+
+
+def container(key, items, **extra):
+    body = {"size": len(items), "totalSize": len(items), "offset": 0}
+    body.update(extra)
+    body[key] = items
+    return {"MediaContainer": body}
+
+
+def dump(body):
+    """One item per line: small diffs, and no deeper indentation than that."""
+    inner = body["MediaContainer"]
+    items_key = "Metadata" if "Metadata" in inner else "Directory"
+    head = {k: v for k, v in inner.items() if k != items_key}
+    lines = [json.dumps(item, ensure_ascii=False, separators=(",", ":")) for item in inner[items_key]]
+    header = json.dumps(head, ensure_ascii=False, separators=(",", ":"))[:-1]
+    return ('{"MediaContainer":' + header + f',"{items_key}":[\n' + ",\n".join(lines) + "\n]}}\n")
+
+
+def main():
+    names = artist_names()
+    next_key = 1000
+
+    def key():
+        nonlocal next_key
+        next_key += 1
+        return str(next_key)
+
+    artists = []
+    for name in names:
+        artists.append({
+            "ratingKey": key(), "key": None, "type": "artist", "title": name,
+            "titleSort": sort_title(name), "addedAt": EPOCH, "updatedAt": EPOCH,
+        })
+    for artist in artists:
+        artist["key"] = f"/library/metadata/{artist['ratingKey']}/children"
+        artist["thumb"] = f"/library/metadata/{artist['ratingKey']}/thumb/{EPOCH}"
+
+    # A compilation's tracks have their own artists; Plex files the album under "Various Artists".
+    various = {
+        "ratingKey": key(), "type": "artist", "title": "Various Artists",
+        "titleSort": "Various Artists", "addedAt": EPOCH, "updatedAt": EPOCH,
+    }
+    various["key"] = f"/library/metadata/{various['ratingKey']}/children"
+    artists.append(various)
+
+    plan = []  # (artist, title, compilation)
+    for index in range(ALBUM_COUNT):
+        if index < 6:
+            plan.append((various, f"{rng.choice(['Late Night', 'Sunday', 'Coastal', 'Neon'])} "
+                         f"{rng.choice(['Sessions', 'Mixtape', 'Selections'])} Vol. {index % 3 + 1}",
+                         True))
+        elif index < 10:
+            plan.append((rng.choice(artists[:-1]), LONG_TITLES[index - 6], False))
+        else:
+            plan.append((rng.choice(artists[:-1]), title(), False))
+    # Doubles: the same title by two artists, and one artist with an album and its deluxe edition.
+    plan[20] = (plan[20][0], "Second Nature", False)
+    plan[21] = (next(a for a in artists[:-1] if a is not plan[20][0]), "Second Nature", False)
+    plan[30] = (plan[31][0], plan[31][1] + " (Deluxe Edition)", False)
+
+    albums, tracks = [], []
+    for index, (artist, album_title, compilation) in enumerate(plan):
+        album_key = key()
+        added = EPOCH + index * 86_400 * 3 + rng.randrange(86_400)
+        year = None if index % 17 == 5 else rng.randrange(1968, 2026)
+        album = {
+            "ratingKey": album_key,
+            "key": f"/library/metadata/{album_key}/children",
+            "type": "album",
+            "title": album_title,
+            "titleSort": sort_title(album_title),
+            "parentRatingKey": artist["ratingKey"],
+            "parentKey": f"/library/metadata/{artist['ratingKey']}",
+            "parentTitle": artist["title"],
+            "studio": rng.choice(LABELS),
+            "thumb": f"/library/metadata/{album_key}/thumb/{added}",
+            "addedAt": added,
+            "updatedAt": added,
+            "Genre": [{"tag": rng.choice(GENRES)}],
+            "UltraBlurColors": dict(zip(
+                ("topLeft", "bottomRight", "topRight", "bottomLeft"), palette())),
+        }
+        if year is not None:
+            album["year"] = year
+            album["originallyAvailableAt"] = f"{year}-{rng.randrange(1, 13):02d}-{rng.randrange(1, 29):02d}"
+        if rng.random() < 0.4:
+            album["viewCount"] = rng.randrange(1, 40)
+            album["lastViewedAt"] = added + rng.randrange(1, 300) * 86_400
+        if rng.random() < 0.2:
+            album["userRating"] = float(rng.randrange(1, 6) * 2)
+
+        discs = 2 if index % 23 == 4 else 1
+        per_disc = rng.randrange(4, 12)
+        album["leafCount"] = discs * per_disc
+        codec, container_name, bitrate = rng.choice(CODECS)
+        for disc in range(1, discs + 1):
+            for number in range(1, per_disc + 1):
+                track_key = key()
+                part_id = int(track_key) + 500_000
+                duration = rng.randrange(95, 420) * 1000 + rng.randrange(1000)
+                track = {
+                    "ratingKey": track_key,
+                    "key": f"/library/metadata/{track_key}",
+                    "type": "track",
+                    "title": rng.choice(TRACK_WORDS) if number > 1 or disc > 1 else "Intro",
+                    "index": number,
+                    "parentIndex": disc,
+                    "parentRatingKey": album_key,
+                    "parentKey": f"/library/metadata/{album_key}",
+                    "parentTitle": album_title,
+                    "parentThumb": album["thumb"],
+                    "grandparentRatingKey": artist["ratingKey"],
+                    "grandparentKey": f"/library/metadata/{artist['ratingKey']}",
+                    "grandparentTitle": artist["title"],
+                    "duration": duration,
+                    "addedAt": added,
+                    "updatedAt": added,
+                    "Media": [{
+                        "id": part_id - 1, "duration": duration, "bitrate": bitrate,
+                        "audioChannels": 2, "audioCodec": codec, "container": container_name,
+                        "Part": [{
+                            "id": part_id,
+                            "key": f"/library/parts/{part_id}/{added}/file.{container_name}",
+                            "duration": duration, "container": container_name,
+                        }],
+                    }],
+                }
+                if compilation:
+                    track["originalTitle"] = rng.choice(artists[:-1])["title"]
+                tracks.append(track)
+        albums.append(album)
+
+    sections = container("Directory", [
+        {"key": SECTION, "type": "artist", "title": "Demo Music", "agent": "tv.plex.agents.music",
+         "scanner": "Plex Music", "updatedAt": EPOCH, "scannedAt": EPOCH},
+        {"key": "8", "type": "movie", "title": "Demo Films", "agent": "tv.plex.agents.movie",
+         "scanner": "Plex Movie", "updatedAt": EPOCH, "scannedAt": EPOCH},
+    ], title1="Plex Library")
+    meta = {"librarySectionID": int(SECTION), "librarySectionTitle": "Demo Music",
+            "identifier": "com.plexapp.plugins.library"}
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, body in {
+        "sections.json": sections,
+        "artists.json": container("Metadata", artists, viewGroup="artist", **meta),
+        "albums.json": container("Metadata", albums, viewGroup="album", **meta),
+        "tracks.json": container("Metadata", tracks, viewGroup="track", **meta),
+    }.items():
+        (OUT / name).write_text(dump(body))
+    print(f"{len(artists)} artists, {len(albums)} albums, {len(tracks)} tracks → {OUT}")
+
+
+if __name__ == "__main__":
+    main()

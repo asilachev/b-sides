@@ -1,0 +1,4 @@
+{"MediaContainer":{"size":2,"totalSize":2,"offset":0,"title1":"Plex Library","Directory":[
+{"key":"7","type":"artist","title":"Demo Music","agent":"tv.plex.agents.music","scanner":"Plex Music","updatedAt":1700000000,"scannedAt":1700000000},
+{"key":"8","type":"movie","title":"Demo Films","agent":"tv.plex.agents.movie","scanner":"Plex Movie","updatedAt":1700000000,"scannedAt":1700000000}
+]}}
