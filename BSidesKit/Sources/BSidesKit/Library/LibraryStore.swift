@@ -72,7 +72,13 @@ public actor LibraryStore {
 
     /// The default folder for one music section of one server, inside `defaultRoot()`.
     public static func defaultDirectory(server: String, section: String) throws -> URL {
-        try defaultRoot().appending(path: Self.fileName(server) + "-" + Self.fileName(section))
+        directory(in: try defaultRoot(), server: server, section: section)
+    }
+
+    /// The folder for one music section of one server inside `root`, which tests point at a
+    /// temporary folder.
+    public static func directory(in root: URL, server: String, section: String) -> URL {
+        root.appending(path: Self.fileName(server) + "-" + Self.fileName(section))
     }
 
     // MARK: Sign-out
