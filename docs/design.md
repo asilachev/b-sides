@@ -56,7 +56,10 @@ The owner chose this geometry over three alternatives (Taste).
 
 **Interaction:**
 
-- swipe to roll the shelf; it snaps so a record always stands in the middle;
+- swipe to roll the shelf; it snaps so a record always stands in the middle. Records near the
+  middle follow the finger; a fast release glides on and slows onto the whole record nearest
+  where it would coast, a slow one settles on the nearest record, and past either end the
+  shelf gives with resistance (`ShelfDrag` and `ShelfFling` in `BSidesKit`, #13);
 - tap the middle spine: the record turns to face you; tap it again to open the album;
 - the A–Z bar and the letters jump to the first album of an initial;
 - sorts: A–Z, year, date added, plays and colour (the colour sort makes the shelf a spectrum).
