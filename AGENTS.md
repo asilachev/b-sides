@@ -61,6 +61,9 @@ lists it.
 
 - `BSidesKit/`: a Swift package with the app's logic and no UI: the Plex client, the library and
   its cache, playback and the queue, and the shelf's geometry. `swift test` runs it without Xcode.
+  Every network call goes through `HTTPTransport`, so tests use a fake plex.tv and never the
+  network; the token is a `PlexToken`, which prints as redacted, and lives behind
+  `CredentialsStore` (the Keychain in the app) (#5).
 - `App/`: the SwiftUI app for iOS 26 and macOS 26 (#1). One multiplatform target, `B-Sides`
   (bundle id `com.silachev.bsides`, module `BSides`, iPhone only on iOS), that uses `BSidesKit`
   as a local package. Swift 6, warnings as errors, main-actor isolation by default. Its sources

@@ -46,3 +46,21 @@ Checked against the iTunes Search API (iPhone and Mac apps, US store) on 2026-12
 | Side Two, Test Pressing, Rarities, Backed With | nobody |
 | Spines, Sidelong, Edgewise, Innersleeve, Sleevenote | no music app (set aside: they describe the look) |
 | Gatefold, Sleeve, Side B, Flipside, Riffle, Longplay, Deep Cut, Listening Room, LinerNotes, Crate | music apps |
+
+## Plex sign-in
+
+Read on 2026-12-07 from Plex's API docs (developer.plex.tv/pms, "Authenticating with Plex"),
+checked against python-plexapi's client (#5).
+
+- **PIN flow (chosen for now).** `POST https://plex.tv/api/v2/pins?strong=true` gives an `id` and
+  a long `code`; the user approves it at `https://app.plex.tv/auth#?clientID=…&code=…&context%5Bdevice%5D%5Bproduct%5D=B-Sides`;
+  the app polls `GET /api/v2/pins/<id>` about once a second until `authToken` is set. The PIN's
+  lifetime isn't documented, so B-Sides reads `expiresIn`. Only a 401 from `GET /api/v2/user` means
+  a stored token is invalid; any other answer keeps it. **High** confidence: Plex's own docs.
+- **JWT device auth (follow-up, #39).** Plex calls the PIN flow legacy and recommends JWTs for new
+  apps: an Ed25519 key per device and 7-day tokens refreshed with a signed nonce. The legacy flow is
+  still documented and supported, so B-Sides ships it first and keeps the token behind
+  `CredentialsStore`, where a refreshing JWT fits later.
+- **Rate limits:** plex.tv's sign-in endpoints are rate-limited with no published numbers, so a
+  `429` while polling doubles the wait, up to 30 seconds. **Medium** confidence: the community
+  OpenAPI spec (LukeHagar/plex-api-spec).
