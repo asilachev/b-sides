@@ -17,9 +17,9 @@ research itself stays in the design file, outside the repo (docs/design.md → T
 - **React Native, Flutter:** no real Liquid Glass, and audio, CarPlay and the lock screen go
   through plugins.
 
-**Tooling, checked 2026-12-07:** the Mac has Swift 6.4 from the command-line tools, which runs
-`swift test` on `BSidesKit` (Swift Testing). Xcode isn't installed; the app target and iOS builds
-need it (#1).
+**Tooling, checked 2026-12-07:** Xcode 27.2 (Swift 6.4.2) with the iOS 27.2 simulators, on the
+owner's Mac and on CI (#1, #2). The command-line tools alone ran `swift test` only with a
+workaround for Swift Testing's macro plugin, and can't build the app.
 
 ## Licence
 

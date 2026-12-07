@@ -46,9 +46,9 @@ it, so Claude Code, Codex and any other agent read the same rules.
 
 | Name | Command |
 | --- | --- |
-| `check` | `scripts/check`: BSidesKit's tests, with warnings as errors (#1 adds the iOS and macOS app builds) |
+| `check` | `scripts/check`: BSidesKit's tests, then the app built for the iOS simulator and for macOS, unsigned; warnings are errors throughout. Needs Xcode selected |
 | `test` | `swift test --package-path BSidesKit` |
-| `build` | none yet (#1 adds the app; #24 the archive for TestFlight) |
+| `build` | none yet (#24 adds the signed archive for TestFlight); `check` builds the app unsigned |
 | `shots` | none yet (#27 scripts them from demo data) |
 | `live` | none yet (#25 checks that TestFlight has the build) |
 
@@ -61,8 +61,11 @@ lists it.
 
 - `BSidesKit/`: a Swift package with the app's logic and no UI: the Plex client, the library and
   its cache, playback and the queue, and the shelf's geometry. `swift test` runs it without Xcode.
-- `App/` (from #1): the SwiftUI app for iOS 26 and macOS 26, one multiplatform target that uses
-  `BSidesKit`.
+- `App/`: the SwiftUI app for iOS 26 and macOS 26 (#1). One multiplatform target, `B-Sides`
+  (bundle id `com.silachev.bsides`, module `BSides`, iPhone only on iOS), that uses `BSidesKit`
+  as a local package. Swift 6, warnings as errors, main-actor isolation by default. Its sources
+  sit in a synchronized folder, so a new file in `App/B-Sides/` joins the target without editing
+  the project file.
 - `docs/`: design, plan, decisions and research.
 
 <!-- layer core 1.0.1 · from agent-app-boilerplate; change it there and run adopt -->

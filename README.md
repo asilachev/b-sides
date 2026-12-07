@@ -4,19 +4,22 @@ A native iPhone and Mac player for the music on your own Plex server, browsed as
 sleeves: the album in the middle stands spine-on, and the ones beside it turn their covers toward
 it.
 
-**Status:** planning. The design is done; the build order is in [docs/plan.md](docs/plan.md).
+**Status:** early. The app launches on the iPhone and the Mac with a placeholder shelf; the build
+order is in [docs/plan.md](docs/plan.md).
 Screenshots come with the app (#26, #27).
 
 ## Build
 
-The app's logic lives in the `BSidesKit` Swift package. With Swift 6.2 or later, this runs what
-CI runs on every pull request:
+B-Sides is one SwiftUI app for iOS 26 and macOS 26, in `App/B-Sides.xcodeproj`; its logic lives
+in the `BSidesKit` Swift package. With Xcode 27.2 or later selected (`xcode-select -p`), this runs
+what CI runs on every pull request: the package's tests, then the app built for the iPhone
+simulator and for the Mac.
 
 ```sh
 scripts/check
 ```
 
-The app itself (iOS 26 and macOS 26, SwiftUI) arrives with #1 and needs Xcode.
+To run it, open `App/B-Sides.xcodeproj` in Xcode and pick an iPhone simulator or My Mac.
 
 ## Privacy
 
