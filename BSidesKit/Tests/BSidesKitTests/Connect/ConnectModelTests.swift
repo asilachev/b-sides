@@ -329,4 +329,33 @@ struct ConnectModelTests {
         model.leaveDemo()
         #expect(model.phase == .signedOut)
     }
+
+    @Test("Opening the demo while the saved library refreshes keeps the demo (#68)")
+    func demoOutlastsRefresh() async throws {
+        let world = World()
+        let first = world.model()
+        await first.start()
+        try await signInAndOpenTapes(first)
+
+        // The relaunch opens the saved library from the cache, and its refresh is still waiting
+        // on plex.tv when the demo opens.
+        world.network.route(
+            DemoServer.resourcesURL, .slow(.milliseconds(300), .json(200, DemoServer.resources)))
+        let relaunched = world.model()
+        await relaunched.start()
+        guard case .ready(let saved) = relaunched.phase, !saved.isDemo else {
+            Issue.record("Expected the saved library, got \(relaunched.phase)")
+            return
+        }
+        await relaunched.tryDemo()
+        try await Task.sleep(for: .milliseconds(600))
+
+        guard case .ready(let loaded) = relaunched.phase else {
+            Issue.record("Expected the demo shelf, got \(relaunched.phase)")
+            return
+        }
+        #expect(loaded.isDemo)
+        #expect(!relaunched.isRefreshing)
+        #expect(relaunched.refreshProblem == nil)
+    }
 }
