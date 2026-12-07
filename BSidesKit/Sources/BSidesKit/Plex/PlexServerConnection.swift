@@ -106,31 +106,29 @@ public actor PlexServerConnection {
         return response.mediaContainer.items.filter(\.isMusic)
     }
 
-    /// Sends a GET for `path` to the current connection. When no answer comes, it reconnects and
-    /// tries once more on whatever connection answers then.
+    /// A GET for `path`, with no query or extra headers.
     func get(_ path: String) async throws -> Data {
-        try await send("GET", path)
+        try await data(for: path)
     }
 
-    /// Sends `method` to `path` with `query`, such as `PUT /:/scrobble` (#11), with the same
-    /// failover as `get`. The token goes as a header and never in the URL, so `query` must not hold
-    /// it; `headers` are added to the identity's.
-    public func send(
-        _ method: String,
-        _ path: String,
-        query: [(name: String, value: String)] = [],
+    /// Sends a GET for `path`, with `query` and extra `headers`, to the current connection, with
+    /// the server's token as a header. When no answer comes, it reconnects and tries once more on
+    /// whatever connection answers then. `PlexServerLibrary` (#47) sends every request through it.
+    func data(
+        for path: String, method: String = "GET", query: [URLQueryItem] = [],
         headers: [String: String] = [:]
     ) async throws -> Data {
-        let call = Call(method: method, path: path, query: query, headers: headers)
         let connection = try await usableConnection()
         do {
-            return try await send(call, to: connection)
+            return try await send(
+                path, method: method, query: query, headers: headers, to: connection)
         } catch Unanswered.unanswered {
             try Task.checkCancellation()
             await reconnect()
             let next = try await usableConnection()
             do {
-                return try await send(call, to: next)
+                return try await send(
+                    path, method: method, query: query, headers: headers, to: next)
             } catch Unanswered.unanswered {
                 current = nil
                 status = .offline
@@ -151,36 +149,25 @@ public actor PlexServerConnection {
         throw PlexError.serverUnreachable
     }
 
-    /// One request, before it has a connection to go to.
-    private struct Call {
-        var method: String
-        var path: String
-        var query: [(name: String, value: String)]
-        var headers: [String: String]
-
-        /// The URL on `base`, with every query value encoded strictly, since Plex keys hold `/`.
-        func url(on base: URL) -> URL {
-            let url = base.appending(path: path)
-            guard !query.isEmpty,
-                var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-            else { return url }
-            let allowed = CharacterSet.alphanumerics.intersection(.urlQueryAllowed)
-                .union(CharacterSet(charactersIn: "-._~"))
-            func encode(_ text: String) -> String {
-                // Only fails on invalid UTF-16, which a Swift String can't hold.
-                text.addingPercentEncoding(withAllowedCharacters: allowed) ?? text
-            }
-            components.percentEncodedQuery = query
-                .map { "\(encode($0.name))=\(encode($0.value))" }.joined(separator: "&")
-            return components.url ?? url
-        }
+    /// Sends `method` to `path` with `query`, such as `PUT /:/scrobble` (#11), with the same
+    /// failover as a read. The token goes as a header, never in the URL, so `query` must not hold
+    /// it; `headers` are added to the identity's.
+    @discardableResult
+    public func send(
+        _ method: String, _ path: String, query: [URLQueryItem] = [],
+        headers: [String: String] = [:]
+    ) async throws -> Data {
+        try await data(for: path, method: method, query: query, headers: headers)
     }
 
-    private func send(_ call: Call, to connection: PlexConnection) async throws -> Data {
-        let path = call.path
+    private func send(
+        _ path: String, method: String, query: [URLQueryItem], headers: [String: String],
+        to connection: PlexConnection
+    ) async throws -> Data {
         var request = identity.request(
-            call.url(on: connection.uri), method: call.method, token: server.accessToken)
-        for (name, value) in call.headers where name != "X-Plex-Token" {
+            Self.url(connection.uri.appending(path: path), query: query), method: method,
+            token: server.accessToken)
+        for (name, value) in headers {
             request.setValue(value, forHTTPHeaderField: name)
         }
         let data: Data
@@ -206,6 +193,24 @@ public actor PlexServerConnection {
         default:
             throw PlexError.unexpectedStatus(response.statusCode)
         }
+    }
+
+    /// `url` with `query`, every name and value percent-encoded down to the unreserved characters:
+    /// Plex's filters put operators in the name (`updatedAt>>=`), and a cover's `url` value is a
+    /// path, so `>`, `/` and `,` never go out raw (docs/research.md → Plex API).
+    static func url(_ url: URL, query: [URLQueryItem]) -> URL {
+        guard !query.isEmpty,
+            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        else { return url }
+        let unreserved = CharacterSet(
+            charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        func encode(_ text: String) -> String {
+            text.addingPercentEncoding(withAllowedCharacters: unreserved) ?? text
+        }
+        components.percentEncodedQueryItems = query.map {
+            URLQueryItem(name: encode($0.name), value: $0.value.map(encode))
+        }
+        return components.url ?? url
     }
 
     /// `Retry-After` in seconds. Plex sends seconds; an HTTP date counts as no hint.

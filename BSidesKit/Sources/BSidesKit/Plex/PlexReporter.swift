@@ -363,28 +363,36 @@ public final class PlexReporter {
     /// Sends `report` as Plex's API has it (the research notes on Plex's API → Reporting): the
     /// timeline as `POST`, the scrobble and the rating as `PUT`, all with query parameters.
     private func send(_ report: PlexReport, ratedAt: Bool) async throws {
-        typealias Query = [(name: String, value: String)]
-        let library: Query = [("identifier", "com.plexapp.plugins.library")]
+        let library = URLQueryItem(name: "identifier", value: "com.plexapp.plugins.library")
         switch report.kind {
         case .timeline(let timeline):
-            var query: Query = [
-                ("ratingKey", timeline.ratingKey),
-                ("key", "/library/metadata/\(timeline.ratingKey)"),
-                ("state", timeline.state.rawValue),
-                ("time", String(timeline.time)),
+            var query = [
+                URLQueryItem(name: "ratingKey", value: timeline.ratingKey),
+                URLQueryItem(name: "key", value: "/library/metadata/\(timeline.ratingKey)"),
+                URLQueryItem(name: "state", value: timeline.state.rawValue),
+                URLQueryItem(name: "time", value: String(timeline.time)),
             ]
-            if let duration = timeline.duration { query.append(("duration", String(duration))) }
-            if timeline.continuing { query.append(("continuing", "1")) }
-            _ = try await connection.send(
-                "POST", "/:/timeline", query: query + library,
+            if let duration = timeline.duration {
+                query.append(URLQueryItem(name: "duration", value: String(duration)))
+            }
+            if timeline.continuing { query.append(URLQueryItem(name: "continuing", value: "1")) }
+            try await connection.send(
+                "POST", "/:/timeline", query: query + [library],
                 headers: ["X-Plex-Session-Identifier": timeline.session.uuidString]
             )
         case .scrobble(let key):
-            _ = try await connection.send("PUT", "/:/scrobble", query: library + [("key", key)])
+            try await connection.send(
+                "PUT", "/:/scrobble", query: [library, URLQueryItem(name: "key", value: key)])
         case .rating(let key, let rating):
-            var query: Query = library + [("key", key), ("rating", Self.format(rating))]
-            if ratedAt { query.append(("ratedAt", String(Int(report.date.timeIntervalSince1970)))) }
-            _ = try await connection.send("PUT", "/:/rate", query: query)
+            var query = [
+                library, URLQueryItem(name: "key", value: key),
+                URLQueryItem(name: "rating", value: Self.format(rating)),
+            ]
+            if ratedAt {
+                let date = String(Int(report.date.timeIntervalSince1970))
+                query.append(URLQueryItem(name: "ratedAt", value: date))
+            }
+            try await connection.send("PUT", "/:/rate", query: query)
         }
     }
 

@@ -12,6 +12,9 @@ final class FakePlexNetwork: HTTPTransport, @unchecked Sendable {
         case json(Int, String, headers: [String: String] = [:])
         /// The same answer, after a real pause, to make one connection slower than another.
         indirect case slow(Duration, Answer)
+        /// One answer per page, picked by the request's `X-Plex-Container-Start` header (#47);
+        /// a page that isn't listed doesn't answer.
+        indirect case pages([Int: Answer])
         /// No answer: the connection is down.
         case offline
     }
@@ -37,16 +40,22 @@ final class FakePlexNetwork: HTTPTransport, @unchecked Sendable {
             sent.append(request)
             return routes[key] ?? .offline
         }
-        return try await respond(answer, to: url)
+        return try await respond(answer, to: request)
     }
 
-    private func respond(_ answer: Answer, to url: URL) async throws -> (Data, HTTPURLResponse) {
+    private func respond(
+        _ answer: Answer, to request: URLRequest
+    ) async throws -> (Data, HTTPURLResponse) {
+        let url = request.url!
         switch answer {
         case .offline:
             throw URLError(.timedOut)
         case .slow(let pause, let answer):
             try await Task.sleep(for: pause)
-            return try await respond(answer, to: url)
+            return try await respond(answer, to: request)
+        case .pages(let pages):
+            let start = request.value(forHTTPHeaderField: "X-Plex-Container-Start").flatMap(Int.init)
+            return try await respond(pages[start ?? 0] ?? .offline, to: request)
         case .json(let status, let body, let headers):
             let response = HTTPURLResponse(
                 url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers
