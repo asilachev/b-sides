@@ -18,11 +18,11 @@ struct ConnectView: View {
             case .signedOut, .signingIn:
                 SignInView(model: model)
             case .choosingServer(let servers):
-                NavigationStack {
+                ConnectStack {
                     ServerListView(model: model, servers: servers)
                 }
             case .choosingLibrary(let server, let sections):
-                NavigationStack {
+                ConnectStack {
                     LibraryListView(model: model, server: server, sections: sections)
                 }
             case .loading(let progress):
@@ -43,6 +43,20 @@ struct ConnectView: View {
                 webSignIn.close()
             }
         }
+    }
+}
+
+/// The server and library lists: in a navigation stack on the iPhone, for their toolbars; on the
+/// Mac they're cards in the window, with their buttons in them (#22).
+struct ConnectStack<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        #if os(macOS)
+        content
+        #else
+        NavigationStack { content }
+        #endif
     }
 }
 
@@ -111,6 +125,26 @@ struct ServerListView: View {
     let servers: [PlexServer]?
 
     var body: some View {
+        #if os(macOS)
+        ConnectCard(title: "Choose a Server") {
+            list
+        } actions: {
+            Button("Sign Out") { Task { await model.signOut() } }
+            Spacer()
+            Button("Check Again") { Task { await model.retry() } }
+        }
+        #else
+        list
+            .navigationTitle("Choose a Server")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Sign Out") { Task { await model.signOut() } }
+                }
+            }
+        #endif
+    }
+
+    private var list: some View {
         Group {
             if let servers {
                 if servers.isEmpty {
@@ -134,12 +168,7 @@ struct ServerListView: View {
                 }
             } else {
                 ProgressView("Asking plex.tv for your servers…")
-            }
-        }
-        .navigationTitle("Choose a Server")
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Sign Out") { Task { await model.signOut() } }
+                    .frame(maxWidth: .infinity, minHeight: 200)
             }
         }
     }
@@ -201,6 +230,38 @@ struct LibraryListView: View {
     @State private var picked: Set<String> = []
 
     var body: some View {
+        #if os(macOS)
+        ConnectCard(title: server.name) {
+            list
+        } actions: {
+            Button("Servers") { Task { await model.backToServers() } }
+            Spacer()
+            openButton
+                .keyboardShortcut(.defaultAction)
+        }
+        #else
+        list
+            .navigationTitle(server.name)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Servers") { Task { await model.backToServers() } }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    openButton
+                }
+            }
+        #endif
+    }
+
+    private var openButton: some View {
+        Button("Open") {
+            let chosen = (sections ?? []).filter { picked.contains($0.key) }
+            Task { await model.open(chosen, on: server) }
+        }
+        .disabled(picked.isEmpty)
+    }
+
+    private var list: some View {
         Group {
             if let sections {
                 if sections.isEmpty {
@@ -241,19 +302,7 @@ struct LibraryListView: View {
                 }
             } else {
                 ProgressView("Asking \(server.name) for its music…")
-            }
-        }
-        .navigationTitle(server.name)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Servers") { Task { await model.backToServers() } }
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Open") {
-                    let chosen = (sections ?? []).filter { picked.contains($0.key) }
-                    Task { await model.open(chosen, on: server) }
-                }
-                .disabled(picked.isEmpty)
+                    .frame(maxWidth: .infinity, minHeight: 200)
             }
         }
     }

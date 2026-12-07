@@ -108,6 +108,34 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 - **only for A–Z.** The design draws no index for year, date added, plays or colour, so for those
   the bar and the letters hide and the bar's row stays empty, so nothing below moves.
 
+**On the Mac** (frame `Mac · Shelf`, #22; `ShelfStep`, `ShelfWheel`, `ShelfSearch` and
+`ShelfGeometry.record(atX:y:…)` in `BSidesKit`):
+
+- **The window:** the system's sidebar (Listen, Shelf, Offline, then Playlists, with the server
+  and library at its foot, which open the settings), the shelf at 232 pt in the main area with the
+  title and sort chips above it and the A–Z bar below, and an inspector on the right for the album
+  in the middle: its cover, title, artist, year, genre, label, a Play button and its tracks. The
+  caption under the shelf hides while the inspector shows the album. The frame draws the
+  inspector as Now Playing with the transport and the queue; that waits for playback (#43).
+- **Hover:** the album under the pointer shows in a tip 18 pt right of and 14 pt below it, on the
+  ink colour: the title in the display face, then artist, year and "SPACE TO PLAY" for the
+  middle record, "CLICK TO SELECT" for the others. A record covers its spine and the part of its
+  cover that shows; where two overlap, the one nearer the middle wins.
+- **A click** on a record that isn't in the middle rolls it there; a drag rolls the shelf as a
+  finger does.
+- **Keys:** ← and → roll one record, with the A–Z bar's roll (`ShelfJump`); pressed again before
+  it lands, the shelf goes one further. Space plays or pauses, and plays the middle album when
+  nothing is loaded. ⌘F finds an album: the toolbar's search field rolls the shelf to the best
+  match as you type (artist prefix, then title prefix, then a word, then anywhere; case and
+  accents ignored). The full search is #21.
+- **Scrolling:** a trackpad drags the shelf while the fingers move and flings it when they lift
+  (the system's momentum is left out, so it lands on a whole record); a mouse wheel rolls a
+  record a notch.
+- **Menus:** Controls holds Play/Pause (Space), Next (⌘→) and Previous (⌘←), which stand aside
+  while the search field is typed in; the settings are in the Settings window (⌘,); the mini
+  player (⇧⌘M) is a small window with the cover, track, artist and transport. The connect
+  screens are cards of 520 pt in the middle of the window, with their buttons in them.
+
 ## The queue
 
 What plays next, in two tiers (`PlayQueue` in `BSidesKit`, #10); the Up Next screen shows both.

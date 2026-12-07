@@ -1,0 +1,44 @@
+#if os(macOS)
+import SwiftUI
+
+/// The Mac's menus (#22): Find in the Edit menu, the mini player in the Window menu, and a
+/// Controls menu with the standard playback shortcuts. Media keys go through Now Playing, which the
+/// `Player` sets up (`NowPlaying` in BSidesKit).
+struct MacCommands: Commands {
+    let playback: Playback
+    @FocusedValue(\.libraryWindow) private var window
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(after: .textEditing) {
+            Button("Find Album") { window?.findAlbum() }
+                .keyboardShortcut("f")
+                .disabled(window == nil)
+        }
+        CommandGroup(before: .windowArrangement) {
+            Button("Mini Player") { openWindow(id: "mini-player") }
+                .keyboardShortcut("m", modifiers: [.command, .shift])
+        }
+        CommandMenu("Controls") {
+            // Space, ⌘→ and ⌘← are the search field's own while it's typed in: the menu stands
+            // aside then, or it would take them from the text.
+            let typing = window?.isSearchFocused ?? false
+            Button(playback.isPlaying ? "Pause" : "Play") {
+                if let window {
+                    window.playPause()
+                } else {
+                    Task { await playback.playPause { [] } }
+                }
+            }
+            .keyboardShortcut(.space, modifiers: [])
+            .disabled(!playback.canPlay || typing)
+            Button("Next") { Task { await playback.next() } }
+                .keyboardShortcut(.rightArrow, modifiers: .command)
+                .disabled(!playback.hasTrack || typing)
+            Button("Previous") { Task { await playback.previous() } }
+                .keyboardShortcut(.leftArrow, modifiers: .command)
+                .disabled(!playback.hasTrack || typing)
+        }
+    }
+}
+#endif

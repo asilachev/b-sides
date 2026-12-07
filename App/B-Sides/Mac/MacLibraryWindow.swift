@@ -1,0 +1,162 @@
+#if os(macOS)
+import BSidesKit
+import SwiftUI
+
+/// The Mac's library window (frame `Mac · Shelf`, #22): the sidebar, the shelf at the Mac's
+/// record height in the main area, and the inspector for the album in the middle.
+///
+/// The window's toolbar and sidebar are the system's own, so they get the Mac's own glass
+/// (docs/design.md → Liquid Glass); the shelf and the inspector stay solid.
+struct MacLibraryWindow: View {
+    let model: ConnectModel
+    let library: LoadedLibrary
+    let covers: CoverStore
+
+    @Environment(Playback.self) private var playback
+    @State private var section: SidebarItem? = .shelf
+    @State private var selection = ShelfSelection()
+    @State private var showsInspector = true
+    @State private var isSearching = false
+    @FocusState private var searchFocused: Bool
+
+    var body: some View {
+        NavigationSplitView {
+            MacSidebar(library: library, section: $section)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 232, max: 300)
+        } detail: {
+            detail
+                .inspector(isPresented: $showsInspector) {
+                    AlbumInspector(model: model, library: library, album: selection.album, covers: covers)
+                        .inspectorColumnWidth(min: 280, ideal: 340, max: 420)
+                }
+        }
+        .onChange(of: showsInspector, initial: true) { selection.showsCaption = !showsInspector }
+        .focusedSceneValue(
+            \.libraryWindow,
+            LibraryWindowActions(
+                isSearchFocused: searchFocused,
+                findAlbum: {
+                    section = .shelf
+                    isSearching = true
+                    searchFocused = true
+                },
+                playPause: { Task { await playback.playPause { await trackIDs(of: selection.album) } } }
+            ))
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        switch section ?? .shelf {
+        case .shelf:
+            LibraryShelf(library: library, covers: covers, selection: selection)
+                .safeAreaInset(edge: .bottom) {
+                    if let problem = model.refreshProblem {
+                        RefreshNote(model: model, problem: problem)
+                    }
+                }
+                .searchable(
+                    text: $selection.search, isPresented: $isSearching, placement: .toolbar,
+                    prompt: "Find an album")
+                .searchFocused($searchFocused)
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Album Info", systemImage: "sidebar.trailing") { showsInspector.toggle() }
+                            .help(showsInspector ? "Hide the album's details" : "Show the album's details")
+                    }
+                }
+                .navigationTitle("Shelf")
+        case .listen:
+            placeholder("Listen", systemImage: "play.circle", text: "What you played lately and what to play next comes here.")
+        case .offline:
+            placeholder("Offline", systemImage: "arrow.down.circle", text: "Albums you download to this Mac show here.")
+        }
+    }
+
+    private func placeholder(_ title: String, systemImage: String, text: String) -> some View {
+        ContentUnavailableView(title, systemImage: systemImage, description: Text(text))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Palette.background)
+            .navigationTitle(title)
+    }
+
+    /// The album's tracks, for Space with nothing loaded.
+    private func trackIDs(of album: ShelfAlbum?) async -> [String] {
+        guard let album, let server = model.library else { return [] }
+        return (try? await server.tracks(album: album.id).map(\.ratingKey)) ?? []
+    }
+}
+
+/// The sidebar's places (frame `Mac · Shelf` → Sidebar). Listen and Offline come with their own
+/// issues; playlists come with theirs, so the section is empty for now.
+enum SidebarItem: Hashable {
+    case listen, shelf, offline
+}
+
+struct MacSidebar: View {
+    let library: LoadedLibrary
+    @Binding var section: SidebarItem?
+
+    var body: some View {
+        List(selection: $section) {
+            Label("Listen", systemImage: "play.circle").tag(SidebarItem.listen)
+            Label("Shelf", systemImage: "square.stack")
+                .badge(library.albums.count)
+                .tag(SidebarItem.shelf)
+            Label("Offline", systemImage: "arrow.down.circle").tag(SidebarItem.offline)
+            Section("Playlists") {
+                Text("No playlists yet")
+                    .foregroundStyle(.secondary)
+                    .selectionDisabled()
+            }
+        }
+        .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom) {
+            ServerCard(library: library)
+                .padding(10)
+        }
+    }
+}
+
+/// The server and library at the foot of the sidebar (frame `Mac · Shelf` → Server Card); a
+/// click opens the settings.
+private struct ServerCard: View {
+    let library: LoadedLibrary
+
+    var body: some View {
+        SettingsLink {
+            HStack(spacing: 10) {
+                Image(systemName: library.isDemo ? "sparkles" : "server.rack")
+                    .frame(width: 30, height: 30)
+                    .background(.quaternary, in: .rect(cornerRadius: 7))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(library.serverName ?? "Demo")
+                        .font(.callout.weight(.semibold))
+                    Text(library.title)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help("Settings")
+    }
+}
+
+/// What the library window lets its menus do (#22), published while the window is in front.
+struct LibraryWindowActions {
+    /// Plain keys go to the search field while it's being typed in, not to the Controls menu.
+    var isSearchFocused: Bool
+    var findAlbum: () -> Void
+    var playPause: () -> Void
+}
+
+extension FocusedValues {
+    @Entry var libraryWindow: LibraryWindowActions?
+}
+#endif

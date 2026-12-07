@@ -8,10 +8,13 @@ import SwiftUI
 @main
 struct BSidesApp: App {
     @State private var model = ConnectModel(environment: .app, device: .current)
+    /// Playback for every window and menu; its `Player` comes with #43.
+    @State private var playback = Playback()
 
     var body: some Scene {
         WindowGroup {
             ConnectView(model: model)
+                .environment(playback)
                 .task {
                     #if DEBUG && os(iOS)
                     Self.applyLaunchOrientation()
@@ -20,12 +23,34 @@ struct BSidesApp: App {
                     await Self.debugLaunch(model)
                 }
                 #if os(macOS)
-                // Room for the 232 pt shelf, its A–Z bar and the caption.
-                .frame(minWidth: 640, minHeight: 600)
+                // The sidebar, the 232 pt shelf with its A–Z bar, and the inspector (#22).
+                .frame(minWidth: 900, minHeight: 600)
                 #endif
         }
         #if os(macOS)
-        .defaultSize(width: 1_100, height: 720)
+        .defaultSize(width: 1_360, height: 860)
+        .commands {
+            SidebarCommands()
+            InspectorCommands()
+            MacCommands(playback: playback)
+        }
+        #endif
+
+        #if os(macOS)
+        // The app's settings in the standard Settings window, ⌘, (#22).
+        Settings {
+            MacSettings(model: model)
+        }
+
+        // A small window with what's playing and the transport, in the Window menu (#22).
+        Window("Mini Player", id: "mini-player") {
+            MiniPlayer(model: model)
+                .environment(playback)
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.topTrailing)
+        // The Window menu's item is `MacCommands`', which has a shortcut; the scene's own has none.
+        .commandsRemoved()
         #endif
     }
 
