@@ -270,6 +270,28 @@ final class MacInputUITests: XCTestCase {
         XCTAssertTrue(wait { albumPane.exists && albumPane.isHittable }, "⌥⌘I didn't show the inspector")
     }
 
+    /// While the inspector is hidden, a floating button at the top right of the main area brings
+    /// it back (#152).
+    @MainActor
+    func testAButtonBringsBackTheHiddenInspector() throws {
+        let app = try launch()
+        let albumPane = app.buttons["Album"].firstMatch
+        let show = app.descendants(matching: .any)["showInspector"].firstMatch
+        XCTAssertTrue(albumPane.waitForExistence(timeout: timeout))
+        XCTAssertFalse(show.exists, "The button showed with the inspector open")
+
+        app.typeKey("i", modifierFlags: [.option, .command])
+        XCTAssertTrue(show.waitForExistence(timeout: timeout), "No button to bring back the hidden inspector")
+        XCTAssertTrue(show.isHittable)
+        // Top right of the main area, above the sort chips and the view switch.
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(show.frame.midX, window.midX, "The button isn't on the right")
+        XCTAssertLessThan(show.frame.minY - window.minY, 90, "The button isn't at the top")
+        show.click()
+        XCTAssertTrue(wait { albumPane.exists && albumPane.isHittable }, "The button didn't bring back the inspector")
+        XCTAssertTrue(wait { !show.exists }, "The button stayed with the inspector back")
+    }
+
     @MainActor
     func testShiftCommandMOpensTheMiniPlayer() throws {
         let app = try launch()
