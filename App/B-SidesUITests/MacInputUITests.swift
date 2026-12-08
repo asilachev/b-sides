@@ -96,18 +96,34 @@ final class MacInputUITests: XCTestCase {
 
     // MARK: Playing
 
-    /// Away from the shelf, Space plays the middle album, then pauses (#151): here in the list
-    /// view, whose table takes the keyboard focus from the shelf.
+    /// Away from the shelf, Space plays, then pauses (#151): here in the mini player, which has
+    /// no shelf to give Space to the album card.
     @MainActor
     func testSpacePlaysAndPausesAwayFromTheShelf() throws {
         let app = try launch()
-        app.typeKey("3", modifierFlags: .command)
-        XCTAssertTrue(wait { !shelf(app).exists }, "⌘3 didn't leave the shelf for the list")
-        app.typeKey(" ", modifierFlags: [])
-        XCTAssertTrue(app.menuBars.menuItems["Pause"].waitForExistence(timeout: timeout), "Space didn't play")
-        XCTAssertFalse(albumCard(app).exists, "Space away from the shelf opened the album card")
+        // Something to play first: Return plays the middle album, then the mini player opens.
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(app.menuBars.menuItems["Pause"].waitForExistence(timeout: timeout), "Return didn't play")
+        app.typeKey("m", modifierFlags: [.shift, .command])
+        XCTAssertTrue(app.windows["Mini Player"].waitForExistence(timeout: timeout))
         app.typeKey(" ", modifierFlags: [])
         XCTAssertTrue(app.menuBars.menuItems["Play"].waitForExistence(timeout: timeout), "Space didn't pause")
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(app.menuBars.menuItems["Pause"].waitForExistence(timeout: timeout), "Space didn't play")
+    }
+
+    /// With the shelf focused Space opens the card, and Play/Pause stays a click away in the
+    /// Controls menu (#151).
+    @MainActor
+    func testPlayStaysInTheControlsMenuWithTheShelfFocused() throws {
+        let app = try launch()
+        let controls = app.menuBars.menuBarItems["Controls"]
+        controls.click()
+        let play = controls.menuItems["Play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 2), "No Play in the Controls menu")
+        play.click()
+        XCTAssertTrue(app.menuBars.menuItems["Pause"].waitForExistence(timeout: timeout), "Play in the menu didn't play")
+        XCTAssertFalse(albumCard(app).exists, "Play in the menu opened the album card")
     }
 
     @MainActor
