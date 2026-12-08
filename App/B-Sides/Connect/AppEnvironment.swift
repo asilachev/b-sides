@@ -22,12 +22,22 @@ extension ConnectModel.Environment {
                 try? TrackLevelsCache.root(),
             ]
             .compactMap { $0 },
-            demoLibrary: { DemoPlexLibrary() }
+            demoLibrary: { DemoPlexLibrary(copies: demoCopies) }
         )
     }
 }
 
 extension ConnectModel.Environment {
+    /// `-BSidesDemoCopies <n>` in a debug build repeats the demo's albums `n` times, to try the
+    /// views with a big library: 84 copies make 10,080 albums (#108).
+    nonisolated private static var demoCopies: Int {
+        #if DEBUG
+        max(UserDefaults.standard.integer(forKey: "BSidesDemoCopies"), 1)
+        #else
+        1
+        #endif
+    }
+
     /// Where the token and the client identifier live. The Mac's login keychain asks for the
     /// password after every rebuild, so the Mac keeps them in a file in its container, moving over
     /// once what an earlier build left in the Keychain if it reads without a prompt (#103). An
