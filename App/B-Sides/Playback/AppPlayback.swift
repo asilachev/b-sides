@@ -55,6 +55,8 @@ final class AppPlayback {
     /// The model `follow` follows, for downloads, which list an album's tracks from its library.
     private weak var model: ConnectModel?
     private var prefetching: Task<Void, Never>?
+    /// Hears every rating the user gives, such as Last.fm's loves (#129).
+    var onRate: ((_ item: String, _ stars: Double?) async -> Void)?
 
     init() {
         session = PlaybackSession(

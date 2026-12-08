@@ -3,6 +3,35 @@
 The owner's decisions about this project, newest first. A decision that belongs to another doc,
 such as a screen or the shelf in `docs/design.md`, lives there instead.
 
+## 2026-12-08 · Last.fm, when the user connects it
+
+> integration with last fm
+
+B-Sides scrobbles to Last.fm (#129): "now playing" when a track starts, and a scrobble when a
+track longer than 30 seconds was heard for half its length or 4 minutes, Last.fm's own rule. It
+is the third service the app talks to, approved by the owner in #129 (AGENTS.md → Ground rules),
+and it sends nothing until the user connects an account in Settings.
+
+- **Web authentication:** `auth.getToken`, Last.fm's page in the system's web authentication
+  sheet, then `auth.getSession`. The session key is kept like the Plex sign-in (#103): a 0600
+  file on the Mac (`Application Support/B-Sides/lastfm.json`, out of backups), the Keychain on
+  the iPhone. Disconnecting deletes it; Plex sign-out leaves it, since it's another account.
+- **The same plays as the history:** scrobbles come from the `PlayEvent`s the listening history
+  records (#130), so both count the same seconds heard. Seeking to the end doesn't scrobble.
+- **Offline:** scrobbles and loves wait in a saved, versioned outbox and go in batches of up to
+  50. "Now playing" isn't kept. A revoked session stops sending and keeps what waits.
+- **Loves from ratings,** off by default: with it on, five stars loves a track on Last.fm and a
+  lower rating unloves it.
+- **The key and secret** come from `.env` through the gitignored `App/Secrets.xcconfig`
+  (`scripts/secrets`) into the Info.plist; a build without them hides Last.fm. A desktop app's
+  key and secret can be read from the app bundle by anyone who has it, as Last.fm's desktop
+  authentication expects; they are kept out of the public repo, not out of the app.
+- The demo's plays are never sent.
+
+Ruled out: Last.fm's mobile authentication (`auth.getMobileSession`, which would have the app
+handle the user's Last.fm password) and a scrobbling library (none we found is maintained for
+Swift 6; the API is four calls).
+
 ## 2026-12-08 · Listening history in the user's iCloud
 
 > integration with last fm (and collecting statistics withing the app (using apple account), find
