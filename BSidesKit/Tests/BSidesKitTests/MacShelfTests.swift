@@ -89,11 +89,21 @@ struct MacShelfTests {
 
     // MARK: Pointer
 
-    @Test("The pointer on the middle spine finds the middle album")
-    func pointerOnMiddleSpine() {
+    @Test("The pointer anywhere on the facing cover finds the middle album")
+    func pointerOnTheFacingCover() {
         let reach = mac.reach(inWidth: 852)
         #expect(mac.record(atX: 0, y: 0, position: 7, count: 20, reach: reach) == 7)
         #expect(mac.record(atX: 0, y: 100, position: 7, count: 20, reach: reach) == 7)
+        // Its whole cover, edge to edge (#85).
+        #expect(mac.record(atX: -115, y: -100, position: 7, count: 20, reach: reach) == 7)
+        #expect(mac.record(atX: 115, y: 100, position: 7, count: 20, reach: reach) == 7)
+        // Mid-roll, the cover turning in and the one turning away each find their album.
+        let coming = mac.record(at: 0.5)
+        let leaving = mac.record(at: -0.5)
+        let comingMiddle = (coming.coverInnerEdge + coming.spineOuterEdge) / 2
+        let leavingMiddle = (leaving.coverInnerEdge + leaving.spineOuterEdge) / 2
+        #expect(mac.record(atX: comingMiddle, y: 0, position: 6.5, count: 20, reach: reach) == 7)
+        #expect(mac.record(atX: leavingMiddle, y: 0, position: 6.5, count: 20, reach: reach) == 6)
     }
 
     @Test("The pointer on a record's spine or the cover that shows finds that record")

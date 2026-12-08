@@ -62,13 +62,9 @@ struct ShelfSpineLetters: View {
         GeometryReader { proxy in
             let reach = geometry.reach(inWidth: proxy.size.width)
             let visible = ShelfWindow.indices(around: position, reach: reach, count: index.initials.count)
-            let spacing = ShelfDrag.pointsPerRecord(geometry)
             ZStack {
                 ForEach(index.marks(in: visible), id: \.index) { mark in
-                    let spine = geometry.record(at: Double(mark.index) - position).x
-                    // Near the middle the letter steps aside, left of the accent dot, so the
-                    // middle album's initial still shows without covering the dot.
-                    let x = spine - 10 * max(1 - abs(spine) / spacing, 0)
+                    let x = Self.letterX(geometry.record(at: Double(mark.index) - position))
                     Text(mark.letter)
                         .font(Typeface.mono(8, relativeTo: nil))
                         .foregroundStyle(Palette.ink)
@@ -82,5 +78,15 @@ struct ShelfSpineLetters: View {
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
+    }
+
+    /// Under the spine from the first record out. The middle record's spine is turned away, so
+    /// its letter sits under the middle of its cover, stepped left of the accent dot so the
+    /// initial shows without covering it; between the two it slides across smoothly (#85).
+    private static func letterX(_ record: ShelfRecordPlacement) -> Double {
+        let k = min(abs(record.offset), 1)
+        let centre = (record.coverInnerEdge + record.spineOuterEdge) / 2 - 10
+        let blend = k * k * (3 - 2 * k)
+        return centre + (record.x - centre) * blend
     }
 }
