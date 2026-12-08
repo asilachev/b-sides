@@ -161,6 +161,86 @@ public struct LibrarySync: Sendable {
         }
     }
 
+    // MARK: Details (#126)
+
+    /// An artist's or an album's details: from the cache while the item is unchanged, else from
+    /// the server, cached for next time and for offline. When the server can't be reached,
+    /// details cached before the item changed still show; `nil` when there are none at all.
+    public func details(of id: String) async throws -> LibraryDetails? {
+        let cached = await store.cachedDetails(id)
+        if cached != nil, await store.hasCurrentDetails(id) { return cached }
+        let snapshot = await store.snapshot
+        let kind: LibraryDetails.Kind
+        if snapshot.artists[id] != nil {
+            kind = .artist
+        } else if snapshot.albums[id] != nil {
+            kind = .album
+        } else {
+            return cached
+        }
+        do {
+            let fetched = try await fetchDetails([id], kind: kind, snapshot: snapshot)
+            try await store.storeDetails(fetched)
+            try await store.save()
+            return fetched.first { $0.id == id } ?? cached
+        } catch {
+            if let cached { return cached }
+            throw error
+        }
+    }
+
+    /// Fetches the details of every artist and album that has none or stale ones, in batches of
+    /// `batchSize` (one `/library/metadata/{key,key,…}` request each, as `PlexServerLibrary`
+    /// batches them), saving after each batch so a fill that stops keeps what arrived. Meant to
+    /// run behind the shelf after a load or refresh; it's cancellable between batches.
+    ///
+    /// - Returns: how many items it fetched details for, and how many of them changed tags.
+    @discardableResult
+    public func fillDetails(batchSize: Int = 100) async throws -> DetailsFill {
+        let (artists, albums) = await store.itemsNeedingDetails()
+        var fill = DetailsFill()
+        for (kind, ids) in [(LibraryDetails.Kind.artist, artists), (.album, albums)] {
+            for start in stride(from: 0, to: ids.count, by: max(1, batchSize)) {
+                try Task.checkCancellation()
+                let batch = Array(ids[start..<min(start + max(1, batchSize), ids.count)])
+                let fetched = try await fetchDetails(batch, kind: kind, snapshot: await store.snapshot)
+                fill.retagged += try await store.storeDetails(fetched)
+                try await store.save()
+                fill.fetched += fetched.count
+            }
+        }
+        return fill
+    }
+
+    /// What `fillDetails` did.
+    public struct DetailsFill: Hashable, Sendable {
+        /// Items whose details were fetched.
+        public var fetched = 0
+        /// Items whose tags the details changed: grouping changes only when this isn't 0.
+        public var retagged = 0
+    }
+
+    /// The details of `ids`, all of one kind. Plex skips a key it no longer knows; such an item
+    /// gets empty details at its current `updatedAt`, so it isn't asked for again until it
+    /// changes (or the sweep removes it).
+    private func fetchDetails(
+        _ ids: [String], kind: LibraryDetails.Kind, snapshot: LibrarySnapshot
+    ) async throws -> [LibraryDetails] {
+        var found: [LibraryDetails]
+        switch kind {
+        case .artist:
+            found = try await library.artists(section: section, ratingKeys: ids).map(LibraryDetails.init)
+        case .album:
+            found = try await library.albums(section: section, ratingKeys: ids).map(LibraryDetails.init)
+        }
+        let returned = Set(found.map(\.id))
+        for id in ids where !returned.contains(id) {
+            let updatedAt = kind == .artist ? snapshot.artists[id]?.updatedAt : snapshot.albums[id]?.updatedAt
+            found.append(LibraryDetails(id: id, kind: kind, updatedAt: updatedAt))
+        }
+        return found
+    }
+
     // MARK: Helpers
 
     /// Compares the server's rating keys with the cache's: removes what's gone, fetches what's

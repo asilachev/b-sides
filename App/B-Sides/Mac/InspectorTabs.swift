@@ -195,8 +195,10 @@ private struct LyricLine: View {
 // MARK: About
 
 /// About the playing album and its artist (#80): what the library knows (year, label, genres)
-/// and the summaries Plex keeps for each.
+/// and the summaries Plex keeps for each, from the library's cached details (#126), so they show
+/// offline too.
 struct AboutPane: View {
+    let model: ConnectModel
     let playback: AppPlayback
     let library: LoadedLibrary
 
@@ -231,8 +233,8 @@ struct AboutPane: View {
             loaded = false
             albumSummary = nil
             artistSummary = nil
-            if let id = album?.id { albumSummary = await playback.details?.summary(for: id) }
-            if let id = album?.artistID { artistSummary = await playback.details?.summary(for: id) }
+            if let id = album?.id { albumSummary = await summary(of: id) }
+            if let id = album?.artistID { artistSummary = await summary(of: id) }
             loaded = true
             #if DEBUG
                 guard StorageLocation.isIsolated else { return }
@@ -240,6 +242,13 @@ struct AboutPane: View {
                     "About: \(album?.title ?? "no album", privacy: .public), album notes \(albumSummary != nil), artist notes \(artistSummary != nil)")
             #endif
         }
+    }
+
+    /// An album's or artist's summary from the cached details (#126); asks the server directly
+    /// only for one the cache doesn't hold, such as a track from outside the shown sections.
+    private func summary(of id: String) async -> String? {
+        if let details = await model.details(for: id) { return details.summary }
+        return await playback.details?.summary(for: id)
     }
 
     /// "2014 · Lantern Records · Folk, Indie".

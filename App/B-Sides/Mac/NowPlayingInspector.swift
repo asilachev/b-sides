@@ -50,7 +50,7 @@ struct NowPlayingInspector: View {
                             LyricsPane(playback: playback, item: item)
                         }
                     case .about:
-                        AboutPane(playback: playback, library: library)
+                        AboutPane(model: model, playback: playback, library: library)
                     }
                 }
                 .padding(.horizontal, 20)

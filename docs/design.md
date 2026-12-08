@@ -173,6 +173,23 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   they open offline and send nothing; the first entry is chosen until the user picks one, and the
   choice stays while the sidebar is elsewhere. The shelf's keys and the view switch work there as on the Shelf: the
   chosen view is the same everywhere, so ⌘2 shows an artist's albums as a grid too.
+  - **Grouping** (#126): the sidebar's place is now "Genres & more". A pop-up over its list
+    groups the albums by Genres & styles, Moods, Decades ("1990s", oldest first), Labels (the
+    record label) or Collections (the server owner's), each entry with its album count; the
+    choice is saved (`StorageLocation.defaults`). A kind the library has none of says so in
+    grey. Compilations file under one "Various Artists", last in the Artists list, whatever
+    their album artist's key. 10,000 albums group in about 0.3 s in a debug build.
+  - **The artist page** (#126; after the iPhone's `08 Artist`, drawn for the Mac in no frame
+    yet): above an artist's shelf, the photo in a 72 pt circle (a drawn one until it loads, or
+    when Plex has none), a mono line with the countries, up to two genres and two styles and the
+    album count, the biography in grey at 13 pt, three lines with MORE, and "SIMILAR" with up to
+    six chips (white capsule, hairline) for the similar artists the library has; a click opens
+    that artist. Similar artists the library lacks are left out: they can't be opened. Various
+    Artists says "Compilations: albums by several artists." Everything comes from the cached
+    details, so the page shows offline.
+- **The album inspector's notes** (#126): under the title block, the album's tags (genres,
+  styles, moods and collections) in mono capitals, then Plex's review in grey at 12.5 pt, four
+  lines with MORE. Both from the cached details, offline too.
 - **Stations** (#107): shown only when the server makes some, as Plex does for a music section
   (Library, Deep Cuts, Time Travel and Random Album Radio). Tiles in the style of `01 Listen`: 112
   pt high, radius 14, four covers from the library side by side (the same four every time, picked

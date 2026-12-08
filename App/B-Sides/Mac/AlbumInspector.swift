@@ -72,6 +72,8 @@ private struct AlbumDetails: View {
                     }
                 }
                 .textSelection(.enabled)
+                // Its tags and review, from the cached details (#126).
+                AlbumNotes(model: model, albumID: album.id)
                 HStack(spacing: 10) {
                     Button {
                         play(from: nil)

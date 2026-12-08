@@ -71,6 +71,21 @@ public struct PlexTag: Decodable, Hashable, Sendable {
     public init(tag: String) {
         self.tag = tag
     }
+
+    /// The tags under `key`, leaving out any that doesn't read: tags are extras, and one odd
+    /// element shouldn't lose the item it's on (#126).
+    static func list<Key: CodingKey>(_ container: KeyedDecodingContainer<Key>, _ key: Key) -> [PlexTag] {
+        let lenient = (try? container.decodeIfPresent([Lenient].self, forKey: key)) ?? nil
+        return lenient?.compactMap(\.tag) ?? []
+    }
+
+    private struct Lenient: Decodable {
+        let tag: PlexTag?
+
+        init(from decoder: any Decoder) throws {
+            tag = try? PlexTag(from: decoder)
+        }
+    }
 }
 
 /// The four corner colours Plex computes for a cover, as six-digit hex without `#`.
@@ -106,18 +121,42 @@ public struct PlexUltraBlurColors: Decodable, Hashable, Sendable {
 }
 
 /// An artist. `ratingKey` is an opaque string, even when it looks like a number.
+///
+/// A section's list sends the name and the photo; the artist's own metadata,
+/// `/library/metadata/{key}`, adds the biography (`summary`), every tag, and the artists Plex
+/// finds similar (#126; docs/research.md → Plex API → Artist and album details).
 public struct PlexArtist: Decodable, Hashable, Sendable {
     public let ratingKey: String
     public let title: String
     public let titleSort: String?
+    /// The artist's photo.
     public let thumb: String?
     public let addedAt: Int?
     public let updatedAt: Int?
+    /// The biography.
+    public let summary: String?
+    public let genres: [PlexTag]
+    public let styles: [PlexTag]
+    public let moods: [PlexTag]
+    public let countries: [PlexTag]
+    /// Artists Plex's music agent calls similar, by name; they may not be in the library.
+    public let similar: [PlexTag]
+
+    enum CodingKeys: String, CodingKey {
+        case ratingKey, title, titleSort, thumb, addedAt, updatedAt, summary
+        case genres = "Genre"
+        case styles = "Style"
+        case moods = "Mood"
+        case countries = "Country"
+        case similar = "Similar"
+    }
 
     /// For fakes and tests; the app gets artists by decoding Plex's JSON.
     public init(
         ratingKey: String, title: String, titleSort: String? = nil, thumb: String? = nil,
-        addedAt: Int? = nil, updatedAt: Int? = nil
+        addedAt: Int? = nil, updatedAt: Int? = nil, summary: String? = nil,
+        genres: [PlexTag] = [], styles: [PlexTag] = [], moods: [PlexTag] = [],
+        countries: [PlexTag] = [], similar: [PlexTag] = []
     ) {
         self.ratingKey = ratingKey
         self.title = title
@@ -125,6 +164,28 @@ public struct PlexArtist: Decodable, Hashable, Sendable {
         self.thumb = thumb
         self.addedAt = addedAt
         self.updatedAt = updatedAt
+        self.summary = summary
+        self.genres = genres
+        self.styles = styles
+        self.moods = moods
+        self.countries = countries
+        self.similar = similar
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        ratingKey = try container.decode(String.self, forKey: .ratingKey)
+        title = try container.decode(String.self, forKey: .title)
+        titleSort = try container.decodeIfPresent(String.self, forKey: .titleSort)
+        thumb = try container.decodeIfPresent(String.self, forKey: .thumb)
+        addedAt = try container.decodeIfPresent(Int.self, forKey: .addedAt)
+        updatedAt = try container.decodeIfPresent(Int.self, forKey: .updatedAt)
+        summary = try? container.decodeIfPresent(String.self, forKey: .summary)
+        genres = PlexTag.list(container, .genres)
+        styles = PlexTag.list(container, .styles)
+        moods = PlexTag.list(container, .moods)
+        countries = PlexTag.list(container, .countries)
+        similar = PlexTag.list(container, .similar)
     }
 }
 
@@ -151,18 +212,23 @@ public struct PlexAlbum: Decodable, Hashable, Sendable {
     /// Plex's styles, which narrow a genre ("Trip hop" under "Electronic"); a list may send only
     /// the first few (docs/research.md → Plex API → Genres and styles, #107).
     public let styles: [PlexTag]
-    /// Plex's moods, such as "Melancholy"; like styles, a list may send only the first few or
-    /// none (docs/research.md → Plex API → Playlists, #127).
+    /// Moods such as "Melancholy" (#126, #127). A list may leave them out; the album's own metadata
+    /// has them all (docs/research.md → Plex API → Artist and album details).
     public let moods: [PlexTag]
+    /// The collections the server's owner put the album in (#126).
+    public let collections: [PlexTag]
+    /// The album's review or notes (#126).
+    public let summary: String?
     public let ultraBlurColors: PlexUltraBlurColors?
 
     enum CodingKeys: String, CodingKey {
         case ratingKey, title, titleSort, parentRatingKey, parentTitle, year
         case originallyAvailableAt, studio, thumb, leafCount, viewCount, lastViewedAt
-        case userRating, addedAt, updatedAt
+        case userRating, addedAt, updatedAt, summary
         case genres = "Genre"
         case styles = "Style"
         case moods = "Mood"
+        case collections = "Collection"
         case ultraBlurColors = "UltraBlurColors"
     }
 
@@ -174,6 +240,7 @@ public struct PlexAlbum: Decodable, Hashable, Sendable {
         leafCount: Int? = nil, viewCount: Int? = nil, lastViewedAt: Int? = nil,
         userRating: Double? = nil, addedAt: Int? = nil, updatedAt: Int? = nil,
         genres: [PlexTag] = [], styles: [PlexTag] = [], moods: [PlexTag] = [],
+        collections: [PlexTag] = [], summary: String? = nil,
         ultraBlurColors: PlexUltraBlurColors? = nil
     ) {
         self.ratingKey = ratingKey
@@ -194,6 +261,8 @@ public struct PlexAlbum: Decodable, Hashable, Sendable {
         self.genres = genres
         self.styles = styles
         self.moods = moods
+        self.collections = collections
+        self.summary = summary
         self.ultraBlurColors = ultraBlurColors
     }
 
@@ -217,7 +286,9 @@ public struct PlexAlbum: Decodable, Hashable, Sendable {
         updatedAt = try container.decodeIfPresent(Int.self, forKey: .updatedAt)
         genres = try container.decodeIfPresent([PlexTag].self, forKey: .genres) ?? []
         styles = try container.decodeIfPresent([PlexTag].self, forKey: .styles) ?? []
-        moods = try container.decodeIfPresent([PlexTag].self, forKey: .moods) ?? []
+        moods = PlexTag.list(container, .moods)
+        collections = PlexTag.list(container, .collections)
+        summary = try? container.decodeIfPresent(String.self, forKey: .summary)
         ultraBlurColors = try container.decodeIfPresent(
             PlexUltraBlurColors.self, forKey: .ultraBlurColors)
     }

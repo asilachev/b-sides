@@ -285,6 +285,9 @@ struct LibraryMigrationTests {
         #expect(try String(contentsOf: url, encoding: .utf8) == text)
     }
 
+    /// The format as version 2 wrote it, to check the step from 1 on its own.
+    let version2Format = LibraryFileFormat(version: 2, migrations: [LibraryFileFormat.stylesArrive])
+
     @Test("A version 1 cache keeps its albums and loads them again for their styles")
     func version1GetsStyles() async throws {
         let folder = TemporaryDirectory()
@@ -292,7 +295,7 @@ struct LibraryMigrationTests {
             {"schemaVersion": 1, "snapshot": {"artists": {"r1": {"id": "r1", "title": "Made-up Band"}}, "albums": {"a1": {"id": "a1", "title": "Kept", "genres": ["Jazz"], "playCount": 3}}, "syncedAt": 1700000000}}
             """#
         _ = try write(text, in: folder.url)
-        let store = try LibraryStore(directory: folder.url)
+        let store = try LibraryStore(directory: folder.url, format: version2Format)
         let album = try #require(await store.snapshot.albums["a1"])
         #expect(album.title == "Kept" && album.genres == ["Jazz"] && album.playCount == 3)
         #expect(album.styles.isEmpty)
@@ -312,6 +315,82 @@ struct LibraryMigrationTests {
         #expect(await store.snapshot.albums["a1"]?.styles == ["Cool jazz"])
         #expect(await store.snapshot.isComplete)
         #expect(!server.log.contains { $0.hasPrefix("artists") })
+    }
+
+    static let version2 = #"""
+        {"schemaVersion": 2, "snapshot": {"artists": {"r1": {"id": "r1", "title": "Made-up Band", "updatedAt": 100}}, "albums": {"a1": {"id": "a1", "title": "Kept", "artistID": "r1", "genres": ["Jazz"], "styles": ["Cool jazz"], "playCount": 3, "updatedAt": 100}}, "syncedAt": 1700000000}}
+        """#
+
+    /// The server behind `version2`, now with moods, collections and countries.
+    static func detailedServer() -> FakePlexLibrary {
+        FakePlexLibrary(
+            artists: [PlexArtist(
+                ratingKey: "r1", title: "Made-up Band", updatedAt: 100, countries: [PlexTag(tag: "Chile")])],
+            albums: [PlexAlbum(
+                ratingKey: "a1", title: "Kept", parentRatingKey: "r1", viewCount: 3, updatedAt: 100,
+                genres: [PlexTag(tag: "Jazz")], styles: [PlexTag(tag: "Cool jazz")],
+                moods: [PlexTag(tag: "Warm")], collections: [PlexTag(tag: "Rainy Days")],
+                summary: "Notes.")])
+    }
+
+    @Test("A version 2 cache keeps everything and loads again from the artists for their new tags")
+    func version2GetsDetails() async throws {
+        let folder = TemporaryDirectory()
+        _ = try write(Self.version2, in: folder.url)
+        // A version 2 track file passes through as it is.
+        try FileManager.default.createDirectory(
+            at: folder.url.appending(path: "tracks"), withIntermediateDirectories: true)
+        let trackFile = folder.url.appending(path: "tracks/a1.json")
+        try Data(#"{"schemaVersion": 2, "albumUpdatedAt": 100, "tracks": [{"id": "t1", "title": "Opening"}]}"#.utf8)
+            .write(to: trackFile)
+
+        let store = try LibraryStore(directory: folder.url)
+        let album = try #require(await store.snapshot.albums["a1"])
+        #expect(album.title == "Kept" && album.styles == ["Cool jazz"] && album.playCount == 3)
+        #expect(album.moods.isEmpty && album.collections.isEmpty && album.needsDetails)
+        #expect(await store.snapshot.checkpoint == LoadCheckpoint(phase: .artists, nextOffset: 0))
+        #expect(FileManager.default.fileExists(atPath: folder.url.appending(path: "library.v2.json").path))
+        #expect(await store.cachedTracks(album: "a1")?.map(\.title) == ["Opening"])
+
+        // The next sync fills the tags from the lists; the fill fetches the summaries.
+        let server = Self.detailedServer()
+        let sync = LibrarySync(library: server, section: FakePlexLibrary.section, store: store)
+        try await sync.sync()
+        #expect(await store.snapshot.isComplete)
+        #expect(await store.snapshot.albums["a1"]?.moods == ["Warm"])
+        #expect(await store.snapshot.albums["a1"]?.collections == ["Rainy Days"])
+        #expect(await store.snapshot.artists["r1"]?.countries == ["Chile"])
+        #expect(try await sync.fillDetails().fetched == 2)
+        #expect(await store.cachedDetails("a1")?.summary == "Notes.")
+        let saved = try JSONSerialization.jsonObject(
+            with: Data(contentsOf: folder.url.appending(path: "library.json"))) as? [String: Any]
+        #expect(saved?["schemaVersion"] as? Int == 3)
+    }
+
+    @Test("A version 1 cache migrates through version 2 to 3, keeping its albums")
+    func version1ToVersion3() async throws {
+        let folder = TemporaryDirectory()
+        _ = try write(
+            #"{"schemaVersion": 1, "snapshot": {"albums": {"a1": {"id": "a1", "title": "Kept", "genres": ["Jazz"], "playCount": 3}}, "syncedAt": 1700000000}}"#,
+            in: folder.url)
+        let store = try LibraryStore(directory: folder.url)
+        #expect(await store.snapshot.albums["a1"]?.playCount == 3)
+        // Both steps ran: the load starts again from the artists, which covers the albums too.
+        #expect(await store.snapshot.checkpoint == LoadCheckpoint(phase: .artists, nextOffset: 0))
+        #expect(FileManager.default.fileExists(atPath: folder.url.appending(path: "library.v1.json").path))
+    }
+
+    @Test("A version 2 load that stopped in the artists goes on as it was; an empty cache stays empty")
+    func version2MidArtists() async throws {
+        let folder = TemporaryDirectory()
+        _ = try write(
+            #"{"schemaVersion": 2, "snapshot": {"artists": {"r1": {"id": "r1", "title": "Made-up Band"}}, "checkpoint": {"phase": "artists", "nextOffset": 200}}}"#,
+            in: folder.url)
+        #expect(await (try LibraryStore(directory: folder.url)).snapshot.checkpoint == LoadCheckpoint(phase: .artists, nextOffset: 200))
+
+        let empty = TemporaryDirectory()
+        _ = try write(#"{"schemaVersion": 2, "snapshot": {}}"#, in: empty.url)
+        #expect(await (try LibraryStore(directory: empty.url)).snapshot.checkpoint == nil)
     }
 
     @Test("A version 1 load that stopped in the artists goes on as it was")

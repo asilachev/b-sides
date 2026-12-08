@@ -10,7 +10,10 @@ import Foundation
 /// the server has it all):
 /// - `library.json`: `{"schemaVersion": n, "snapshot": …}`, the artists and albums;
 /// - `tracks/<album>.json`: `{"schemaVersion": n, "albumUpdatedAt": …, "tracks": […]}`, one per
-///   album, so opening an album doesn't rewrite the whole library.
+///   album, so opening an album doesn't rewrite the whole library;
+/// - `details/<key>.json`: `{"schemaVersion": n, "details": …}`, one per artist or album: its
+///   summary, tags and similar artists (`LibraryDetails`, #126), kept out of `library.json` so
+///   the long texts don't slow every save.
 ///
 /// **The cache survives every update** (AGENTS.md → Ground rules). Each file carries a schema
 /// version. A file from an older version is migrated step by step, a copy of the original is kept
@@ -27,6 +30,8 @@ public actor LibraryStore {
 
     private let format: LibraryFileFormat
     private var tracksByAlbum: [String: TrackFile] = [:]
+    /// Details read or stored so far, by rating key (#126).
+    private var detailsByItem: [String: LibraryDetails] = [:]
     private var isDirty = false
     /// Set by `removeAll()`: a sync still running then can't write the library back.
     private var isRemoved = false
@@ -51,6 +56,8 @@ public actor LibraryStore {
         self.format = format
         try FileManager.default.createDirectory(
             at: directory.appending(path: "tracks"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: directory.appending(path: "details"), withIntermediateDirectories: true)
         // The server holds the library, so backing up the cache would only cost the user space.
         var folder = directory
         var values = URLResourceValues()
@@ -98,6 +105,7 @@ public actor LibraryStore {
         isDirty = false
         snapshot = LibrarySnapshot()
         tracksByAlbum = [:]
+        detailsByItem = [:]
         if let directory, FileManager.default.fileExists(atPath: directory.path) {
             try FileManager.default.removeItem(at: directory)
         }
@@ -128,6 +136,33 @@ public actor LibraryStore {
         return file.tracks
     }
 
+    /// The details cached for an artist or an album, current or not, or `nil` when none are
+    /// (#126). Reads the disk only; `hasCurrentDetails(_:)` says whether they're stale.
+    public func cachedDetails(_ id: String) -> LibraryDetails? {
+        if let details = detailsByItem[id] { return details }
+        guard let url = detailsURL(id), let file = try? format.read(DetailsFile.self, at: url)
+        else { return nil }
+        detailsByItem[id] = file.details
+        return file.details
+    }
+
+    /// Whether the cached details of `id` are as new as the artist or album: details fetched
+    /// before it last changed on the server are fetched again.
+    public func hasCurrentDetails(_ id: String) -> Bool {
+        if let artist = snapshot.artists[id] { return !artist.needsDetails }
+        if let album = snapshot.albums[id] { return !album.needsDetails }
+        return cachedDetails(id) != nil
+    }
+
+    /// The artists and the albums whose details are missing or stale, artists first, each A–Z
+    /// by rating key so a fill that stops picks up where it was.
+    func itemsNeedingDetails() -> (artists: [String], albums: [String]) {
+        (
+            snapshot.artists.values.filter(\.needsDetails).map(\.id).sorted(),
+            snapshot.albums.values.filter(\.needsDetails).map(\.id).sorted()
+        )
+    }
+
     /// Every album's cached tracks, by album rating key, for the rules on tracks of smart
     /// playlists (#127). Reads each `tracks/<album>.json` not read yet. Only tracks cached since
     /// the album last changed count: older ones may name files the server no longer has, so their
@@ -149,24 +184,72 @@ public actor LibraryStore {
 
     // MARK: Changing (LibrarySync)
 
+    /// Artists from a list, keeping the tags their cached details found (#126).
     func upsert(artists: [Artist]) {
         guard !isRemoved else { return }
-        for artist in artists { snapshot.artists[artist.id] = artist }
+        for artist in artists {
+            snapshot.artists[artist.id] = artist.keepingDetails(of: snapshot.artists[artist.id])
+        }
         isDirty = isDirty || !artists.isEmpty
     }
 
+    /// Albums from a list, keeping the tags their cached details found (#126).
     func upsert(albums: [Album]) {
         guard !isRemoved else { return }
-        for album in albums { snapshot.albums[album.id] = album }
+        for album in albums {
+            snapshot.albums[album.id] = album.keepingDetails(of: snapshot.albums[album.id])
+        }
         isDirty = isDirty || !albums.isEmpty
     }
 
+    /// Caches details, each in its own file straight away, and puts their tags on the artist or
+    /// album, which `save()` writes (#126).
+    ///
+    /// - Returns: how many artists and albums the details gave other tags than they had, so the
+    ///   shelf shows the library again only when grouping would change.
+    @discardableResult
+    func storeDetails(_ details: [LibraryDetails]) throws -> Int {
+        guard !isRemoved else { return 0 }
+        var retagged = 0
+        for item in details {
+            detailsByItem[item.id] = item
+            if let url = detailsURL(item.id) { try format.write(DetailsFile(details: item), to: url) }
+            switch item.kind {
+            case .artist:
+                if let artist = snapshot.artists[item.id] {
+                    let applied = artist.applying(item)
+                    if (applied.genres, applied.styles, applied.moods, applied.countries)
+                        != (artist.genres, artist.styles, artist.moods, artist.countries)
+                    {
+                        retagged += 1
+                    }
+                    snapshot.artists[item.id] = applied
+                }
+            case .album:
+                if let album = snapshot.albums[item.id] {
+                    let applied = album.applying(item)
+                    if (applied.genres, applied.styles, applied.moods, applied.collections)
+                        != (album.genres, album.styles, album.moods, album.collections)
+                    {
+                        retagged += 1
+                    }
+                    snapshot.albums[item.id] = applied
+                }
+            }
+        }
+        isDirty = isDirty || !details.isEmpty
+        return retagged
+    }
+
     func removeArtists(_ ids: some Collection<String>) {
-        for id in ids { snapshot.artists[id] = nil }
+        for id in ids {
+            snapshot.artists[id] = nil
+            removeDetails(id)
+        }
         isDirty = isDirty || !ids.isEmpty
     }
 
-    /// Removes albums the server no longer has, with their cached tracks.
+    /// Removes albums the server no longer has, with their cached tracks and details.
     func removeAlbums(_ ids: some Collection<String>) throws {
         for id in ids {
             snapshot.albums[id] = nil
@@ -174,8 +257,17 @@ public actor LibraryStore {
             if let url = trackURL(album: id), FileManager.default.fileExists(atPath: url.path) {
                 try FileManager.default.removeItem(at: url)
             }
+            removeDetails(id)
         }
         isDirty = isDirty || !ids.isEmpty
+    }
+
+    /// The server removed the item, so its details go with it; a file that won't go is harmless.
+    private func removeDetails(_ id: String) {
+        detailsByItem[id] = nil
+        if let url = detailsURL(id), FileManager.default.fileExists(atPath: url.path) {
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 
     func setCheckpoint(_ checkpoint: LoadCheckpoint?) {
@@ -223,6 +315,10 @@ public actor LibraryStore {
         directory?.appending(path: "tracks").appending(path: Self.fileName(id) + ".json")
     }
 
+    private func detailsURL(_ id: String) -> URL? {
+        directory?.appending(path: "details").appending(path: Self.fileName(id) + ".json")
+    }
+
     /// A rating key or server id as a file name. Rating keys are opaque strings, so anything but
     /// letters and digits is percent-encoded.
     private static func fileName(_ key: String) -> String {
@@ -248,6 +344,11 @@ struct TrackFile: Codable, Sendable {
     var tracks: [Track]
 }
 
+/// `details/<key>.json`'s payload (#126).
+struct DetailsFile: Codable, Sendable {
+    var details: LibraryDetails
+}
+
 /// One step that brings a file's JSON from `version` to `version + 1`.
 struct LibraryMigration: Sendable {
     let version: Int
@@ -262,7 +363,7 @@ struct LibraryFileFormat: Sendable {
     let migrations: [LibraryMigration]
 
     /// Version 1 is the first (#7). Add a step here for every bump; never remove one.
-    static let current = LibraryFileFormat(version: 2, migrations: [stylesArrive])
+    static let current = LibraryFileFormat(version: 3, migrations: [stylesArrive, detailsArrive])
 
     /// 1 → 2 (#107): albums gain their styles. A version 1 cache never asked for them, and a
     /// refresh asks only for albums changed since, so the step keeps every album as it is and
@@ -277,6 +378,28 @@ struct LibraryFileFormat: Sendable {
             return json
         }
         snapshot["checkpoint"] = ["phase": "albums", "nextOffset": 0]
+        var json = json
+        json["snapshot"] = snapshot
+        return json
+    }
+
+    /// 2 → 3 (#126): artists gain their genres, styles, moods and countries, albums their moods
+    /// and collections, and both a `detailsUpdatedAt`; summaries arrive in `details/` files,
+    /// which no older version wrote. As in `stylesArrive`, every record is kept as it is and the
+    /// library loads again, this time from the artists, so the lists fill in the new tags while
+    /// the shelf shows the cache; every item then has no details yet, so the background fill
+    /// (`LibrarySync.fillDetails`) fetches them all once. A load that stopped in the artists
+    /// goes on as it was. Track files have no snapshot and pass through unchanged.
+    static let detailsArrive = LibraryMigration(version: 2) { json in
+        guard var snapshot = json["snapshot"] as? [String: Any] else { return json }
+        let checkpoint = snapshot["checkpoint"] as? [String: Any]
+        let hasItems =
+            !((snapshot["albums"] as? [String: Any]) ?? [:]).isEmpty
+            || !((snapshot["artists"] as? [String: Any]) ?? [:]).isEmpty
+        if checkpoint?["phase"] as? String == "artists" || (checkpoint == nil && !hasItems) {
+            return json
+        }
+        snapshot["checkpoint"] = ["phase": "artists", "nextOffset": 0]
         var json = json
         json["snapshot"] = snapshot
         return json

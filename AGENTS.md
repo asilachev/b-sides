@@ -110,11 +110,14 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   `PlaybackTimes` for the scrubber, `QueueDisplay` for Up Next and `MacInspectorPane` for which
   pane shows; the `Player` keeps the volume (#70).
   - `Library/`: the cache (#7). `LibraryStore` keeps a section as versioned JSON in Application
-    Support (`library.json` plus `tracks/<album>.json`, excluded from backup); `LibrarySync`
-    fills it from any `PlexLibrary`. Bump `schemaVersion` only with a step in
-    `LibraryFileFormat.migrations`: old files migrate, never wipe. Only sign-out removes it
-    (`removeAll()` from `PlexAccount.onSignOut`). `LibraryBrowse` groups the cached albums into
-    artists, genres and styles for the Mac's sidebar (#107).
+    Support (`library.json`, `tracks/<album>.json` and `details/<key>.json`, excluded from
+    backup; schema version 3); `LibrarySync` fills it from any `PlexLibrary`. Bump
+    `schemaVersion` only with a step in `LibraryFileFormat.migrations`: old files migrate, never
+    wipe. Only sign-out removes it (`removeAll()` from `PlexAccount.onSignOut`). `LibraryBrowse`
+    groups the cached albums into artists, genres, styles, moods, decades, labels and collections
+    for the Mac's sidebar (#107, #126). `LibraryDetails` holds an artist's or album's summary,
+    tags and similar artists (#126): `ConnectModel.details(for:)` gives them, cached or fetched,
+    offline too, and `LibrarySync.fillDetails` fetches the missing ones behind the shelf.
   - `Connect/`: the flow from launch to the shelf (#55). `ConnectModel` (`@Observable`, main
     actor) holds the `ConnectPhase`, signs in, lists servers and sections, loads the choice through
     `PlexServerLibrary` and `LibrarySync`, opens the shelf from the cache at relaunch, and signs
