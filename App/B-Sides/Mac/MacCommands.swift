@@ -41,6 +41,23 @@ struct MacCommands: Commands {
             item(.skipForward)
             item(.skipBack)
             Divider()
+            // Shuffle and repeat (#77), without shortcuts, as in the Music app's Controls menu
+            // (docs/design.md → On the Mac → Keys).
+            // Read here, in the body, so the menu follows the player's changes.
+            let isShuffled = playback.player.queue.isShuffled
+            let repeatMode = playback.player.queue.repeatMode
+            Toggle("Shuffle", isOn: Binding(
+                get: { isShuffled },
+                set: { on in Task { await playback.player.setShuffle(on) } }))
+            Picker("Repeat", selection: Binding(
+                get: { repeatMode },
+                set: { mode in Task { await playback.player.setRepeatMode(mode) } })
+            ) {
+                Text("Off").tag(PlayQueue<String>.RepeatMode.off)
+                Text("All").tag(PlayQueue<String>.RepeatMode.all)
+                Text("One").tag(PlayQueue<String>.RepeatMode.one)
+            }
+            Divider()
             item(.volumeUp)
             item(.volumeDown)
             Divider()
