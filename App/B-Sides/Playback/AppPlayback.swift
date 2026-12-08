@@ -45,6 +45,9 @@ final class AppPlayback {
     #else
         private static var downloadFetcher: (any AudioFetcher)? { nil }
     #endif
+    /// The playing track's format and rating, from its own metadata (#78). `nil` before a
+    /// library opens.
+    private(set) var details: TrackDetailsStore?
     /// The library the session plays from, so a refresh that keeps it changes nothing.
     private var followed: AnyHashable?
     private var autoplayed = false
@@ -117,6 +120,7 @@ final class AppPlayback {
             await offline.close()
             followed = nil
             levels = nil
+            details = nil
         default:
             break
         }
@@ -140,11 +144,13 @@ final class AppPlayback {
         guard followed != identity else { return }
         let library: PlaybackSession.Library
         let levels: (any TrackLevelsSource)?
+        let details: TrackDetailsStore?
         switch route {
         case .none:
             return
         case .demo:
             guard let demo = model.library as? DemoPlexLibrary else { return }
+            details = TrackDetailsStore { try await demo.track(ratingKey: $0) }
             let folder = (try? DemoTrackSource.defaultFolder()) ?? FileManager.default.temporaryDirectory
             let source = DemoTrackSource(library: demo, catalog: catalog, folder: folder)
             // `-BSidesOffline YES` plays the demo as if its server were away (#128).
@@ -154,6 +160,8 @@ final class AppPlayback {
             levels = DemoTrackLevels()
         case .server:
             guard let server else { return }
+            let connection = server.connection
+            details = TrackDetailsStore { try await PlexServerLibrary(connection: connection).track(ratingKey: $0) }
             let streaming = PlexTrackSource(connection: server.connection, catalog: catalog)
             let source = await offline.open(
                 server: server.connection.server.clientIdentifier, upstream: streaming,
@@ -168,11 +176,14 @@ final class AppPlayback {
             guard let source = await offline.open(server: serverID, upstream: nil, catalog: catalog)
             else { return }
             library = .offline(serverID: serverID, source)
-            // The seekprint's levels come from the server, so it shows none until it answers.
+            // The seekprint's levels, the format and the rating come from the server, so they
+            // show none until it answers.
             levels = nil
+            details = nil
         }
         followed = identity
         self.levels = levels
+        self.details = details
         await session.open(library)
         #if DEBUG
             Self.logger.notice(
