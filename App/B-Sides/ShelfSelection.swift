@@ -14,10 +14,10 @@ final class ShelfSelection {
             #if DEBUG && os(macOS)
             // The album in the middle, by rating key only, for checking a run's rolls. Logged
             // here rather than by the window, whose body would otherwise run on every roll
-            // (#149).
+            // (#149). At debug level, since it fires on every step of a scroll (#188).
             if album?.id != oldValue?.id {
                 Logger(subsystem: "com.silachev.bsides", category: "mac")
-                    .notice("Shelf middle: album \(self.album?.id ?? "none", privacy: .public)")
+                    .debug("Shelf middle: album \(self.album?.id ?? "none", privacy: .public)")
             }
             #endif
         }
