@@ -32,6 +32,7 @@ struct ShelfView: View {
                         spineWidth: geometry.recordHeight * geometry.spineShare,
                         cover: covers.image(albums[index], pixels: pixels)
                     )
+                    .dimmedWhenOffline(albums[index].id)
                     .task(id: CoverStore.Key(albums[index], pixels: pixels)) {
                         await covers.load(albums[index], pixels: pixels)
                     }

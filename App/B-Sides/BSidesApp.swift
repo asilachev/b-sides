@@ -124,6 +124,7 @@ struct BSidesApp: App {
         // The app's settings in the standard Settings window, ⌘, (#22).
         Settings {
             MacSettings(model: model)
+                .environment(\.playback, playback)
                 .environment(\.lastFM, lastFM)
         }
 

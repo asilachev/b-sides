@@ -67,7 +67,7 @@ public final class PlexReporter {
         case wait
     }
 
-    private let connection: PlexServerConnection
+    private let connection: any PlexRequestSending
     private let store: (any PlexOutboxStore)?
     private let now: @Sendable () -> Date
     private let logSink: @Sendable (String) -> Void
@@ -92,7 +92,7 @@ public final class PlexReporter {
     ///   - log: where diagnostics go; every message is redacted first.
     public convenience init(
         player: Player,
-        connection: PlexServerConnection,
+        connection: any PlexRequestSending,
         store: (any PlexOutboxStore)?,
         now: @escaping @Sendable () -> Date = Date.init,
         log: @escaping @Sendable (String) -> Void = PlexReporter.unifiedLog
@@ -114,7 +114,7 @@ public final class PlexReporter {
 
     /// Without a player, so tests drive `observe` themselves.
     init(
-        connection: PlexServerConnection,
+        connection: any PlexRequestSending,
         store: (any PlexOutboxStore)?,
         now: @escaping @Sendable () -> Date,
         log: @escaping @Sendable (String) -> Void
@@ -409,5 +409,34 @@ public final class PlexReporter {
 
     private func log(_ message: String) {
         logSink(PlexToken.redacting(message))
+    }
+}
+
+/// Where the reporter sends its updates: a server's connection, or, offline, nowhere yet (#128).
+public protocol PlexRequestSending: Sendable {
+    @discardableResult
+    func send(
+        _ method: String, _ path: String, query: [URLQueryItem], headers: [String: String]
+    ) async throws -> Data
+}
+
+extension PlexRequestSending {
+    @discardableResult
+    func send(_ method: String, _ path: String, query: [URLQueryItem]) async throws -> Data {
+        try await send(method, path, query: query, headers: [:])
+    }
+}
+
+extension PlexServerConnection: PlexRequestSending {}
+
+/// A server the app couldn't reach at launch, so it has no connection yet (#128): every update
+/// waits in the outbox until the server answers and a reporter on its connection sends them.
+public struct UnreachablePlexServer: PlexRequestSending {
+    public init() {}
+
+    public func send(
+        _ method: String, _ path: String, query: [URLQueryItem], headers: [String: String]
+    ) async throws -> Data {
+        throw PlexError.serverUnreachable
     }
 }

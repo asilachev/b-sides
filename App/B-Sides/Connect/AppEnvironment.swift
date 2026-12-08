@@ -20,6 +20,8 @@ extension ConnectModel.Environment {
             signOutFolders: [
                 try? CoverCache.defaultDirectory(server: "_").deletingLastPathComponent(),
                 try? TrackLevelsCache.root(),
+                // Application Support/B-Sides/Audio: the servers' music kept on disk (#128).
+                try? AudioStore.defaultRoot(),
             ]
             .compactMap { $0 },
             demoLibrary: { DemoPlexLibrary(copies: demoCopies) }

@@ -122,6 +122,11 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
     recovery. Its tests drive the whole flow against fakes. `follow(_:)` calls a step after
     every change of the phase or the library, one step at a time; the app's playback follows the
     model through it, not through a view's task (#90).
+  - `Offline/`: the audio kept on disk (#128). `AudioStore` keeps one server's files in
+    `Application Support/B-Sides/Audio/<server>/` with a versioned `manifest.json` of relative
+    paths, evicting least recently used past the limit; `CachingTrackSource` plays from it, or
+    streams and fetches the file beside the stream, or offline plays only what's on disk;
+    `OfflineAudio` holds it for the app, with the limit and which albums can play.
   - `History/`: the listening history (#130). `PlayRecorder` follows the `Player` and emits
     `PlayEvent`s (a track started; a play ended and was kept), `PlayHistory` keeps the plays in
     `FilePlayHistoryStore` (`History/plays-yyyy-MM.json` in Application Support, versioned like

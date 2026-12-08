@@ -426,6 +426,31 @@ What plays next, in two tiers (`PlayQueue` in `BSidesKit`, #10); the Up Next scr
   server keeps the old server's outbox for when it's chosen again; sign-out deletes them all
   (docs/decisions.md). The demo reports nothing.
 
+## Offline
+
+Music stays on the device so it plays again without the network, and when the server can't be
+reached (#128). Not drawn in the design file yet (#133).
+
+- **The audio cache** (`AudioStore`, `CachingTrackSource` in `BSidesKit`): every track that
+  plays, and the two queued after it, is kept on disk, up to the limit set in Settings → Storage
+  (1 to 50 GB, 5 GB to start). Past the limit the least recently played go first, never the
+  tracks playing, just played or loaded next. A track that isn't on disk streams as before while
+  its whole file is fetched beside it; from then on it plays from disk, so a replay or a skip back
+  uses no network. Transcoded tracks (HLS) aren't kept yet (#132). Why download-then-play rather than
+  caching the stream itself: docs/research.md → Audio cache.
+- **Where it lives:** `Application Support/B-Sides/Audio/<server>/`, excluded from backup, with
+  `manifest.json` (versioned, relative paths only) and `files/<rating key>.<ext>`. Never in
+  Caches, which the system may empty: it survives every update and migrates (AGENTS.md → Ground
+  rules). Sign-out removes it with the library cache; Settings → Storage → Remove Music From
+  This Device removes it but for the tracks playing.
+- **Offline mode:** when the shelf opens from the cache and the server hasn't answered, the player
+  plays only what's on disk. Albums with no track on disk are dimmed to 30 % on the shelf, in the
+  grid and in the list; playing a dimmed album does nothing, and playing one that's partly on disk
+  queues the tracks that are. Play reports wait in the server's outbox (#11) and go out when it
+  answers. Until the server answers, the seekprint shows no levels.
+- **The demo** keeps its made-up tracks the same way, so all of this works without an account;
+  `-BSidesOffline YES` in a debug build plays as if the server were away.
+
 ## Statistics
 
 The Mac's Statistics screen (sidebar → Statistics, #130), from the listening history. Its look

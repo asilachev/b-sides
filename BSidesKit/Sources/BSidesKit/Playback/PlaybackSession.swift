@@ -20,17 +20,22 @@ public final class PlaybackSession {
         case demo(any TrackSource)
         /// A Plex server, with the source that streams from it.
         case server(PlexServerConnection, any TrackSource)
+        /// A server that can't be reached yet, by its machine identifier, with a source that
+        /// plays only what's on disk (#128). Its queue is the server's: when the server answers,
+        /// opening `.server` keeps it, and the reports that waited go out.
+        case offline(serverID: String, any TrackSource)
 
         var key: String {
             switch self {
             case .demo: "demo"
             case .server(let connection, _): "server:" + connection.server.id
+            case .offline(let serverID, _): "server:" + serverID
             }
         }
 
         var source: any TrackSource {
             switch self {
-            case .demo(let source), .server(_, let source): source
+            case .demo(let source), .server(_, let source), .offline(_, let source): source
             }
         }
     }
@@ -70,6 +75,8 @@ public final class PlaybackSession {
     private let outboxes: Outboxes
     private let reportLog: @Sendable (String) -> Void
     private var reporterConnection: PlexServerConnection?
+    /// The server the reporter reports to, connected or not.
+    private var reporterServerID: String?
 
     public init(
         engine: any AudioEngine,
@@ -107,10 +114,23 @@ public final class PlaybackSession {
             dropReporter()
         case .server(let connection, _):
             if reporterConnection !== connection {
+                // The old reporter goes first: an offline one shares this server's outbox file.
+                reporter = nil
                 reporter = PlexReporter(
                     player: player, connection: connection,
                     store: outboxes.store(connection.server.id), log: reportLog)
                 reporterConnection = connection
+                reporterServerID = connection.server.id
+            }
+        case .offline(let serverID, _):
+            // Updates wait in the server's outbox until it answers (#11, #128).
+            if reporter == nil || reporterConnection != nil || reporterServerID != serverID {
+                reporter = nil
+                reporter = PlexReporter(
+                    player: player, connection: UnreachablePlexServer(),
+                    store: outboxes.store(serverID), log: reportLog)
+                reporterConnection = nil
+                reporterServerID = serverID
             }
         }
         guard isNew else { return }
@@ -148,8 +168,14 @@ public final class PlaybackSession {
     /// track starts without another request. A track the album doesn't have plays from the top.
     public func play(album: String, from library: any PlexLibrary, startingAt track: String? = nil) async throws {
         let tracks = try await library.tracks(album: album)
+        await play(tracks.map(TrackInfo.init), startingAt: track)
+    }
+
+    /// Plays `tracks` in their order from the one `startingAt` names, or from the first, as for
+    /// an album's tracks on disk when the server can't be reached (#128).
+    public func play(_ tracks: [TrackInfo], startingAt track: String? = nil) async {
         guard !tracks.isEmpty else { return }
-        await catalog.remember(tracks.map(TrackInfo.init))
+        await catalog.remember(tracks)
         // Shuffled, playing the album starts from any of its tracks, as in the Music app (#77).
         let index =
             track.flatMap { key in tracks.firstIndex { $0.ratingKey == key } }
@@ -193,6 +219,7 @@ public final class PlaybackSession {
     private func dropReporter() {
         reporter = nil
         reporterConnection = nil
+        reporterServerID = nil
     }
 }
 
