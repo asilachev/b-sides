@@ -17,6 +17,9 @@ public final class NowPlaying {
         var status: Player.Status
         var elapsed: Double
         var duration: Double?
+        /// Shuffle and repeat (#77), which the system's controls show and change.
+        var isShuffled = false
+        var repeatMode = PlayQueue<String>.RepeatMode.off
     }
 
     public init(player: Player) {
@@ -26,7 +29,8 @@ public final class NowPlaying {
             let snapshots = Observations { @MainActor [player] in
                 Snapshot(
                     track: player.track, status: player.status, elapsed: player.elapsed,
-                    duration: player.duration
+                    duration: player.duration, isShuffled: player.queue.isShuffled,
+                    repeatMode: player.queue.repeatMode
                 )
             }
             for await snapshot in snapshots {
@@ -68,12 +72,38 @@ public final class NowPlaying {
         return abs(new.elapsed - old.elapsed - expected) > 1.5
     }
 
+    /// The system's shuffle type for the queue's: B-Sides shuffles tracks, never collections.
+    static func shuffleType(_ isShuffled: Bool) -> MPShuffleType {
+        isShuffled ? .items : .off
+    }
+
+    /// The system's repeat type for the queue's mode.
+    static func repeatType(_ mode: PlayQueue<String>.RepeatMode) -> MPRepeatType {
+        switch mode {
+        case .off: .off
+        case .all: .all
+        case .one: .one
+        }
+    }
+
+    /// The queue's repeat mode for one the system asks for.
+    static func repeatMode(_ type: MPRepeatType) -> PlayQueue<String>.RepeatMode {
+        switch type {
+        case .one: .one
+        case .all: .all
+        default: .off
+        }
+    }
+
     private func update(_ snapshot: Snapshot) {
         guard Self.needsUpdate(from: shown, to: snapshot) else {
             shown?.elapsed = snapshot.elapsed
             return
         }
         shown = snapshot
+        let remote = MPRemoteCommandCenter.shared()
+        remote.changeShuffleModeCommand.currentShuffleType = Self.shuffleType(snapshot.isShuffled)
+        remote.changeRepeatModeCommand.currentRepeatType = Self.repeatType(snapshot.repeatMode)
         let center = MPNowPlayingInfoCenter.default()
         center.nowPlayingInfo = Self.info(for: snapshot)
         #if os(macOS)
@@ -107,6 +137,19 @@ public final class NowPlaying {
         }
         commands.previousTrackCommand.addTarget { [weak player] _ in
             Task { @MainActor in await player?.previous() }
+            return .success
+        }
+        // Shuffle and repeat from the lock screen, Control Center and the Mac's Now Playing (#77).
+        commands.changeShuffleModeCommand.addTarget { [weak player] event in
+            guard let event = event as? MPChangeShuffleModeCommandEvent else { return .commandFailed }
+            let on = event.shuffleType != .off
+            Task { @MainActor in await player?.setShuffle(on) }
+            return .success
+        }
+        commands.changeRepeatModeCommand.addTarget { [weak player] event in
+            guard let event = event as? MPChangeRepeatModeCommandEvent else { return .commandFailed }
+            let mode = Self.repeatMode(event.repeatType)
+            Task { @MainActor in await player?.setRepeatMode(mode) }
             return .success
         }
         commands.changePlaybackPositionCommand.addTarget { [weak player] event in

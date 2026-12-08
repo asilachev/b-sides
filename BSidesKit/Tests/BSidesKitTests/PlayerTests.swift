@@ -415,6 +415,53 @@ struct PlayerTests {
         let saved = try #require(try store.load())
         #expect(saved.current?.item == "a2")
     }
+
+    // MARK: Shuffle and repeat (#77)
+
+    @Test("Repeat one loads the current track again ahead, and plays it again gapless")
+    func repeatOneReplaysGapless() async {
+        let player = makePlayer()
+        await playAlbum(player, startingAt: 1)
+        await player.setRepeatMode(.one)
+        #expect(item(engine.next, in: player) == "a2")
+        let starts = player.trackStarts
+        await player.handle(engine.finishCurrent())
+        #expect(player.track?.item == "a2")
+        #expect(player.queue.current?.item == "a2")
+        #expect(player.trackStarts == starts + 1)
+        #expect(item(engine.next, in: player) == "a2")
+        // Next still moves on.
+        await player.next()
+        #expect(player.track?.item == "a3")
+    }
+
+    @Test("Repeat all loads the source's first track ahead at its last")
+    func repeatAllLoadsTheFirstAhead() async {
+        let player = makePlayer()
+        await playAlbum(player, startingAt: 3)
+        #expect(engine.next == nil)
+        await player.setRepeatMode(.all)
+        #expect(item(engine.next, in: player) == "a1")
+        await player.handle(engine.finishCurrent())
+        #expect(player.track?.item == "a1")
+        await player.setRepeatMode(.off)
+        #expect(item(engine.next, in: player) == "a2")
+    }
+
+    @Test("Shuffle keeps the current track playing and loads the new next one ahead")
+    func shuffleKeepsPlaying() async throws {
+        let player = makePlayer()
+        await playAlbum(player)
+        await player.setShuffle(true)
+        #expect(player.queue.isShuffled)
+        #expect(player.track?.item == "a1")
+        #expect(engine.isPlaying)
+        #expect(item(engine.next, in: player) == player.queue.rest.first?.item)
+        let saved = try #require(try store.load())
+        #expect(saved.isShuffled)
+        await player.cycleRepeatMode()
+        #expect(player.queue.repeatMode == .all)
+    }
 }
 
 @Suite("Queue file")

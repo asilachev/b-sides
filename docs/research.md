@@ -83,6 +83,15 @@ only a client does.
     `subsample=128`), kept in `Caches/B-Sides/Levels/<server>` (`TrackLevelsCache`) and removed
     at sign-out. A 404 is remembered until the app quits, so the next launch asks again; without
     levels, the plain scrubber shows.
+- **Format and rating (#78).** Checked 2026-12-08 by reading, not against a real server; medium
+  confidence. The audio `Stream` (`streamType` 2) under `Media` → `Part` carries `codec`,
+  `bitDepth` (lossless files), `samplingRate`, `channels` and `bitrate` (kbps); python-plexapi's
+  `AudioStream` reads the same names (`plexapi/media.py`). `Media` has `audioCodec`, `container`
+  and `bitrate` even in an album's track list, the stream only in the track's own metadata
+  (`/library/metadata/{key}`), so `TrackDetailsStore` asks for that once per track shown, and the
+  badge falls back to the `Media`'s codec and bitrate. Some servers send numbers as strings; they
+  decode either way. A track's `userRating` is 0–10 (five stars, 2 a star), set with `/:/rate`
+  (above); -1 clears it.
 - **Genres and styles (#107).** Albums carry `Genre` and `Style` tags, `[{"tag":"Trip Hop"}]`,
   as they carry `Genre`; python-plexapi reads both from an album (`Album.styles`). Medium
   confidence that a section's album list sends styles at all: B-Sides' own sweep leaves out
@@ -188,7 +197,8 @@ Checked 2026-12-08 for #96, by reading Apple's pages; confidence high for what t
   support.apple.com/guide/music/mus1019): Space plays or pauses; Return plays the selected song
   from its start; ⌘L shows the current song; ⌘↑ and ⌘↓ change the volume; ⌥⌘← and ⌥⌘→ move
   within a song; ⌘F selects the search field; ⌥⌘M or ⇧⌘M opens the MiniPlayer; ⌥⌘U shows the
-  queue. Its Controls menu lists Next and Previous as ⌘→ and ⌘←, while the page names plain →
+  queue. Checked again 2026-12-08 for #77: the page names no shortcut for shuffle or repeat
+  (only ⌥Space, Genius Shuffle), nor for lyrics or ratings. Its Controls menu lists Next and Previous as ⌘→ and ⌘←, while the page names plain →
   and ←, which in a list move the selection. It names no shortcut for the sidebar or lyrics.
 - **Apple's Human Interface Guidelines → Keyboards**
   (developer.apple.com/design/human-interface-guidelines/keyboards): ⌘F opens find, ⌥⌘F jumps to

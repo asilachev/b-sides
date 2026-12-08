@@ -223,6 +223,28 @@ struct PlexReporterTests {
         #expect(sent[3].session != sent[0].session)
     }
 
+    @Test("A track that plays again with repeat one is marked played and starts a new play")
+    func repeatOneCountsEachPlay() async {
+        Self.online(network)
+        let reporter = makeReporter()
+        let entry = UUID()
+        var first = snapshot(entry, "a1", .playing, at: 199)
+        first.start = 1
+        reporter.observe(first)
+        await wait(reporter)
+        // The same queue entry again, from the top: `Player.trackStarts` moved on (#77).
+        var again = snapshot(entry, "a1", .playing, at: 0)
+        again.start = 2
+        reporter.observe(again)
+        await wait(reporter)
+
+        let sent = Self.reports(network)
+        #expect(sent.map(\.path) == ["/:/timeline", "/:/timeline", "/:/scrobble", "/:/timeline"])
+        #expect(sent[1].query["state"] == "stopped")
+        #expect(sent[3].query["ratingKey"] == "a1")
+        #expect(sent[3].session != sent[0].session)
+    }
+
     @Test("A track skipped from 90 % on counts as played; before that it doesn't")
     func scrobbleThreshold() async {
         Self.online(network)

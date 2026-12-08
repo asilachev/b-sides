@@ -3,9 +3,9 @@ import BSidesKit
 import SwiftUI
 
 /// The mini player (#22): a small window with the playing album's cover, the track and artist,
-/// and the transport, with the seekprint under them (#79), opened from the Window menu; a click
-/// on the cover or the title goes back to the album on the shelf (#86). The design hasn't drawn
-/// it yet (#4), so it follows the inspector's look.
+/// and the transport with shuffle and repeat at its ends (#77), with the seekprint under them
+/// (#79), opened from the Window menu; a click on the cover or the title goes back to the album
+/// on the shelf (#86). The design hasn't drawn it yet (#4), so it follows the inspector's look.
 struct MiniPlayer: View {
     let model: ConnectModel
     @Environment(\.playback) private var playback
@@ -51,6 +51,10 @@ struct MiniPlayer: View {
                 }
             }
             HStack(spacing: 14) {
+                // Shuffle and repeat at either end, as in Now Playing (#77).
+                if let player = playback?.player {
+                    ShuffleButton(player: player, size: 11)
+                }
                 Button("Previous", systemImage: "backward.fill") { Task { await playback?.previous() } }
                     .disabled(!hasTrack)
                 Button(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill") {
@@ -60,6 +64,9 @@ struct MiniPlayer: View {
                 .disabled(!hasTrack)
                 Button("Next", systemImage: "forward.fill") { Task { await playback?.next() } }
                     .disabled(!hasTrack)
+                if let player = playback?.player {
+                    RepeatButton(player: player, size: 11)
+                }
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.plain)
