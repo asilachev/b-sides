@@ -19,6 +19,7 @@ struct MacLibraryWindow: View {
     let covers: CoverStore
 
     @Environment(\.playback) private var playback
+    @Environment(\.history) private var history
     @Environment(\.goToPlaying) private var goToPlaying
     /// The shelf's order, as `SortedShelf` keeps it, to find the playing album in it (#86).
     @AppStorage("ShelfOrder", store: StorageLocation.defaults) private var order: AlbumOrder = .artist
@@ -117,6 +118,10 @@ struct MacLibraryWindow: View {
             try? await Task.sleep(for: .seconds(1))
             MacDebugReport.window(window.window)
         }
+        .task {
+            // `-BSidesRenderStatistics <folder>` draws the Statistics screen offscreen (#130).
+            if let history { await StatisticsRender.renderIfAsked(history: history.history, model: model, library: library) }
+        }
         .onChange(of: selection.album?.id) { _, id in
             // The album in the middle, by rating key only, for checking a run's rolls.
             Logger(subsystem: "com.silachev.bsides", category: "mac")
@@ -166,7 +171,7 @@ struct MacLibraryWindow: View {
         #endif
     }
 
-    /// `-BSidesSection artists|tags|stations` in a debug build opens the window there, to check
+    /// `-BSidesSection artists|tags|stations|statistics` in a debug build opens the window there, to check
     /// those views without a click (#107).
     private static var launchSection: SidebarItem {
         #if DEBUG
@@ -175,6 +180,7 @@ struct MacLibraryWindow: View {
         case "tags": return .tags
         case "stations": return .stations
         case "listen": return .listen
+        case "statistics": return .statistics
         default: return .shelf
         }
         #else
@@ -237,6 +243,11 @@ struct MacLibraryWindow: View {
                 .navigationTitle("Stations")
         case .listen:
             placeholder("Listen", systemImage: "play.circle", text: "What you played lately and what to play next comes here.")
+        case .statistics:
+            if let history {
+                StatisticsView(history: history.history, library: library, covers: covers)
+                    .navigationTitle("Statistics")
+            }
         case .offline:
             MacOfflineView(model: model, library: library, covers: covers)
                 .navigationTitle("Offline")
@@ -255,7 +266,7 @@ struct MacLibraryWindow: View {
 /// Genres & styles, Stations (#107), Offline. Listen and Offline come with their own issues;
 /// playlists come with theirs, so the section is empty for now.
 enum SidebarItem: Hashable {
-    case listen, shelf, artists, tags, stations, offline
+    case listen, shelf, artists, tags, stations, offline, statistics
 
     /// Whether the place shows a shelf, which takes the shelf's keys (#96).
     var showsShelf: Bool {
@@ -293,6 +304,7 @@ struct MacSidebar: View {
             Label("Offline", systemImage: "arrow.down.circle")
                 .badge(playback?.offline.downloads.count ?? 0)
                 .tag(SidebarItem.offline)
+            Label("Statistics", systemImage: "chart.bar.xaxis").tag(SidebarItem.statistics)
             Section("Playlists") {
                 Text("No playlists yet")
                     .foregroundStyle(.secondary)
