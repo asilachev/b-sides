@@ -120,7 +120,14 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   `Mac-Info.plist` hold the keys build settings can't: background audio, and local networking
   for plain http to a LAN server, local addresses only (#48). Debug builds take
   `-BSidesLaunch demo|signIn` and `-BSidesSettings YES` for screenshots, and
-  `-BSidesGoToPlaying <seconds>` presses ⌘L (Go to Current Song, #86) that long after launch. `App/B-Sides/Fonts/` holds the bundled faces with
+  `-BSidesGoToPlaying <seconds>` presses ⌘L (Go to Current Song, #86) that long after launch.
+  On the Mac, `-BSidesWindowSize <w>x<h>` sizes the window and `-BSidesHideInspector YES` hides
+  the inspector; a debug run logs the shelf's layout and the album grid's, the window's chrome
+  (toolbar, title bar, where the search field sits) and every menu shortcut under
+  `com.silachev.bsides`, category `mac` (`MacDebugReport`, #95), since the agents' shell can't
+  record the screen. The Mac's shortcuts are `MacCommand` in `BSidesKit`, one scheme with its
+  tests (#96); the album grid under the Mac's shelf sizes itself with `ShelfGrid` (#104).
+  `App/B-Sides/Fonts/` holds the bundled faces with
   their licences and sources; `AppFonts` registers them at launch and `Typeface` uses them (#51).
 - `docs/`: design, plan, decisions and research.
 

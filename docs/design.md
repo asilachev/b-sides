@@ -23,7 +23,7 @@ The app's signature: the library as a row of record sleeves, the way you'd flip 
 The owner chose this geometry over three alternatives (Taste).
 
 - **The middle record faces you, its whole cover showing** (#85). It's the selected album; its
-  spine is turned away out of sight, a dot in the accent colour sits under it, and its title,
+  spine is turned away out of sight, a dot in ink (#102) sits under it, and its title,
   artist, year and track count sit below the shelf. Nothing overlaps its cover.
 - **Its neighbours turn their covers toward the middle,** more the further out they are, each cover
   hinged at its spine's inner edge. Outer records pass behind inner ones.
@@ -32,8 +32,11 @@ The owner chose this geometry over three alternatives (Taste).
   the first gap (`0.04 h`) between them all the way, and nothing jolts at whole records.
 - **The row curves away:** records shrink toward the edges, so the middle reads as closest.
 - **Same shelf everywhere:** iPhone portrait (record height 270 pt) with an A–Z bar below it,
-  landscape (200 pt) with letters under the spines where each initial starts, and the Mac (232 pt)
-  with its A–Z bar.
+  landscape (200 pt) with letters under the spines where each initial starts, and the Mac (from
+  232 pt, growing with the window, #95) with its A–Z bar.
+- **No shadow under the records** (#95): they stand on the background, with the accent dot under
+  the middle one. The frames' long elliptical floor shadow is gone; the owner found it looked bad
+  (Taste).
 
 **Geometry,** with `h` the middle record's height and `k` the distance from the middle in records.
 `ShelfGeometry` in `BSidesKit` holds it, with a test for each rule at whole and in-between
@@ -50,7 +53,7 @@ positions (#12, #85):
 | Visible cover, as a share of its own width | 1 in the middle; from the first record out `r = min(0.42, (0.22 − 0.05 − 0.04) + 0.035 (k − 1))` |
 | Mid-swipe, between the middle and the first record | The record's outer edge (its spine's) follows the spacing; its cover's inner edge follows a cubic from the facing cover's far edge, `−h/2`, to the first record's, matching both their speeds, so the cover turns away as it rolls out and in as it rolls in. Its spine shows `3k² − 2k³` of its width, so the turn starts from rest. Covers crossing the middle turn on through facing you, like a card on a turntable (#85) |
 | Mid-swipe, further out | `r` eases into the 0.42 cap over a quarter record either side. Covers turn without a jolt, and whole positions keep the values above (#12) |
-| Fitting the window | the record height is the layout's (270, 200 or 232 pt), or less when the window is too narrow for the facing cover and the first record either side, spines and all (`ShelfGeometry.recordHeight(preferred:fittingWidth:)`, #85) |
+| Fitting the window | the record height is the layout's (270, 200 or 232 pt), or less when the window is too narrow for the facing cover and the first record either side, spines and all (`ShelfGeometry.recordHeight(preferred:fittingWidth:)`, #85). On the Mac it keeps the frame's 232 pt, and the album grid under it takes the rest of the height (On the Mac → The grid, #104) |
 | Perspective distance | 1.8 times the record's size |
 | Cover angle `a` | solves `r = d cos a / (d + sin a)`, with `d` = 1.8 |
 | Vertical | every record is centred on the same line |
@@ -110,7 +113,7 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 - initials follow the A–Z sort's key: a leading "The" is ignored ("The Paper Moths" under P),
   accents are folded, and anything else, digits, symbols or another script, files under `#`;
 - the bar runs A to Z, then `#`, in the mono face at 9 pt; the middle album's initial is bold in
-  the accent colour, and letters no album files under are quieter (ink 3), a step beyond the
+  ink (#102), and letters no album files under are quieter (ink 3), a step beyond the
   frame, which draws them all alike;
 - a tap, or a finger sliding along the bar, rolls the shelf to the first album of the letter, in
   0.3 s for a near one and never more than 0.7 s (`ShelfJump`); a letter with no albums goes to
@@ -123,13 +126,40 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 **On the Mac** (frame `Mac · Shelf`, #22; `ShelfStep`, `ShelfWheel`, `ShelfSearch` and
 `ShelfGeometry.record(atX:y:…)` in `BSidesKit`):
 
-- **The window:** the system's sidebar (Listen, Shelf, Offline, then Playlists, with the server
-  and library at its foot, which open the settings), the shelf at 232 pt in the main area with the
-  title and sort chips above it and the A–Z bar below, and the inspector on the right.
+- **The window** follows the frame `Mac · Shelf` (#104): the system's sidebar (the search
+  field, "Search" with ⌘K, then Listen, Shelf with its count, Offline, then Playlists, with the
+  server and library at its foot, which open the settings); in the main area the kicker
+  ("120 ALBUMS · A–Z BY ARTIST"), the "Shelf" title and the sort chips (white well, mono
+  capitals, the chosen one filled in ink), the shelf, the A–Z rail and the album grid; the
+  inspector on the right. Two exceptions to the frame: the middle record keeps its whole facing
+  cover (#85), and everything is grayscale (Look, #102). Not built yet, so left out: the sidebar's
+  Artists, Genres & styles and Stations (#107), and the view switch beside the chips (#108).
+- **No toolbar** (#95): the content runs under a transparent title bar that holds only the
+  window's buttons; there's no title, no sidebar button and no bar. The owner asked "Do we need a
+  top navbar?": everything it held has a better place. The search field sits at the top of the
+  sidebar, as in the Mac's Music app; the View menu opens and closes the sidebar (⌥⌘S) and the
+  inspector (⌥⌘I), and the inspector's head has its own Hide; the transport is in Now Playing or
+  in the sidebar's strip. The window's name ("Shelf") shows only in the Window menu.
+- **The grid** (frame `Mac · Shelf` → Mac Grid, #104; `ShelfGrid` in `BSidesKit`): under the
+  A–Z rail, the current letter large (A–Z only), the range of artists shown ("ARTIST A → ARTIST
+  B"), then cards of the albums from the middle album's row on, each with its cover, title and
+  artist. The middle album's card is marked with an ink border; a click rolls the shelf to an
+  album and a double click plays it; the grid follows the shelf as it rolls. The cards fill the
+  width, and their size (96–200 pt, near the frame's 146) is picked so the rows fill the height:
+  the window has no empty band under the shelf (#95, "it's empty!"). A short window shows one row
+  of smaller cards. The grid replaces the caption and Play button under the shelf, which the
+  frame doesn't draw on the Mac: the middle album shows in its card, the hover tip and the
+  inspector.
+- **The shelf stays inside the main area:** records further out are clipped, so they don't pass
+  under the sidebar's glass and blur there (#95).
+- **No focus rings** (#95): the window's controls, the seekprint, the volume slider, the
+  inspector and the mini player draw none.
+  The keyboard focus still moves (the shelf, the seekprint, the sidebar's list), for the keys,
+  Full Keyboard Access and VoiceOver.
 - **The inspector** has two panes, switched by "NOW PLAYING" and "ALBUM" in its head, next to
   AirPlay, the mini player and Hide (`MacInspectorPane`, #70):
-  - **Now Playing** shows while something is loaded, on the frame's wash (the accent washed out,
-    fading to white halfway down): the playing album's cover, the title, artist · album, the
+  - **Now Playing** shows while something is loaded, on the frame's wash (a neutral grey,
+    fading to white halfway down, #102): the playing album's cover, the title, artist · album, the
     seekprint (#79) with elapsed and "−remaining", previous, play or pause in a black circle and
     next, the volume, and Up Next: "YOUR QUEUE · n" with Clear, then "FROM · album" with the
     whole album, every track in its order with its number (#98, `QueueDisplay`): the played ones
@@ -141,7 +171,6 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   - **Album** shows the album in the middle of the shelf, and always when nothing is loaded: its
     cover, title, artist, year, genre, label, a Play button and its tracks; a click on a track
     plays the album from it, and the playing track shows a speaker.
-  - The caption and the Play button under the shelf hide while the inspector shows the album.
   - Not built yet, though the frame draws them: shuffle and repeat (#77), the format badge and
     the rating (#78), and the Lyrics and About
     tabs (#80); Up Next shows without tabs until there's a second one, and can't be dragged to
@@ -151,8 +180,8 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   (86 in the inspector), 30 pt high and mirrored about the row's middle, so the track reads as one
   soft envelope rather than a row of blocks. Centred rather than standing on a baseline: mirrored,
   the quiet parts shrink to dots on the midline and the shape stays balanced under the title. The
-  played part is in the accent and the rest a quiet grey (#D9DCE1); the bar under the playhead
-  fills partway, so the accent glides instead of jumping a bar at a time (`SeekprintLayout`).
+  played part is dark grey (#3B3F47, #102) and the rest a quiet grey (#D9DCE1); the bar under the playhead
+  fills partway, so the played part glides instead of jumping a bar at a time (`SeekprintLayout`).
   Every track's levels, the server's and the demo's, are spread over the bars, smoothed with a
   Gaussian about a bar wide (wider for wider rows, so the shape holds at any width), and eased
   into heights from the track's loudest moment down to 30 dB below it, raised to the power 1.6 so
@@ -166,9 +195,11 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   unrelated rates, a random walk, grain, the odd accent or drop, and a fade in and out, so no two
   tracks look alike and none repeats a pattern. The mini player shows it too, 22 pt high, under
   its row.
-- **The toolbar** has the small transport from #43 (what plays, back, play or pause, next) only
-  while the inspector is hidden or shows the album, so the window always has one transport and
-  never two (#70).
+- **The sidebar's now-playing strip** (#95) sits at its foot, above the server, while something
+  is loaded and the inspector is hidden or shows the album: the cover (36 pt), the title and
+  artist, and play or pause. A click on the cover or the title goes to the current song (⌘L). It
+  replaces the toolbar's transport (#43), so the window always has one transport and never two
+  (#70).
 - **Hover:** the album under the pointer shows in a tip 18 pt right of and 14 pt below it, on the
   ink colour: the title in the display face, then artist, year and "SPACE TO PLAY" for the
   middle record, "CLICK TO SELECT" for the others. A record covers its spine and the part of its
@@ -176,11 +207,38 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   wins.
 - **A click** on a record that isn't in the middle rolls it there; a drag rolls the shelf as a
   finger does.
-- **Keys:** ← and → roll one record, with the A–Z bar's roll (`ShelfJump`); pressed again before
-  it lands, the shelf goes one further. Space plays or pauses, and plays the middle album when
-  nothing is loaded. ⌘F finds an album: the toolbar's search field rolls the shelf to the best
-  match as you type (artist prefix, then title prefix, then a word, then anywhere; case and
-  accents ignored). The full search is #21.
+- **Keys** (#96; `MacCommand` in `BSidesKit`): one scheme, modelled on the Mac's Music app and
+  Apple's HIG (docs/research.md → Mac shortcuts), and every shortcut is in a menu:
+
+  | Keys | Command | Menu |
+  | --- | --- | --- |
+  | ← → | Previous Album, Next Album: roll the shelf a record, with the A–Z bar's roll (`ShelfJump`); pressed again before it lands, one further | Controls |
+  | Return | Play Album: plays the middle album from its first track | Controls |
+  | Space | Play or Pause; with nothing loaded, plays the middle album | Controls |
+  | ⌘← ⌘→ | Previous, Next track | Controls |
+  | ⌥⌘← ⌥⌘→ | Back 10 Seconds, Forward 10 Seconds | Controls |
+  | ⌘↑ ⌘↓ | Volume Up, Volume Down, a tenth a step | Controls |
+  | ⌘L | Go to Current Song | Controls |
+  | ⌘K | Search: the sidebar's search field, as the frame shows it | Edit |
+  | ⌘F | Find Album: the same, the Mac's standard Find | Edit |
+  | ⌥⌘S | Show or Hide Sidebar | View |
+  | ⌥⌘I | Show or Hide Inspector | View |
+  | ⇧⌘M | Mini Player | Window |
+
+  The pattern: plain keys act on the shelf, ⌘ with an arrow controls playback, ⌘ with a letter
+  goes somewhere, and ⌥⌘ with a letter opens and closes a pane. The mini player keeps ⇧⌘M, the
+  Music app's other shortcut for it, because the HIG gives ⌥⌘M to Minimize All. No shortcut
+  uses Control, which the HIG keeps for the system, so the system's ⌃⌘S and ⌃⌘I sidebar and
+  inspector items are left out.
+
+  **While the search field is typed in,** every plain key and every arrow shortcut stands aside
+  (the menu item is disabled), so the keys type and move the caret; ⌘K, ⌘F, ⌘L and the panes still
+  work. Return in the field hands the keys back to the shelf. **←, → and Return act on the shelf
+  only while it has the focus,** so a focused seekprint keeps its arrows; a click or a drag on the
+  shelf gives it the focus, and so does the window opening.
+- **Find:** ⌘K or ⌘F goes to the search field at the top of the sidebar, which rolls the shelf to the
+  best match as you type (artist prefix, then title prefix, then a word, then anywhere; case and
+  accents ignored), showing the shelf if the sidebar was elsewhere. The full search is #21.
 - **Scrolling:** a trackpad drags the shelf while the fingers move and flings it when they lift
   (the system's momentum is left out, so it lands on a whole record); a mouse wheel rolls a
   record a notch.
@@ -191,10 +249,9 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   sidebar was elsewhere, and from the mini player the library window comes to the front. With
   nothing playing, or an album that isn't on the shelf, the menu item is disabled and the cover
   and title aren't buttons.
-- **Menus:** Controls holds Play/Pause (Space), Next (⌘→), Previous (⌘←), Volume Up (⌘↑) and
-  Volume Down (⌘↓), as in the Mac's Music app, which stand aside while the search field is typed
-  in. The volume is the player's own, in steps of a tenth, kept between launches (#70); the settings are in the Settings window (⌘,); the mini
-  player (⇧⌘M) is a small window with the cover, track, artist and transport, and the seekprint
+- **Menus:** the shortcuts above, in Edit, View, Controls and Window. The volume is the player's
+  own, in steps of a tenth, kept between launches (#70); the settings are in the Settings window
+  (⌘,); the mini player (⇧⌘M) is a small window with the cover, track, artist and transport, and the seekprint
   under them. The connect
   screens are cards of 520 pt in the middle of the window, with their buttons in them.
 
@@ -230,7 +287,7 @@ What plays next, in two tiers (`PlayQueue` in `BSidesKit`, #10); the Up Next scr
 
 ## Liquid Glass
 
-iOS only for now; the Mac uses the system's own glass in its toolbar and sidebar.
+iOS only for now; the Mac uses the system's own glass in its sidebar, and has no toolbar (#95).
 
 - Glass is for controls: the floating tab bar (Listen, Shelf, Offline) with a separate search
   circle, the mini player as an accessory above it, navigation buttons and segmented controls.
@@ -239,7 +296,13 @@ iOS only for now; the Mac uses the system's own glass in its toolbar and sidebar
 
 ## Look
 
-- **Accent:** the playing album's colour (Dummy blue `#1F45C2` in the design).
+- **Grayscale** (#102): the interface has no colour of its own; colour comes only from the
+  covers. What the design draws in its Dummy blue `#1F45C2` is ink `#0E0F12` (the dot under the
+  middle record, the A–Z bar's letter, the middle album's card, the playing track), the app's
+  accent colour is grey, and Now Playing's wash is a neutral grey. The seekprint plays in dark
+  grey `#3B3F47` over light grey `#D9DCE1`. The artist line under the shelf and in the album
+  inspector is grey, in the mono face in capitals like the kicker, so the title carries the
+  weight; in Now Playing and the mini player it's grey in the UI face at regular weight.
 - **Type:** display Fira Sans Extra Condensed 800 (OFL, bundled), UI San Francisco (Inter in the
   design), metadata IBM Plex Mono (OFL, bundled). The app bundles Fira's ExtraBold and Plex Mono's
   Regular and Medium (`App/B-Sides/Fonts/`, #51); bolder mono weights take Medium. Captions and
@@ -267,6 +330,22 @@ The owner's visual feedback, so later screens don't repeat a mistake.
 - 2026-12-08: "Track wave pattern shall be more elegant and less repetative." The seekprint's
   bars became fine and smoothed into an envelope, and the demo's levels shaped like songs that
   never repeat (#97).
+- 2026-12-08: "Elements don't need to have a focus ring. Do we need a top navbar? Shdow beneath
+  albums looks bad. Empty space below carousel." No focus rings on the Mac; no toolbar, with
+  search in the sidebar and the transport in Now Playing or the sidebar's strip; no shadow under
+  the records; the space under the Mac's shelf filled, first by a taller shelf, now by the album
+  grid (#95, #104).
+- 2026-12-08: "Not a solid pattern on hotkeys." One scheme for the Mac's shortcuts, every one in
+  a menu: plain keys for the shelf, ⌘ and an arrow for playback, ⌘ and a letter to go somewhere,
+  ⌥⌘ and a letter for the panes (On the Mac → Keys, #96).
+- 2026-12-08: "weveform shall be shades of gray" and, of the blue artist line, "don't like this
+  color (use grayscale) weight and font." The interface went grayscale: no blue anywhere, the
+  seekprint dark grey over light grey, the artist line grey in the mono face (Look, #102).
+- 2026-12-08: "why do keep adding it? IT's barely used," of the toolbar, and "it's empty!" of
+  the band under the shelf. No toolbar at all, not even the system's sidebar and inspector
+  buttons (#95).
+- 2026-12-08: "this is a much better design," of the frame `Mac · Shelf`: the Mac window follows
+  it, with the album grid under the shelf filling the window's height (#104).
 - 2026-12-08: "don't like how songs got hidden. Shall display full album." Now Playing lists the
   whole album, the played tracks dimmed and the current one marked, instead of only what's left
   (#98).

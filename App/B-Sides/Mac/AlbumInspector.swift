@@ -56,9 +56,11 @@ private struct AlbumDetails: View {
                         .tracking(-0.6)
                         .foregroundStyle(Palette.ink)
                         .lineLimit(2)
-                    Text(album.artist)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Palette.accent)
+                    // In grey, in the mono face in capitals, as under the shelf (#102).
+                    Text(album.artist.uppercased())
+                        .font(Typeface.mono(10, weight: .medium))
+                        .tracking(0.8)
+                        .foregroundStyle(Palette.ink2)
                     if !meta.isEmpty {
                         Text(meta)
                             .font(Typeface.mono(9.5, weight: .medium))

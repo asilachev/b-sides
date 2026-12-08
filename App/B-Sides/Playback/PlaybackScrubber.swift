@@ -105,7 +105,7 @@ struct PlaybackScrubber: View {
         }
         .labelsHidden()
         .controlSize(.small)
-        .tint(Palette.accent)
+        .tint(Palette.played)
         .disabled(player.track == nil || player.duration == nil)
         .frame(height: height)
     }

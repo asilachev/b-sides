@@ -5,7 +5,8 @@ import SwiftUI
 ///
 /// The middle record faces the viewer, its whole cover showing; its neighbours turn their covers
 /// toward it, and the row shrinks toward the edges. Rolling, the middle record turns away and the
-/// next one turns in (#85). `ShelfGeometry` places every record; this view only draws them, at
+/// next one turns in (#85). The records stand on the background with no shadow under them: the
+/// owner found the long floor shadow looked bad (docs/design.md → Taste, #95). `ShelfGeometry` places every record; this view only draws them, at
 /// any fractional `position`, so the shelf rolls smoothly. Only the records that show in the
 /// width are built (`ShelfGeometry.reach`), however large the library.
 struct ShelfView: View {
@@ -23,7 +24,6 @@ struct ShelfView: View {
             let indices = ShelfWindow.indices(around: position, reach: reach, count: albums.count)
             let pixels = Int((geometry.recordHeight * displayScale).rounded())
             ZStack {
-                ShelfFloor(recordHeight: geometry.recordHeight, width: proxy.size.width)
                 ForEach(indices, id: \.self) { index in
                     ShelfRecord(
                         album: covers.dressed(albums[index]),
@@ -185,27 +185,5 @@ struct SpineFace: View {
             Rectangle().strokeBorder(.black.opacity(0.12), lineWidth: 0.5)
         }
         .clipped()
-    }
-}
-
-/// The soft shadow the shelf stands on, and nothing else: the dot under the middle record is
-/// drawn by the screen, which knows where the shelf's foot is.
-private struct ShelfFloor: View {
-    let recordHeight: Double
-    let width: Double
-
-    var body: some View {
-        // From the frames: an ellipse 0.84 of the width (328 of 390, 709 of 844) and 22 pt tall,
-        // just under the records' foot.
-        Ellipse()
-            .fill(
-                EllipticalGradient(
-                    colors: [Color(red: 14 / 255, green: 15 / 255, blue: 18 / 255).opacity(0.12), .clear],
-                    center: .center
-                )
-            )
-            .frame(width: 0.84 * width, height: 22)
-            .offset(y: recordHeight / 2 + 3)
-            .zIndex(-10_000)
     }
 }

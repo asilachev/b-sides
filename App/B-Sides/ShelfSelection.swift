@@ -11,11 +11,36 @@ final class ShelfSelection {
     var album: ShelfAlbum?
     /// The search field's text.
     var search = ""
-    /// Whether the album shows under the shelf too; not while the inspector shows it.
-    var showsCaption = true
     /// An album to roll to, such as the one that plays ("Go to Current Song", #86). The shelf
     /// rolls there and clears it, so a shelf that appears later still takes it.
     var rollTo: RollTo?
+    /// Whether the shelf has the keyboard focus, so the menus' plain-key commands act on it
+    /// (`MacCommand.isEnabled`, #96).
+    var isFocused = false
+    /// A key from the menus for the shelf: roll a record either way, or play the middle album
+    /// (#96). The shelf acts and clears it.
+    var key: Key?
+    /// Counts the requests to give the shelf the keyboard focus, as when the search field is
+    /// done with: Return there hands the keys back to the shelf (#96).
+    var focusRequests = 0
+
+    struct Key: Equatable {
+        enum Action: Equatable {
+            /// Records to roll; negative toward the start.
+            case roll(Int)
+            /// Plays the album in the middle from its first track.
+            case play
+        }
+
+        var action: Action
+        /// Tells two presses of the same key apart.
+        var serial: Int
+    }
+
+    /// Asks the shelf to act on a key from the menus.
+    func press(_ action: Key.Action) {
+        key = Key(action: action, serial: (key?.serial ?? 0) + 1)
+    }
 
     struct RollTo: Equatable {
         /// The album's rating key.

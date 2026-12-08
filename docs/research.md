@@ -148,3 +148,29 @@ What #6 built on top of Plex API → Servers, from the same sources:
   rather than offline. High confidence.
 - **Not yet checked on a real server:** the resources list's exact fields, `/identity` over each
   kind of connection, and whether `Retry-After` is ever an HTTP date (B-Sides reads seconds only).
+
+## Mac shortcuts
+
+Checked 2026-12-08 for #96, by reading Apple's pages; confidence high for what they list.
+
+- **The Mac's Music app** (Apple Support, "Keyboard shortcuts in Music on Mac",
+  support.apple.com/guide/music/mus1019): Space plays or pauses; Return plays the selected song
+  from its start; ⌘L shows the current song; ⌘↑ and ⌘↓ change the volume; ⌥⌘← and ⌥⌘→ move
+  within a song; ⌘F selects the search field; ⌥⌘M or ⇧⌘M opens the MiniPlayer; ⌥⌘U shows the
+  queue. Its Controls menu lists Next and Previous as ⌘→ and ⌘←, while the page names plain →
+  and ←, which in a list move the selection. It names no shortcut for the sidebar or lyrics.
+- **Apple's Human Interface Guidelines → Keyboards**
+  (developer.apple.com/design/human-interface-guidelines/keyboards): ⌘F opens find, ⌥⌘F jumps to
+  the search field, ⌘I shows an info window, ⌥⌘I an inspector, ⌥⌘M minimizes all windows,
+  ⌥⌘T shows or hides a toolbar, ⌃⌘F enters full screen. For custom shortcuts: prefer ⌘, use Shift
+  as a secondary modifier, Option sparingly for less-common commands, and avoid Control, which
+  the system uses.
+- **SwiftUI's own commands** (`SidebarCommands`, `InspectorCommands`) use ⌃⌘S and ⌃⌘I, which go
+  against the HIG's advice on Control; B-Sides leaves them out and puts its own ⌥⌘S and ⌥⌘I in
+  the View menu.
+
+**Chosen** (docs/design.md → On the Mac → Keys): plain keys act on the shelf (←, →, Return,
+Space), ⌘ with an arrow controls playback, ⌘ with a letter goes somewhere (⌘F, ⌘L), and ⌥⌘ with
+a letter opens and closes a pane (⌥⌘S, ⌥⌘I). Ruled out: ⌥⌘M for the mini player, which the HIG
+gives to Minimize All, so it keeps Music's other shortcut, ⇧⌘M; plain ← and → for the next and
+previous track, as Music's page has it, because on the shelf they roll the records.
