@@ -44,11 +44,11 @@ final class MacInputUITests: XCTestCase {
         let start = try waitForChange(app, from: first)
         try waitFor(app, toSettle: start)
         let settled = try middle(app)
-        shelf.scroll(byDeltaX: 0, deltaY: -3)
+        shelf.scroll(byDeltaX: 0, deltaY: -150)
         let rolled = try waitForChange(app, from: settled)
         try waitFor(app, toSettle: rolled)
         let there = try middle(app)
-        shelf.scroll(byDeltaX: 0, deltaY: 3)
+        shelf.scroll(byDeltaX: 0, deltaY: 150)
         _ = try waitForChange(app, from: there)
     }
 
@@ -59,7 +59,7 @@ final class MacInputUITests: XCTestCase {
         let start = try middle(app)
         let from = shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5))
         let to = shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
-        from.press(forDuration: 0.1, thenDragTo: to)
+        from.press(forDuration: 0.2, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
         _ = try waitForChange(app, from: start)
     }
 
