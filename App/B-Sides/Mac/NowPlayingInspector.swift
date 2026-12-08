@@ -9,8 +9,8 @@ import os
 /// cover or the title goes back to the album on the shelf (#86). Under the cover, the track's
 /// format badge and its rating (#78).
 ///
-/// The frame's shuffle and repeat (#77) and the Lyrics and About tabs (#80) come with their own
-/// issues; the queue shows without tabs until there's a second one.
+/// Under the volume, the tabs (#80): Up Next, the track's lyrics, and about its album and artist.
+/// The frame's shuffle and repeat come with #77.
 struct NowPlayingInspector: View {
     let model: ConnectModel
     let playback: AppPlayback
@@ -18,6 +18,8 @@ struct NowPlayingInspector: View {
     let covers: CoverStore
 
     @Environment(\.goToPlaying) private var goToPlaying
+    /// Up Next, Lyrics or About (#80); Up Next at first, as the frame shows it.
+    @State private var tab = InspectorTab.atLaunch
 
     private let coverSize = 300.0
 
@@ -39,8 +41,18 @@ struct NowPlayingInspector: View {
                         .padding(.top, 4)
                     transport
                     VolumeSlider(playback: playback)
-                    UpNextList(model: model, playback: playback, library: library, covers: covers)
-                        .padding(.top, 12)
+                    InspectorTabBar(tab: $tab)
+                        .padding(.top, 8)
+                    switch tab {
+                    case .upNext:
+                        UpNextList(model: model, playback: playback, library: library, covers: covers)
+                    case .lyrics:
+                        if let item = player.track?.item {
+                            LyricsPane(playback: playback, item: item)
+                        }
+                    case .about:
+                        AboutPane(playback: playback, library: library)
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 20)
@@ -48,7 +60,7 @@ struct NowPlayingInspector: View {
             // The album's current track comes into view when it changes, scrolling no more than
             // it must, so the cover stays up while the album's first tracks play (#98).
             .onChange(of: QueueDisplay(player.queue).current?.id) { _, id in
-                guard let id else { return }
+                guard let id, tab == .upNext else { return }
                 withAnimation(.easeInOut(duration: 0.3)) { scroller.scrollTo(id) }
             }
         }
