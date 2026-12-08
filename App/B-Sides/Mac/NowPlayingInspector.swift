@@ -4,13 +4,13 @@ import SwiftUI
 import os
 
 /// The inspector's Now Playing pane (frame `Mac · Shelf` → Inspector, #70): the playing album's
-/// cover, the track and its artist, a scrubber with elapsed and remaining time that seeks, the
-/// transport, the volume, and Up Next (docs/design.md → The queue). A click on the cover or the
-/// title goes back to the album on the shelf (#86).
+/// cover, the track and its artist, the seekprint scrubber with elapsed and remaining time
+/// (#79), the transport, the volume, and Up Next (docs/design.md → The queue). A click on the
+/// cover or the title goes back to the album on the shelf (#86).
 ///
-/// The frame's shuffle and repeat (#77), format badge and rating (#78), seekprint (#79) and the
-/// Lyrics and About tabs (#80) come with their own issues; the queue shows without tabs until
-/// there's a second one.
+/// The frame's shuffle and repeat (#77), format badge and rating (#78) and the Lyrics and About
+/// tabs (#80) come with their own issues; the queue shows without tabs until there's a second
+/// one.
 struct NowPlayingInspector: View {
     let model: ConnectModel
     let playback: AppPlayback
@@ -31,7 +31,7 @@ struct NowPlayingInspector: View {
                         .shadow(color: .black.opacity(0.18), radius: 14, y: 8)
                 }
                 titleBlock
-                PlaybackScrubber(player: player)
+                PlaybackScrubber(playback: playback)
                     .padding(.top, 4)
                 transport
                 VolumeSlider(playback: playback)
@@ -125,60 +125,6 @@ struct NowPlayingInspector: View {
         .buttonStyle(.plain)
         .foregroundStyle(Palette.ink)
         .frame(maxWidth: .infinity)
-    }
-}
-
-/// The scrubber (frame → Inspector Scrubber): where playback is, elapsed on the left and what
-/// remains on the right. A drag shows where it will land and seeks when let go; a click seeks
-/// there. `PlaybackTimes` in BSidesKit does the sums.
-private struct PlaybackScrubber: View {
-    let player: Player
-    /// Where the scrubber is being dragged to, from 0 to 1, while it is.
-    @State private var dragged: Double?
-
-    var body: some View {
-        let times = PlaybackTimes(elapsed: player.elapsed, duration: player.duration)
-        let shown = dragged.map(times.scrubbed(to:)) ?? times
-        VStack(spacing: 6) {
-            Slider(
-                value: Binding(
-                    get: { dragged ?? times.fraction },
-                    set: { value in
-                        if dragged != nil {
-                            dragged = value
-                        } else if let seconds = times.seconds(atFraction: value) {
-                            player.seek(to: seconds)
-                        }
-                    }),
-                in: 0...1
-            ) {
-                Text("Position")
-            } onEditingChanged: { editing in
-                if editing {
-                    dragged = times.fraction
-                } else {
-                    if let dragged, let seconds = times.seconds(atFraction: dragged) {
-                        player.seek(to: seconds)
-                    }
-                    dragged = nil
-                }
-            }
-            .labelsHidden()
-            .controlSize(.small)
-            .tint(Palette.accent)
-            .disabled(player.track == nil || player.duration == nil)
-            .accessibilityValue("\(shown.elapsedText) of \(PlaybackTimes.format(times.duration ?? 0))")
-            HStack {
-                Text(shown.elapsedText)
-                    .foregroundStyle(Palette.ink)
-                Spacer()
-                Text(shown.remainingText ?? "")
-                    .foregroundStyle(Palette.ink2)
-            }
-            .font(Typeface.mono(10, weight: .medium))
-            .monospacedDigit()
-            .accessibilityHidden(true)
-        }
     }
 }
 

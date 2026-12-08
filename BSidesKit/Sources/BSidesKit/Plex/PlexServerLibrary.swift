@@ -63,6 +63,33 @@ public struct PlexServerLibrary: PlexLibrary {
         return track
     }
 
+    /// The track's loudness, `samples` levels in decibels spread evenly over it, for the
+    /// seekprint (#79); `nil` when the server hasn't analysed it.
+    ///
+    /// Two requests: the track, `/library/metadata/{key}`, for its audio stream's id (an album's
+    /// track list doesn't always carry its streams), then `/library/streams/{id}/levels` with
+    /// `subsample`. A server answers 404 for a track its loudness analysis hasn't reached yet
+    /// (docs/research.md → Plex API → Loudness levels).
+    public func levels(track ratingKey: String, samples: Int) async throws -> [Double]? {
+        guard let stream = try await track(ratingKey: ratingKey).media.first?.parts.first?.audioStream
+        else { return nil }
+        let data: Data
+        do {
+            data = try await connection.data(
+                for: "library/streams/\(stream.id)/levels",
+                query: [URLQueryItem(name: "subsample", value: String(max(samples, 1)))])
+        } catch PlexError.notFound {
+            return nil
+        }
+        let levels: PlexLevels
+        do {
+            levels = try JSONDecoder().decode(PlexResponse<PlexLevels>.self, from: data).mediaContainer
+        } catch {
+            throw PlexError.invalidResponse
+        }
+        return levels.values.isEmpty ? nil : levels.values
+    }
+
     /// The cover through the server's image transcoder, scaled to fill `size` × `size`
     /// (`minSize=1`) and enlarged when the original is smaller (`upscale=1`), as docs/research.md
     /// → Plex API → Covers describes.
@@ -126,6 +153,37 @@ public struct PlexServerLibrary: PlexLibrary {
     }
 
     // MARK: Requests
+
+    /// `/library/streams/{id}/levels`: `{"MediaContainer":{"size":128,"totalSamples":"1935",
+    /// "Level":[{"v":-20.1},…]}}`. Some servers send `v` as a string; an unreadable level is
+    /// left out rather than failing the whole seekprint.
+    struct PlexLevels: Decodable, Sendable {
+        let values: [Double]
+
+        enum CodingKeys: String, CodingKey { case level = "Level" }
+
+        struct Level: Decodable, Sendable {
+            let v: Double?
+
+            enum CodingKeys: String, CodingKey { case v }
+
+            init(from decoder: any Decoder) throws {
+                let values = try decoder.container(keyedBy: CodingKeys.self)
+                if let number = try? values.decodeIfPresent(Double.self, forKey: .v) {
+                    v = number
+                } else {
+                    let text = try? values.decodeIfPresent(String.self, forKey: .v)
+                    v = text.flatMap { Double($0) }
+                }
+            }
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            let levels = try container.decodeIfPresent([Level].self, forKey: .level) ?? []
+            values = levels.compactMap(\.v).filter(\.isFinite)
+        }
+    }
 
     /// Only the key, for the sweep.
     struct RatingKeyOnly: Decodable, Sendable {

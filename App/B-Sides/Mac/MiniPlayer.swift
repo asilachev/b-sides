@@ -3,9 +3,9 @@ import BSidesKit
 import SwiftUI
 
 /// The mini player (#22): a small window with the playing album's cover, the track and artist,
-/// and the transport, opened from the Window menu; a click on the cover or the title goes back to
-/// the album on the shelf (#86). The design hasn't drawn it yet (#4), so it follows the
-/// inspector's look.
+/// and the transport, with the seekprint under them (#79), opened from the Window menu; a click
+/// on the cover or the title goes back to the album on the shelf (#86). The design hasn't drawn
+/// it yet (#4), so it follows the inspector's look.
 struct MiniPlayer: View {
     let model: ConnectModel
     @Environment(\.playback) private var playback
@@ -13,6 +13,26 @@ struct MiniPlayer: View {
     @State private var covers: CoverStore?
 
     var body: some View {
+        VStack(spacing: 10) {
+            row
+            // Where the track is, over its loudness, as in the inspector (#79).
+            if let playback {
+                PlaybackScrubber(playback: playback, height: 22)
+            }
+        }
+        .padding(12)
+        .frame(width: 380)
+        .background(Palette.background)
+        .environment(\.colorScheme, .light)
+        .task(id: model.libraryGeneration) {
+            // The same folders as the shelf's covers (`ReadyView`), so they come from the disk.
+            let isDemo = if case .ready(let library) = model.phase { library.isDemo } else { false }
+            let server = isDemo ? "demo" : model.choice?.serverID ?? "_"
+            covers = model.library.map { CoverStore(library: $0, server: server) }
+        }
+    }
+
+    private var row: some View {
         HStack(spacing: 12) {
             goToAlbum {
                 HStack(spacing: 12) {
@@ -44,16 +64,6 @@ struct MiniPlayer: View {
             .labelStyle(.iconOnly)
             .buttonStyle(.plain)
             .foregroundStyle(Palette.ink)
-        }
-        .padding(12)
-        .frame(width: 380)
-        .background(Palette.background)
-        .environment(\.colorScheme, .light)
-        .task(id: model.libraryGeneration) {
-            // The same folders as the shelf's covers (`ReadyView`), so they come from the disk.
-            let isDemo = if case .ready(let library) = model.phase { library.isDemo } else { false }
-            let server = isDemo ? "demo" : model.choice?.serverID ?? "_"
-            covers = model.library.map { CoverStore(library: $0, server: server) }
         }
     }
 

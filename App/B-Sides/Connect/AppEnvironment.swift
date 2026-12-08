@@ -15,9 +15,13 @@ extension ConnectModel.Environment {
             credentials: KeychainCredentialsStore(),
             choices: UserDefaultsLibraryChoiceStore(),
             cacheRoot: try? LibraryStore.defaultRoot(),
-            // Caches/Covers: the servers' cover art, which sign-out removes with the library.
-            signOutFolders: [try? CoverCache.defaultDirectory(server: "_").deletingLastPathComponent()]
-                .compactMap { $0 },
+            // Caches/Covers: the servers' cover art, and Caches/B-Sides/Levels: their tracks'
+            // loudness for the seekprint (#79), which sign-out removes with the library.
+            signOutFolders: [
+                try? CoverCache.defaultDirectory(server: "_").deletingLastPathComponent(),
+                try? TrackLevelsCache.root(),
+            ]
+            .compactMap { $0 },
             demoLibrary: { DemoPlexLibrary() }
         )
     }

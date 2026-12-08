@@ -129,9 +129,9 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 - **The inspector** has two panes, switched by "NOW PLAYING" and "ALBUM" in its head, next to
   AirPlay, the mini player and Hide (`MacInspectorPane`, #70):
   - **Now Playing** shows while something is loaded, on the frame's wash (the accent washed out,
-    fading to white halfway down): the playing album's cover, the title, artist · album, a
-    scrubber with elapsed and "−remaining" that seeks when let go, previous, play or pause in a
-    black circle and next, the volume, and Up Next: "YOUR QUEUE · n" with Clear, then "NEXT FROM
+    fading to white halfway down): the playing album's cover, the title, artist · album, the
+    seekprint (#79) with elapsed and "−remaining", previous, play or pause in a black circle and
+    next, the volume, and Up Next: "YOUR QUEUE · n" with Clear, then "NEXT FROM
     · album" with the rest of the source and the tracks' numbers (`QueueDisplay`). A click on a
     row plays it; its menu removes it. Playing something new brings Now Playing up; otherwise the
     user's choice holds, and rolling the shelf doesn't take it away.
@@ -140,9 +140,19 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
     plays the album from it, and the playing track shows a speaker.
   - The caption and the Play button under the shelf hide while the inspector shows the album.
   - Not built yet, though the frame draws them: shuffle and repeat (#77), the format badge and
-    the rating (#78), the seekprint, a waveform for a scrubber (#79), and the Lyrics and About
+    the rating (#78), and the Lyrics and About
     tabs (#80); Up Next shows without tabs until there's a second one, and can't be dragged to
     reorder yet (#81). The frame doesn't draw the Album pane or the switch (#82).
+- **The seekprint** (frame → Inspector Seekprint, #79) is the scrubber drawn from the track's
+  loudness: bars about 4 pt wide and 2 pt apart, as many as fit (50 in the inspector), 30 pt
+  high, centred and rounded, the played ones in the accent and the rest light grey (#D5D8DD). A
+  bar counts as played once playback reaches its middle. Heights run from the track's loudest
+  moment down to 30 dB below it, the shortest bar about a sixth of the full height
+  (`Seekprint`). A click seeks there; a drag shows where it lands and seeks when let go; ← and →
+  move ten seconds once it has focus, and VoiceOver adjusts it the same way. Without levels (a
+  track the server hasn't analysed, docs/research.md → Plex API) it is the plain slider. The demo
+  draws made-up levels from each track's key. The mini player shows it too, 22 pt high, under its
+  row.
 - **The toolbar** has the small transport from #43 (what plays, back, play or pause, next) only
   while the inspector is hidden or shows the album, so the window always has one transport and
   never two (#70).
@@ -171,7 +181,8 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 - **Menus:** Controls holds Play/Pause (Space), Next (⌘→), Previous (⌘←), Volume Up (⌘↑) and
   Volume Down (⌘↓), as in the Mac's Music app, which stand aside while the search field is typed
   in. The volume is the player's own, in steps of a tenth, kept between launches (#70); the settings are in the Settings window (⌘,); the mini
-  player (⇧⌘M) is a small window with the cover, track, artist and transport. The connect
+  player (⇧⌘M) is a small window with the cover, track, artist and transport, and the seekprint
+  under them. The connect
   screens are cards of 520 pt in the middle of the window, with their buttons in them.
 
 ## The queue

@@ -290,4 +290,55 @@ public struct PlexPart: Decodable, Hashable, Sendable {
     public let key: String
     public let duration: Int?
     public let container: String?
+    /// The file's streams. Plex lists them for one track (`/library/metadata/{key}`), not always
+    /// in an album's track list.
+    public let streams: [PlexMediaStream]
+
+    enum CodingKeys: String, CodingKey {
+        case key, duration, container
+        case streams = "Stream"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        key = try values.decode(String.self, forKey: .key)
+        duration = try values.decodeIfPresent(Int.self, forKey: .duration)
+        container = try values.decodeIfPresent(String.self, forKey: .container)
+        // A stream that doesn't decode leaves the part playable, without its streams.
+        streams = (try? values.decodeIfPresent([PlexMediaStream].self, forKey: .streams)) ?? []
+    }
+
+    /// The first audio stream, whose `id` names the track's loudness levels (#79).
+    public var audioStream: PlexMediaStream? {
+        streams.first { $0.streamType == PlexMediaStream.audio }
+    }
+}
+
+/// One stream of a file (`Stream`), such as its audio (docs/research.md → Plex API → Loudness
+/// levels, #79).
+public struct PlexMediaStream: Decodable, Hashable, Sendable {
+    /// `streamType` for audio; 1 is video and 3 subtitles.
+    public static let audio = 2
+
+    public let id: Int
+    public let streamType: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case id, streamType
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        guard let id = try Self.lenientInt(values, .id) else { throw PlexError.invalidResponse }
+        self.id = id
+        streamType = try Self.lenientInt(values, .streamType)
+    }
+
+    /// Plex sends ids as numbers, but some servers and proxies send strings; both decode.
+    private static func lenientInt(
+        _ values: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys
+    ) throws -> Int? {
+        if let number = try? values.decodeIfPresent(Int.self, forKey: key) { return number }
+        return try values.decodeIfPresent(String.self, forKey: key).flatMap { Int($0) }
+    }
 }
