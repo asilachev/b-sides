@@ -41,6 +41,9 @@ public struct LibraryTag: Identifiable, Hashable, Sendable {
 
 /// The library's artists, genres and styles, from its albums (#107). Built once per library: a
 /// 10,000-album library groups in a few tens of milliseconds.
+///
+/// It notes which albums each artist and tag has as it groups them, so a choice in the sidebar
+/// finds its albums without going through the whole library again (#149).
 public struct LibraryBrowse: Hashable, Sendable {
     /// A–Z as the shelf sorts names: a leading "The" ignored, accents folded.
     public let artists: [LibraryArtist]
@@ -48,6 +51,11 @@ public struct LibraryBrowse: Hashable, Sendable {
     public let genres: [LibraryTag]
     /// A–Z.
     public let styles: [LibraryTag]
+    /// The albums it was built from: the library's own storage, not a copy.
+    public let library: [Album]
+    /// Where each artist's and each tag's albums are in `library`, in its order, by the artist's
+    /// or the tag's id.
+    private let members: [String: [Int]]
 
     public init(albums: [Album]) {
         struct Group {
@@ -57,10 +65,12 @@ public struct LibraryBrowse: Hashable, Sendable {
         }
         var groups: [String: Group] = [:]
         var tags: [LibraryTag.Kind: [String: (spellings: [String: Int], albums: Int)]] = [:]
-        for album in albums {
+        var members: [String: [Int]] = [:]
+        for (position, album) in albums.enumerated() {
             let id = Self.artistID(of: album)
             groups[id, default: Group(name: album.artistName ?? "Unknown Artist")].albums += 1
             groups[id]?.tracks += album.trackCount ?? 0
+            members[id, default: []].append(position)
             for (kind, names) in [(LibraryTag.Kind.genre, album.genres), (.style, album.styles)] {
                 // An album that names a tag twice counts once.
                 var seen = Set<String>()
@@ -69,9 +79,14 @@ public struct LibraryBrowse: Hashable, Sendable {
                     guard !key.isEmpty, seen.insert(key).inserted else { continue }
                     tags[kind, default: [:]][key, default: ([:], 0)].albums += 1
                     tags[kind]?[key]?.spellings[name, default: 0] += 1
+                    // `LibraryTag.id`'s form. No artist id starts with "genre:" or "style:": they
+                    // are rating keys, or "name:" and a name.
+                    members["\(kind.rawValue):\(key)", default: []].append(position)
                 }
             }
         }
+        library = albums
+        self.members = members
         artists = groups.map { id, group in
             LibraryArtist(id: id, name: group.name, albumCount: group.albums, trackCount: group.tracks)
         }
@@ -91,6 +106,12 @@ public struct LibraryBrowse: Hashable, Sendable {
     /// The artist an album files under: its album artist's rating key, else its name.
     public static func artistID(of album: Album) -> String {
         album.artistID ?? "name:\(album.artistName ?? "Unknown Artist")"
+    }
+
+    /// The albums of the artist or the tag with this id (`LibraryArtist.id`, `LibraryTag.id`), in
+    /// the library's order; none for an id it doesn't know.
+    public func albums(of id: String) -> [Album] {
+        (members[id] ?? []).map { library[$0] }
     }
 
     /// `artist`'s albums among `albums`, in their order.

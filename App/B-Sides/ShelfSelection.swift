@@ -1,4 +1,5 @@
 import Observation
+import os
 
 /// What the Mac window and its shelf share (#22): the album in the middle, which the inspector
 /// shows, and the search field's text, which rolls the shelf to the best match.
@@ -8,7 +9,19 @@ import Observation
 @MainActor @Observable
 final class ShelfSelection {
     /// The album in the middle of the shelf.
-    var album: ShelfAlbum?
+    var album: ShelfAlbum? {
+        didSet {
+            #if DEBUG && os(macOS)
+            // The album in the middle, by rating key only, for checking a run's rolls. Logged
+            // here rather than by the window, whose body would otherwise run on every roll
+            // (#149).
+            if album?.id != oldValue?.id {
+                Logger(subsystem: "com.silachev.bsides", category: "mac")
+                    .notice("Shelf middle: album \(self.album?.id ?? "none", privacy: .public)")
+            }
+            #endif
+        }
+    }
     /// The search field's text.
     var search = ""
     /// An album to roll to, such as the one that plays ("Go to Current Song", #86). The shelf

@@ -2,7 +2,8 @@ import BSidesKit
 import SwiftUI
 
 /// An album as the shelf draws it: the text on its spine and below the shelf, and its colours.
-struct ShelfAlbum: Identifiable, Hashable, Sendable {
+/// Off the main actor, so `ShelfCache` can make 10,000 of them in the background (#149).
+nonisolated struct ShelfAlbum: Identifiable, Hashable, Sendable {
     let id: String
     let title: String
     let artist: String
@@ -87,7 +88,7 @@ struct ShelfAlbum: Identifiable, Hashable, Sendable {
     }
 }
 
-extension ShelfAlbum.RGB {
+nonisolated extension ShelfAlbum.RGB {
     init(_ colour: CoverColour) {
         self.init(red: colour.red, green: colour.green, blue: colour.blue)
     }
