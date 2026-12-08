@@ -66,6 +66,17 @@ public struct DemoPlexLibrary: PlexLibrary {
         }
     }
 
+    // Details (#126): `/library/metadata/{key,key,…}` answers every item it knows, with all its
+    // tags, and leaves out the keys it doesn't.
+
+    public func artists(section: String, ratingKeys: [String]) async throws -> [PlexArtist] {
+        ratingKeys.compactMap { fixtures.artistsByKey[$0] }
+    }
+
+    public func albums(section: String, ratingKeys: [String]) async throws -> [PlexAlbum] {
+        ratingKeys.compactMap { fixtures.albumsByKey[$0] }
+    }
+
     public func tracks(album ratingKey: String) async throws -> [PlexTrack] {
         guard let tracks = fixtures.tracksByAlbum[Fixtures.original(ratingKey)] else {
             throw PlexError.notFound("/library/metadata/\(ratingKey)/children")
@@ -114,10 +125,16 @@ public struct DemoPlexLibrary: PlexLibrary {
     }
 
     public func cover(_ thumb: String, size: Int) async throws -> Data {
-        guard let album = fixtures.albumsByThumb[thumb] else {
-            throw PlexError.notFound(thumb)
+        if let album = fixtures.albumsByThumb[thumb] {
+            return try DemoCover(album: album).png(size: size)
         }
-        return try DemoCover(album: album).png(size: size)
+        // An artist's photo (#126): a drawing in a palette picked by its key, as for an album
+        // without colours. Nothing real stands in for a made-up artist.
+        if let artist = fixtures.artistsByThumb[thumb] {
+            return try DemoCover(album: PlexAlbum(ratingKey: "artist/" + artist.ratingKey, title: artist.title))
+                .png(size: size)
+        }
+        throw PlexError.notFound(thumb)
     }
 
     private func page<Item>(
@@ -140,6 +157,9 @@ private struct Fixtures: Sendable {
     let tracksByAlbum: [String: [PlexTrack]]
     let tracksByKey: [String: PlexTrack]
     let albumsByThumb: [String: PlexAlbum]
+    let artistsByThumb: [String: PlexArtist]
+    let artistsByKey: [String: PlexArtist]
+    let albumsByKey: [String: PlexAlbum]
     let stations: [PlexStation]
 
     /// The albums `copies` times over, the copies' rating keys ending in `~n`.
@@ -154,12 +174,19 @@ private struct Fixtures: Sendable {
                     thumb: album.thumb, leafCount: album.leafCount, viewCount: album.viewCount,
                     lastViewedAt: album.lastViewedAt, userRating: album.userRating, addedAt: album.addedAt,
                     updatedAt: album.updatedAt, genres: album.genres, styles: album.styles,
+                    moods: album.moods, collections: album.collections, summary: album.summary,
                     ultraBlurColors: album.ultraBlurColors)
             }
         }
+        let all = albums + more
         return Fixtures(
-            sections: sections, artists: artists, albums: albums + more, tracksByAlbum: tracksByAlbum,
-            tracksByKey: tracksByKey, albumsByThumb: albumsByThumb, stations: stations)
+            sections: sections, artists: artists, albums: all, tracksByAlbum: tracksByAlbum,
+            tracksByKey: tracksByKey, albumsByThumb: albumsByThumb, artistsByThumb: artistsByThumb,
+            artistsByKey: artistsByKey, albumsByKey: Self.byKey(all), stations: stations)
+    }
+
+    private static func byKey(_ albums: [PlexAlbum]) -> [String: PlexAlbum] {
+        Dictionary(albums.map { ($0.ratingKey, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
     /// A copy's original rating key.
@@ -170,11 +197,12 @@ private struct Fixtures: Sendable {
     static func load() throws -> Fixtures {
         let albums: [PlexAlbum] = try decode("albums")
         let tracks: [PlexTrack] = try decode("tracks")
+        let artists: [PlexArtist] = try decode("artists")
         let byAlbum = Dictionary(grouping: tracks) { $0.parentRatingKey ?? "" }
             .mapValues { $0.sorted { ($0.parentIndex ?? 1, $0.index ?? 0) < ($1.parentIndex ?? 1, $1.index ?? 0) } }
         return Fixtures(
             sections: try decode("sections"),
-            artists: try decode("artists"),
+            artists: artists,
             albums: albums,
             tracksByAlbum: byAlbum,
             tracksByKey: Dictionary(tracks.map { ($0.ratingKey, $0) }, uniquingKeysWith: { first, _ in first }),
@@ -182,6 +210,12 @@ private struct Fixtures: Sendable {
                 albums.compactMap { album in album.thumb.map { ($0, album) } },
                 uniquingKeysWith: { first, _ in first }
             ),
+            artistsByThumb: Dictionary(
+                artists.compactMap { artist in artist.thumb.map { ($0, artist) } },
+                uniquingKeysWith: { first, _ in first }
+            ),
+            artistsByKey: Dictionary(artists.map { ($0.ratingKey, $0) }, uniquingKeysWith: { first, _ in first }),
+            albumsByKey: byKey(albums),
             stations: try decodeContainer(PlexHubs.self, "hubs").stations
         )
     }

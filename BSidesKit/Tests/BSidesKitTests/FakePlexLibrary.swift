@@ -95,6 +95,11 @@ final class FakePlexLibrary: PlexLibrary {
         return kind == .album ? state.albums.map(\.ratingKey) : state.artists.map(\.ratingKey)
     }
 
+    func artists(section: String, ratingKeys: [String]) async throws -> [PlexArtist] {
+        let wanted = Set(ratingKeys)
+        return try call("artists by key").artists.filter { wanted.contains($0.ratingKey) }
+    }
+
     func albums(section: String, ratingKeys: [String]) async throws -> [PlexAlbum] {
         let wanted = Set(ratingKeys)
         return try call("albums by key").albums.filter { wanted.contains($0.ratingKey) }

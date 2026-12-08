@@ -70,6 +70,8 @@ private struct AlbumDetails: View {
                     }
                 }
                 .textSelection(.enabled)
+                // Its tags and review, from the cached details (#126).
+                AlbumNotes(model: model, albumID: album.id)
                 Button {
                     play(from: nil)
                 } label: {

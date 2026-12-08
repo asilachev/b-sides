@@ -16,10 +16,21 @@ public struct Artist: Identifiable, Hashable, Codable, Sendable {
     public var thumb: String?
     public var addedAt: Date?
     public var updatedAt: Date?
+    // The artist's tags (#126), cached since schema version 3. A list sends few or none; the
+    // artist's details fill them in (`LibrarySync.fillDetails`).
+    public var genres: [String]
+    public var styles: [String]
+    public var moods: [String]
+    public var countries: [String]
+    /// The artist's `updatedAt` when its details were last fetched; `nil` before. Details older
+    /// than the artist are fetched again (#126).
+    public var detailsUpdatedAt: Date?
 
     public init(
         id: String, title: String, titleSort: String? = nil, thumb: String? = nil,
-        addedAt: Date? = nil, updatedAt: Date? = nil
+        addedAt: Date? = nil, updatedAt: Date? = nil, genres: [String] = [],
+        styles: [String] = [], moods: [String] = [], countries: [String] = [],
+        detailsUpdatedAt: Date? = nil
     ) {
         self.id = id
         self.title = title
@@ -27,17 +38,28 @@ public struct Artist: Identifiable, Hashable, Codable, Sendable {
         self.thumb = thumb
         self.addedAt = addedAt
         self.updatedAt = updatedAt
+        self.genres = genres
+        self.styles = styles
+        self.moods = moods
+        self.countries = countries
+        self.detailsUpdatedAt = detailsUpdatedAt
     }
 
     public init(_ plex: PlexArtist) {
         self.init(
             id: plex.ratingKey, title: plex.title, titleSort: plex.titleSort, thumb: plex.thumb,
             addedAt: plex.addedAt.map(Date.init(plexTime:)),
-            updatedAt: plex.updatedAt.map(Date.init(plexTime:)))
+            updatedAt: plex.updatedAt.map(Date.init(plexTime:)), genres: plex.genres.map(\.tag),
+            styles: plex.styles.map(\.tag), moods: plex.moods.map(\.tag),
+            countries: plex.countries.map(\.tag))
     }
+
+    /// Whether the cached details are older than the artist, or missing.
+    public var needsDetails: Bool { detailsUpdatedAt != (updatedAt ?? .distantPast) }
 
     enum CodingKeys: String, CodingKey {
         case id, title, titleSort, thumb, addedAt, updatedAt
+        case genres, styles, moods, countries, detailsUpdatedAt
     }
 
     public init(from decoder: any Decoder) throws {
@@ -48,6 +70,11 @@ public struct Artist: Identifiable, Hashable, Codable, Sendable {
         thumb = try values.decodeIfPresent(String.self, forKey: .thumb)
         addedAt = try values.decodeIfPresent(Date.self, forKey: .addedAt)
         updatedAt = try values.decodeIfPresent(Date.self, forKey: .updatedAt)
+        genres = try values.decodeIfPresent([String].self, forKey: .genres) ?? []
+        styles = try values.decodeIfPresent([String].self, forKey: .styles) ?? []
+        moods = try values.decodeIfPresent([String].self, forKey: .moods) ?? []
+        countries = try values.decodeIfPresent([String].self, forKey: .countries) ?? []
+        detailsUpdatedAt = try values.decodeIfPresent(Date.self, forKey: .detailsUpdatedAt)
     }
 }
 
@@ -99,7 +126,14 @@ public struct Album: Identifiable, Hashable, Codable, Sendable {
     /// Plex's styles, which narrow a genre (#107). Cached since schema version 2; a cache from
     /// version 1 reads as none until the albums load again (`LibraryFileFormat`).
     public var styles: [String]
+    /// Plex's moods, such as "Melancholy" (#126). Cached since schema version 3.
+    public var moods: [String]
+    /// The collections the server's owner put the album in (#126). Cached since version 3.
+    public var collections: [String]
     public var coverColors: CoverColors?
+    /// The album's `updatedAt` when its details were last fetched; `nil` before. Until then the
+    /// tags are what the list sent, which may be only the first few (#126).
+    public var detailsUpdatedAt: Date?
 
     public init(
         id: String, title: String, titleSort: String? = nil, artistID: String? = nil,
@@ -107,7 +141,8 @@ public struct Album: Identifiable, Hashable, Codable, Sendable {
         label: String? = nil, thumb: String? = nil, trackCount: Int? = nil, playCount: Int = 0,
         lastPlayedAt: Date? = nil, rating: Double? = nil, addedAt: Date? = nil,
         updatedAt: Date? = nil, genres: [String] = [], styles: [String] = [],
-        coverColors: CoverColors? = nil
+        moods: [String] = [], collections: [String] = [], coverColors: CoverColors? = nil,
+        detailsUpdatedAt: Date? = nil
     ) {
         self.id = id
         self.title = title
@@ -126,7 +161,10 @@ public struct Album: Identifiable, Hashable, Codable, Sendable {
         self.updatedAt = updatedAt
         self.genres = genres
         self.styles = styles
+        self.moods = moods
+        self.collections = collections
         self.coverColors = coverColors
+        self.detailsUpdatedAt = detailsUpdatedAt
     }
 
     public init(_ plex: PlexAlbum) {
@@ -138,12 +176,18 @@ public struct Album: Identifiable, Hashable, Codable, Sendable {
             lastPlayedAt: plex.lastViewedAt.map(Date.init(plexTime:)), rating: plex.userRating,
             addedAt: plex.addedAt.map(Date.init(plexTime:)),
             updatedAt: plex.updatedAt.map(Date.init(plexTime:)), genres: plex.genres.map(\.tag),
-            styles: plex.styles.map(\.tag), coverColors: plex.ultraBlurColors.map(CoverColors.init))
+            styles: plex.styles.map(\.tag), moods: plex.moods.map(\.tag),
+            collections: plex.collections.map(\.tag),
+            coverColors: plex.ultraBlurColors.map(CoverColors.init))
     }
+
+    /// Whether the cached details are older than the album, or missing.
+    public var needsDetails: Bool { detailsUpdatedAt != (updatedAt ?? .distantPast) }
 
     enum CodingKeys: String, CodingKey {
         case id, title, titleSort, artistID, artistName, year, releaseDate, label, thumb
         case trackCount, playCount, lastPlayedAt, rating, addedAt, updatedAt, genres, styles, coverColors
+        case moods, collections, detailsUpdatedAt
     }
 
     public init(from decoder: any Decoder) throws {
@@ -165,7 +209,10 @@ public struct Album: Identifiable, Hashable, Codable, Sendable {
         updatedAt = try values.decodeIfPresent(Date.self, forKey: .updatedAt)
         genres = try values.decodeIfPresent([String].self, forKey: .genres) ?? []
         styles = try values.decodeIfPresent([String].self, forKey: .styles) ?? []
+        moods = try values.decodeIfPresent([String].self, forKey: .moods) ?? []
+        collections = try values.decodeIfPresent([String].self, forKey: .collections) ?? []
         coverColors = try values.decodeIfPresent(CoverColors.self, forKey: .coverColors)
+        detailsUpdatedAt = try values.decodeIfPresent(Date.self, forKey: .detailsUpdatedAt)
     }
 }
 

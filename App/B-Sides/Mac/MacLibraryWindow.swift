@@ -231,7 +231,7 @@ struct MacLibraryWindow: View {
             MacBrowseView(
                 kind: .tags, model: model, library: library, browse: browse, covers: covers,
                 selection: selection, chosen: $tag)
-                .navigationTitle("Genres & styles")
+                .navigationTitle("Genres & more")
         case .stations:
             MacStationsView(model: model, library: library, covers: covers, stations: stations.stations)
                 .navigationTitle("Stations")
@@ -251,8 +251,8 @@ struct MacLibraryWindow: View {
 }
 
 /// The sidebar's places (frame `Mac · Shelf` → Sidebar), in its order: Listen, Shelf, Artists,
-/// Genres & styles, Stations (#107), Offline. Listen and Offline come with their own issues;
-/// playlists come with theirs, so the section is empty for now.
+/// Genres & more (#107, #126), Stations (#107), Offline. Listen and Offline come with their own
+/// issues; playlists come with theirs, so the section is empty for now.
 enum SidebarItem: Hashable {
     case listen, shelf, artists, tags, stations, offline
 
@@ -285,7 +285,7 @@ struct MacSidebar: View {
             Label("Artists", systemImage: "music.microphone")
                 .badge(artistCount)
                 .tag(SidebarItem.artists)
-            Label("Genres & styles", systemImage: "tag").tag(SidebarItem.tags)
+            Label("Genres & more", systemImage: "tag").tag(SidebarItem.tags)
             if hasStations {
                 Label("Stations", systemImage: "dot.radiowaves.left.and.right").tag(SidebarItem.stations)
             }

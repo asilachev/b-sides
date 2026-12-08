@@ -75,7 +75,57 @@ STATIONS = [
     ("4", "Random Album Radio"),
 ]
 LABELS = ["Lantern Records", "Small Hours", "Tidewater Sound", "Copperline", "Field Notes Music"]
+# Moods, collections, countries and similar artists (#126; docs/research.md → Plex API → Artist
+# and album details): generic words, and collections named the way an owner might name theirs.
+MOODS = [
+    "Melancholy", "Warm", "Brooding", "Playful", "Dreamy", "Energetic", "Reflective", "Late night",
+    "Hopeful", "Restless",
+]
+COLLECTIONS = ["Desert Island", "Sunday Morning", "Rainy Days", "Road Trips"]
+COUNTRIES = ["Iceland", "Portugal", "Canada", "New Zealand", "Japan", "Chile", "Ireland"]
 CODECS = [("flac", "flac", 1011), ("alac", "m4a", 980), ("aac", "m4a", 256), ("mp3", "mp3", 320)]
+
+
+def add_details(artists, albums):
+    """Moods and collections on the albums; genres, styles, moods, countries and similar artists
+    on the artists (#126). Each from its own generator, so every other value stays as it was. An
+    artist's tags are its albums' most common ones, as Plex's agent would roughly agree; its
+    similar artists mix names in the library with invented ones that aren't, as Plex's do."""
+    detail_rng = random.Random(20261209)
+    for index, album in enumerate(albums):
+        moods = detail_rng.sample(MOODS, detail_rng.choice([0, 1, 2, 2, 3]))
+        if moods:
+            album["Mood"] = [{"tag": mood} for mood in moods]
+        if detail_rng.random() < 0.25:
+            album["Collection"] = [{"tag": detail_rng.choice(COLLECTIONS)}]
+
+    in_library = [a["title"] for a in artists if a["title"] != "Various Artists"]
+    for artist in artists:
+        if artist["title"] == "Various Artists":
+            continue
+        own = [a for a in albums if a["parentRatingKey"] == artist["ratingKey"]]
+
+        def common(key, limit):
+            counts = {}
+            for album in own:
+                for tag in album.get(key, []):
+                    counts[tag["tag"]] = counts.get(tag["tag"], 0) + 1
+            ranked = sorted(counts, key=lambda tag: (-counts[tag], tag))[:limit]
+            return [{"tag": tag} for tag in ranked]
+
+        for key, limit in (("Genre", 2), ("Style", 3), ("Mood", 3)):
+            tags = common(key, limit)
+            if tags:
+                artist[key] = tags
+        artist["Country"] = [{"tag": detail_rng.choice(COUNTRIES)}]
+        others = [name for name in in_library if name != artist["title"]]
+        similar = detail_rng.sample(others, detail_rng.choice([1, 2, 3]))
+        # Names that aren't in the library: Plex's list comes from its online agent.
+        while len(similar) < 5:
+            name = f"{detail_rng.choice(FIRST)} {detail_rng.choice(SECOND)}"
+            if name not in in_library and name not in similar:
+                similar.append(name)
+        artist["Similar"] = [{"tag": name} for name in similar]
 
 
 def artist_names():
@@ -266,6 +316,8 @@ def main():
                     del track["parentThumb"]
                 tracks.append(track)
         albums.append(album)
+
+    add_details(artists, albums)
 
     sections = container("Directory", [
         {"key": SECTION, "type": "artist", "title": "Demo Music", "agent": "tv.plex.agents.music",

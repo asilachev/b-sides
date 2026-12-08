@@ -89,6 +89,38 @@ only a client does.
   `Genre,Style,Mood` with `excludeElements`, so they are there to leave out, but a Plex forum
   thread says list answers send only the first few tags of each kind. The cache keeps whatever
   comes (schema version 2); to check on a real server.
+- **Artist and album details (#126).** Checked 2026-12-08 by reading, not against a real server.
+  Sources: python-plexapi `plexapi/audio.py` (`Artist`, `Album`) and `plexapi/base.py`
+  (`PlexPartialObject`, `reload()`); Plex's API docs (developer.plex.tv/pms, Response
+  Customization; the metadata provider's `Metadata` object, which lists `Similar` as "Array of
+  similar titles" and `Country`).
+  - **What there is** (high confidence on the names): artists and albums carry `summary` (an
+    artist's biography, an album's review) and `art`; artists `Genre`, `Style`, `Mood`, `Country`
+    and `Similar`; albums `Genre`, `Style`, `Mood`, `Collection`, `Label` (the owner's own labels,
+    not the record label, which is `studio`) and `Format`. Each is a list of `{"tag": …}`
+    (python-plexapi reads them all with `findItems`/`listAttrs` from the item's element).
+    `Similar` names artists Plex's online music agent finds similar; they need not be in the
+    library, and a `Similar` element carries a name, not a rating key.
+  - **Where it comes from** (medium confidence): a section's list (`/library/sections/{id}/all`)
+    is a *partial* object in python-plexapi's terms: its `reload()` fetches
+    `/library/metadata/{key}` for anything a list left out, which means lists may send only the
+    first few tags of each kind, or none, and leave out `Similar` (also the Plex forum thread
+    under Genres and styles below). python-plexapi's partial loads ask
+    `excludeElements=…Genre,Country,Collection,Similar,Style,Mood…` and `excludeFields=summary`,
+    so lists and metadata do carry them when not excluded. Whether `/library/metadata/{key,key,…}`
+    with many keys (which B-Sides already uses, #7) answers each item as fully as one key does
+    isn't documented; it's the same endpoint and element, so B-Sides assumes so. Low confidence on
+    how complete `Similar` is: it depends on the agent and on the server having matched the artist.
+  - **What B-Sides does** (`LibrarySync.details(of:)`, `fillDetails`): it keeps whatever tags a
+    list sends, then fetches each artist's and album's own metadata, 100 keys per
+    `/library/metadata/{key,key,…}` request, behind the shelf after a load or refresh, artists
+    first; summaries and similar artists go into `details/<key>.json`, the tags onto the cached
+    record for grouping. An item is fetched again only when its `updatedAt` moves on. A 10,000
+    album library is about 100 requests the first time, then only what changed. Opening an artist
+    or an album asks for its own details at once if they're missing. Grouping by decade (`year`)
+    and record label (`studio`) needs no details. To check on a real server: that list answers
+    carry `Mood` and `Collection` at all, that batched metadata includes `Similar` and `summary`,
+    and how long a 100-key batch takes.
 - **Stations (#107).** Checked 2026-12-08 by reading; Plex's own API docs (developer.plex.tv/pms)
   don't describe stations, so all of this comes from clients:
   - **The list** (high confidence): `GET /hubs/sections/{id}?includeStations=1` answers the

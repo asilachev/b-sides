@@ -4,9 +4,11 @@ import BSidesKit
 import SwiftUI
 import os
 
-/// Artists and Genres & styles in the Mac's sidebar (#107; frame `Mac · Shelf` → Side Artists and
-/// Side Genres & styles): a list with counts beside a shelf of what's chosen. Both come from the
-/// cached albums (`LibraryBrowse`), so they open offline and send nothing.
+/// Artists and Genres & more in the Mac's sidebar (#107, #126; frame `Mac · Shelf` → Side
+/// Artists and Side Genres & styles): a list with counts beside a shelf of what's chosen. Both
+/// come from the cached albums (`LibraryBrowse`), so they open offline and send nothing. An
+/// artist's shelf has the artist's page above it (`ArtistHeader`); the tags group by genre and
+/// style, mood, decade, label or collection (`TagGrouping`).
 struct MacBrowseView: View {
     enum Kind {
         case artists, tags
@@ -22,11 +24,16 @@ struct MacBrowseView: View {
     @Binding var chosen: String?
 
     @Environment(\.playback) private var playback
+    /// How the tags group (#126), saved like the shelf's other choices.
+    @AppStorage(TagGrouping.defaultsKey, store: StorageLocation.defaults) private var grouping: TagGrouping = .genres
 
     var body: some View {
         HStack(spacing: 0) {
-            list
-                .frame(width: 240)
+            VStack(spacing: 0) {
+                if kind == .tags { groupingPicker }
+                list
+            }
+            .frame(width: 240)
             Divider()
             shelf
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -37,9 +44,18 @@ struct MacBrowseView: View {
             if chosen.map({ !ids.contains($0) }) ?? true { chosen = ids.first }
         }
         #if DEBUG
+        .task {
+            // `-BSidesGrouping moods|decades|labels|collections` in a debug build opens the
+            // tags grouped that way, as the menu would (#126).
+            if kind == .tags,
+                let saved = UserDefaults.standard.string(forKey: "BSidesGrouping").flatMap(TagGrouping.init)
+            {
+                grouping = saved
+            }
+        }
         .onChange(of: chosen, initial: true) { _, chosen in
             Logger(subsystem: "com.silachev.bsides", category: "mac").notice(
-                "Browse \(String(describing: kind), privacy: .public): \(rows.count) entries, chose \(chosen ?? "none", privacy: .public), \(albums.count) albums")
+                "Browse \(String(describing: kind), privacy: .public) \(grouping.rawValue, privacy: .public): \(rows.count) entries, chose \(chosen ?? "none", privacy: .public), \(albums.count) albums")
         }
         #endif
     }
@@ -57,11 +73,32 @@ struct MacBrowseView: View {
         case .artists:
             browse.artists.map { Row(id: $0.id, name: $0.name, meta: Self.count($0.albumCount, "album")) }
         case .tags:
-            (browse.genres + browse.styles).map { Row(id: $0.id, name: $0.name, meta: Self.count($0.albumCount, "album")) }
+            grouping.kinds.flatMap { browse.tags[$0] ?? [] }.map(row)
         }
     }
 
+    private func row(_ tag: LibraryTag) -> Row {
+        Row(id: tag.id, name: tag.name, meta: Self.count(tag.albumCount, "album"))
+    }
+
     private var ids: [String] { rows.map(\.id) }
+
+    /// Genres & styles, Moods, Decades, Labels or Collections, as a pop-up over the list.
+    private var groupingPicker: some View {
+        Picker("Group by", selection: $grouping) {
+            ForEach(TagGrouping.allCases) { grouping in
+                Text(grouping.name).tag(grouping)
+            }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .fixedSize()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14)
+        .padding(.top, ShelfLayout.macHeaderTop)
+        .padding(.bottom, 4)
+        .help("Group the albums by genre, mood, decade, label or collection")
+    }
 
     private var list: some View {
         List(selection: $chosen) {
@@ -71,23 +108,23 @@ struct MacBrowseView: View {
                     ForEach(rows) { row in self.row(row) }
                 }
             case .tags:
-                Section("Genres") {
-                    ForEach(browse.genres) { tag in row(Row(id: tag.id, name: tag.name, meta: Self.count(tag.albumCount, "album"))) }
-                }
-                Section("Styles") {
-                    if browse.styles.isEmpty {
-                        Text("No styles in this library")
-                            .foregroundStyle(Palette.ink3)
-                            .selectionDisabled()
+                ForEach(grouping.kinds, id: \.self) { kind in
+                    let tags = browse.tags[kind] ?? []
+                    Section(TagGrouping.sectionName(kind)) {
+                        if tags.isEmpty {
+                            Text(TagGrouping.emptyNote(kind))
+                                .foregroundStyle(Palette.ink3)
+                                .selectionDisabled()
+                        }
+                        ForEach(tags) { tag in row(row(tag)) }
                     }
-                    ForEach(browse.styles) { tag in row(Row(id: tag.id, name: tag.name, meta: Self.count(tag.albumCount, "album"))) }
                 }
             }
         }
         .listStyle(.inset)
         .scrollContentBackground(.hidden)
         .background(Palette.background)
-        .accessibilityLabel(kind == .artists ? "Artists" : "Genres and styles")
+        .accessibilityLabel(kind == .artists ? "Artists" : grouping.name)
     }
 
     private func row(_ row: Row) -> some View {
@@ -115,13 +152,13 @@ struct MacBrowseView: View {
         case .artists:
             return LibraryBrowse.albums(library.albums, by: chosen)
         case .tags:
-            guard let tag = (browse.genres + browse.styles).first(where: { $0.id == chosen }) else { return [] }
+            guard let tag = browse.tag(id: chosen) else { return [] }
             return LibraryBrowse.albums(library.albums, tagged: tag)
         }
     }
 
     private var title: String {
-        rows.first { $0.id == chosen }?.name ?? (kind == .artists ? "Artists" : "Genres & styles")
+        rows.first { $0.id == chosen }?.name ?? (kind == .artists ? "Artists" : grouping.name)
     }
 
     @ViewBuilder
@@ -129,16 +166,23 @@ struct MacBrowseView: View {
         let albums = albums
         if albums.isEmpty {
             ContentUnavailableView(
-                kind == .artists ? "No artist chosen" : "No genre chosen",
+                kind == .artists ? "No artist chosen" : "Nothing chosen",
                 systemImage: kind == .artists ? "music.microphone" : "tag",
-                description: Text(kind == .artists ? "Choose an artist to see their albums." : "Choose a genre or a style to see its albums."))
+                description: Text(kind == .artists ? "Choose an artist to see their albums." : "Choose one to see its albums."))
         } else {
-            SortedShelf(
-                library: albums, covers: covers,
-                onPlay: playback.map { playback in
-                    { album in Task { await playback.play(album: album.id, from: model) } }
-                },
-                selection: selection, title: title)
+            VStack(spacing: 0) {
+                if kind == .artists, let artist = browse.artists.first(where: { $0.id == chosen }) {
+                    ArtistHeader(
+                        artist: artist, model: model, library: library, browse: browse, covers: covers,
+                        choose: { chosen = $0 })
+                }
+                SortedShelf(
+                    library: albums, covers: covers,
+                    onPlay: playback.map { playback in
+                        { album in Task { await playback.play(album: album.id, from: model) } }
+                    },
+                    selection: selection, title: title)
+            }
             // A new choice is a new shelf, from its first album.
             .id(chosen)
         }

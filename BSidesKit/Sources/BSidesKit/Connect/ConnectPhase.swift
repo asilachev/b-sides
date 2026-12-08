@@ -103,12 +103,18 @@ public struct LoadedLibrary: Hashable, Sendable {
     public var albums: [Album]
     /// The made-up demo library, with no account (#55: "Try the demo").
     public var isDemo: Bool
+    /// The cached artists by rating key, for an artist's photo and tags (#126).
+    public var artists: [String: Artist]
 
-    public init(title: String, serverName: String?, albums: [Album], isDemo: Bool) {
+    public init(
+        title: String, serverName: String?, albums: [Album], isDemo: Bool,
+        artists: [String: Artist] = [:]
+    ) {
         self.title = title
         self.serverName = serverName
         self.albums = albums
         self.isDemo = isDemo
+        self.artists = artists
     }
 
     /// The albums of several caches as one shelf. An album in two libraries (same rating key)
@@ -124,7 +130,8 @@ public struct LoadedLibrary: Hashable, Sendable {
         }
         return LoadedLibrary(
             title: title, serverName: serverName,
-            albums: AlbumOrder.artist.sorted(albums.values, artists: artists), isDemo: isDemo)
+            albums: AlbumOrder.artist.sorted(albums.values, artists: artists), isDemo: isDemo,
+            artists: artists)
     }
 }
 

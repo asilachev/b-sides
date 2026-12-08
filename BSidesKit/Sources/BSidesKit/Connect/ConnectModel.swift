@@ -106,6 +106,10 @@ public final class ConnectModel {
     /// The step the user is waiting on; a new one cancels it.
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var refreshing: Task<Void, Never>?
+    /// The caches the shelf shows, with their sections, for details (#126).
+    @ObservationIgnored private var shownStores: [(section: String, store: LibraryStore)] = []
+    /// Fetches the details of what has none behind the shelf (#126).
+    @ObservationIgnored private var filling: Task<Void, Never>?
     @ObservationIgnored private var probes: [Task<Void, Never>] = []
     /// The step that failed last, for Retry.
     @ObservationIgnored private var retryStep: (@MainActor () async -> Void)?
@@ -178,6 +182,8 @@ public final class ConnectModel {
     /// Leaves the demo for the sign-in screen.
     public func leaveDemo() {
         work?.cancel()
+        filling?.cancel()
+        shownStores = []
         library = nil
         libraryConnection = nil
         phase = .signedOut
@@ -187,6 +193,7 @@ public final class ConnectModel {
     /// until sign-out.
     public func chooseAnotherLibrary() async {
         refreshing?.cancel()
+        filling?.cancel()
         refreshProblem = nil
         await perform { await self.serverListStep() }
     }
@@ -216,11 +223,38 @@ public final class ConnectModel {
         await recover(refreshProblem.recovery, retry: { await self.refresh() })
     }
 
+    /// An artist's or an album's details (#126): the summary, every tag and similar artists.
+    /// Cached ones while the item is unchanged; else fetched from the server and cached; when the
+    /// server can't be reached (or isn't yet), whatever the cache has, current or not, so they
+    /// show offline. `nil` when nothing is known.
+    public func details(for id: String) async -> LibraryDetails? {
+        for (section, store) in shownStores {
+            let snapshot = await store.snapshot
+            guard snapshot.artists[id] != nil || snapshot.albums[id] != nil else { continue }
+            if let library {
+                let sync = LibrarySync(library: library, section: section, store: store)
+                if let details = try? await sync.details(of: id) { return details }
+            }
+            return await store.cachedDetails(id)
+        }
+        return nil
+    }
+
+    /// The details the cache has, current or not, without asking the server (#126).
+    public func cachedDetails(for id: String) async -> LibraryDetails? {
+        for (_, store) in shownStores {
+            if let details = await store.cachedDetails(id) { return details }
+        }
+        return nil
+    }
+
     /// Forgets the token, the saved choice and every cached library, and returns to sign-in
     /// (#55: "Sign out … leaves no token, choice or cache behind").
     public func signOut() async {
         work?.cancel()
         refreshing?.cancel()
+        filling?.cancel()
+        shownStores = []
         for probe in probes { probe.cancel() }
         probes = []
         for store in stores.values {
@@ -365,6 +399,7 @@ public final class ConnectModel {
             try Task.checkCancellation()
             phase = .ready(await loaded(choice, stores))
             refreshProblem = nil
+            startDetailsFill(from: library)
         } catch {
             fail(error, serverName: server.name)
         }
@@ -376,6 +411,7 @@ public final class ConnectModel {
         // covers at the real server behind it (#68).
         refreshing?.cancel()
         refreshing = nil
+        filling?.cancel()
         refreshProblem = nil
         phase = .loading(LoadingProgress(sectionTitle: "the demo library"))
         let library = environment.demoLibrary()
@@ -392,6 +428,8 @@ public final class ConnectModel {
             phase = .ready(
                 LoadedLibrary.merging(
                     [await store.snapshot], title: "Demo Library", serverName: nil, isDemo: true))
+            shownStores = sections.prefix(1).map { (section: $0.key, store: store) }
+            startDetailsFill(from: library)
         } catch {
             fail(error)
         }
@@ -420,6 +458,7 @@ public final class ConnectModel {
             try Task.checkCancellation()
             guard showsSavedLibrary else { return }
             phase = .ready(await loaded(choice, stores))
+            startDetailsFill(from: library)
         } catch {
             guard !Task.isCancelled else { return }
             refreshProblem = ConnectProblem(error, serverName: choice.serverName)
@@ -587,7 +626,39 @@ public final class ConnectModel {
         phase = .loading(progress)
     }
 
+    /// Fetches, behind the shelf, the details of every artist and album the shown caches have
+    /// none or stale ones for (#126), then shows the library again with the tags they brought,
+    /// for grouping by mood and collection. A failure leaves it for the next load or refresh.
+    private func startDetailsFill(from library: any PlexLibrary) {
+        filling?.cancel()
+        let targets = shownStores
+        filling = Task { [weak self] in
+            var filled = 0
+            for (section, store) in targets {
+                let sync = LibrarySync(library: library, section: section, store: store)
+                guard let count = try? await sync.fillDetails() else { break }
+                filled += count
+            }
+            guard filled > 0, !Task.isCancelled, let self else { return }
+            await self.showFilledDetails(targets)
+        }
+    }
+
+    /// The shelf's library again, from the same caches, once their details arrived.
+    private func showFilledDetails(_ targets: [(section: String, store: LibraryStore)]) async {
+        guard case .ready(let current) = phase,
+            targets.map({ ObjectIdentifier($0.store) }) == shownStores.map({ ObjectIdentifier($0.store) })
+        else { return }
+        var snapshots: [LibrarySnapshot] = []
+        for (_, store) in targets { snapshots.append(await store.snapshot) }
+        guard case .ready(let still) = phase, still == current else { return }
+        phase = .ready(
+            LoadedLibrary.merging(
+                snapshots, title: current.title, serverName: current.serverName, isDemo: current.isDemo))
+    }
+
     private func loaded(_ choice: PlexLibraryChoice, _ stores: [LibraryStore]) async -> LoadedLibrary {
+        shownStores = zip(choice.sections, stores).map { (section: $0.key, store: $1) }
         var snapshots: [LibrarySnapshot] = []
         for store in stores { snapshots.append(await store.snapshot) }
         return LoadedLibrary.merging(
