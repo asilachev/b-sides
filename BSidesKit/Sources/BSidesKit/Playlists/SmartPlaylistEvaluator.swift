@@ -326,8 +326,8 @@ public struct SmartPlaylistEvaluator: Sendable {
         if sort.key == .random {
             // The same order until the playlist changes, so the list doesn't jump on every
             // library refresh; playing it can still shuffle.
-            let seed = playlist.id.uuidString
-            let keyed = entries.map { (Self.hash(seed + $0.album.id), $0) }
+            let seed = Self.hash(playlist.id.uuidString)
+            let keyed = entries.map { (Self.mix(seed ^ Self.hash($0.album.id)), $0) }
             return keyed.sorted { $0.0 != $1.0 ? $0.0 < $1.0 : $0.1.rank < $1.1.rank }.map(\.1)
         }
         return entries.sorted { a, b in
@@ -362,6 +362,14 @@ public struct SmartPlaylistEvaluator: Sendable {
         case (_?, nil): true
         default: nil
         }
+    }
+
+    /// SplitMix64's finalizer, so a different seed shuffles the order, not just rotates it.
+    private static func mix(_ value: UInt64) -> UInt64 {
+        var z = value &+ 0x9E37_79B9_7F4A_7C15
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
     }
 
     /// FNV-1a: stable across launches, unlike `Hasher`.

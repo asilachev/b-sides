@@ -149,6 +149,27 @@ final class AppPlayback {
         #endif
     }
 
+    /// Plays a smart playlist's tracks (#127), from the one at `index`. They come from the library
+    /// cache or were just listed, so they start without another request.
+    func play(smart tracks: [Track], albums: [Album], startingAt index: Int = 0) async {
+        let byID = Dictionary(albums.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        await session.play(
+            tracks.map { TrackInfo($0, album: $0.albumID.flatMap { byID[$0] }) }, startingAt: index)
+        #if DEBUG
+            Self.logger.notice(
+                "Smart playlist: \(tracks.count) tracks from \(index), \(String(describing: self.player.status), privacy: .public)")
+        #endif
+    }
+
+    /// Plays one of the server's own playlists (#127), from the track at `index`.
+    func play(plexTracks tracks: [PlexTrack], startingAt index: Int = 0) async {
+        await session.play(tracks.map(TrackInfo.init), startingAt: index)
+        #if DEBUG
+            Self.logger.notice(
+                "Plex playlist: \(tracks.count) tracks from \(index), \(String(describing: self.player.status), privacy: .public)")
+        #endif
+    }
+
     /// How many of a station's tracks to queue: about ten hours of music, and the most another
     /// client asked for in a window (docs/research.md → Plex API → Stations).
     static let stationLength = 200

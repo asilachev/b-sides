@@ -37,6 +37,19 @@ public struct TrackInfo: Hashable, Sendable {
             album: track.parentTitle ?? "", duration: track.duration.map { Double($0) / 1000 },
             part: PlexStream.Part(track), albumID: track.parentRatingKey, trackNumber: track.index)
     }
+
+    /// A track from the library cache, with its album for the album's title and the artist a
+    /// track without its own takes (#127: smart playlists play cached tracks).
+    public init(_ track: Track, album: Album?) {
+        self.init(
+            ratingKey: track.id, title: track.title,
+            artist: track.artistName ?? album?.artistName ?? "", album: album?.title ?? "",
+            duration: track.duration,
+            part: track.streamPath.map {
+                PlexStream.Part(key: $0, container: track.container, audioCodec: track.codec)
+            },
+            albumID: track.albumID ?? album?.id, trackNumber: track.trackNumber)
+    }
 }
 
 /// The tracks the app has listed, such as an album it just played, by rating key, so a source

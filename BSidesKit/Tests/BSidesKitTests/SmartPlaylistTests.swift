@@ -177,12 +177,19 @@ struct SmartPlaylistTests {
     func randomIsStable() {
         let albums = (0..<40).map { Album(id: "r\($0)", title: "Invented \($0)") }
         let library = SmartLibrary(albums: albums)
-        let one = SmartPlaylist(name: "One", sort: SmartSort(key: .random))
-        let two = SmartPlaylist(name: "Two", sort: SmartSort(key: .random))
-        let first = SmartPlaylistEvaluator(one).evaluate(library).entries.map(\.album.id)
-        #expect(SmartPlaylistEvaluator(one).evaluate(library).entries.map(\.album.id) == first)
-        #expect(SmartPlaylistEvaluator(two).evaluate(library).entries.map(\.album.id) != first)
+        func order(_ number: Int) -> [String] {
+            let id = UUID(uuidString: String(format: "6F1B3C2E-0000-4000-8000-%012d", number))!
+            let playlist = SmartPlaylist(id: id, name: "Shuffled", sort: SmartSort(key: .random))
+            return SmartPlaylistEvaluator(playlist).evaluate(library).entries.map(\.album.id)
+        }
+        let first = order(1)
+        #expect(order(1) == first)
         #expect(Set(first) == Set(albums.map(\.id)))
+        // Twenty playlists open on many different albums: a shuffle, not one order rotated.
+        let openers = (1...20).map { order($0) }
+        #expect(Set(openers).count == 20)
+        #expect(Set(openers.map { $0[0] }).count >= 10)
+        #expect(Set(openers.map { $0.firstIndex(of: "r0")! - $0.firstIndex(of: "r1")! }).count >= 10)
     }
 
     // MARK: Tracks and limits

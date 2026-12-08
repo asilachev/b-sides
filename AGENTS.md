@@ -108,6 +108,10 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
     recovery. Its tests drive the whole flow against fakes. `follow(_:)` calls a step after
     every change of the phase or the library, one step at a time; the app's playback follows the
     model through it, not through a view's task (#90).
+  - `Playlists/`: smart playlists (#127). `SmartPlaylist` holds the rules, `SmartPlaylistEvaluator`
+    works them out over a `SmartLibrary` (the cached albums and the tracks known), and
+    `SmartPlaylistStore` saves them as versioned JSON in Application Support, backed up and never
+    on the server. Plex's own playlists are `PlexPlaylist`, read through `PlexLibrary`.
   - `BSidesDemo`, a second library in the package: the made-up library as Plex JSON and a
     `DemoPlexLibrary` that serves it, with covers drawn by `DemoCover`, for tests, previews and
     screenshots (#3). `scripts/demo-library.py` writes the JSON; change the script, not the JSON.
