@@ -136,8 +136,33 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   capitals, the chosen one filled in ink), the shelf, the A–Z rail and the album grid; the
   inspector on the right. The frame draws the facing middle cover (#85) and the grayscale look
   (Look, #102). Not built yet, so left out of the app and hidden in the frame (#87): the sidebar's
-  Artists, Genres & styles and Stations (#107), the view switch beside the chips (#108), and
-  playlists, which show "No playlists yet".
+  Artists, Genres & styles and Stations (#107), and playlists, which show "No playlists yet".
+- **The views** (frame `Mac · Shelf` → Mac Views, #108; `ShelfViewMode`, `AlbumGridLayout`,
+  `AlbumGridSection` and `AlbumListSort` in `BSidesKit`): the view switch sits right of the sort
+  chips, styled like them: a white well with a hairline, an icon per view (the shelf, a grid, a
+  list), the chosen one on a grey well (#E7E9EC) in ink, the others in ink 3. ⌘1, ⌘2 and ⌘3 in
+  the View menu do the same, ticked like Finder's. The choice is saved (`StorageLocation.defaults`,
+  so an isolated run keeps its own). All three share one selection, the shelf's middle album, which
+  the inspector shows: switching views keeps it selected and in view.
+  - **Shelf:** the shelf, the A–Z rail and the album grid under it (below).
+  - **Grid:** every album as a card of the grid's style (cover, title, artist; the selected one
+    marked in ink), in the current sort, cards near the frame's 146 pt filling the width. On an
+    A–Z shelf a head per initial, the letter large in the display face and "12 ALBUMS" in mono,
+    pinned while its cards scroll by; in the other sorts no heads. A click selects, a double click
+    or Return plays; ← and → step a card, ↑ and ↓ a row in the same column. Only the rows on screen
+    are built.
+  - **List:** the Mac's own table: Title, Artist, Year, Genre, Tracks, Added and Plays, the
+    numbers in the mono face. It follows the sort chips until a click on a column's head sorts by
+    that column (a second click turns it round; names start A to Z, the date added and plays
+    newest and most first), and the header's line reads it ("BY PLAYS ↓"); no chip is filled
+    then, and a click on one goes back to the chips' order. Ties keep the chips' order and empty
+    values go last. A click selects, a double click, Return or the row's menu plays; the arrows
+    move as in any Mac table. The column sort is saved too.
+  - **Big libraries:** both are lazy (`LazyVStack`, the table), and `BSidesKit` shapes the data:
+    10,000 albums become rows, sections and seven column sorts in about 0.25 s in a debug build
+    (the test "10,000 albums become rows, sections and a sorted list quickly"). A debug run takes
+    `-BSidesDemoCopies 84` for a 10,080-album demo, and `-BSidesView`, `-BSidesListSort` and
+    `-BSidesSelect` to open a view, a column sort and a selection without a click.
 - **No toolbar** (#95): the content runs under a transparent title bar that holds only the
   window's buttons; there's no title, no sidebar button and no bar. The owner asked "Do we need a
   top navbar?": everything it held has a better place. The search field sits at the top of the
@@ -232,10 +257,14 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   | ⌘F | Find Album: the same, the Mac's standard Find | Edit |
   | ⌥⌘S | Show or Hide Sidebar | View |
   | ⌥⌘I | Show or Hide Inspector | View |
+  | ⌘1 ⌘2 ⌘3 | as Shelf, as Grid, as List: the main area's view, as Finder's ⌘1 to ⌘4 pick its views (#108) | View |
+  | ↑ ↓ | In the grid, the card a row up or down; in the list, the row (the table's own) | none: the grid's and the table's arrows |
   | ⇧⌘M | Mini Player | Window |
 
   The pattern: plain keys act on the shelf, ⌘ with an arrow controls playback, ⌘ with a letter
-  goes somewhere, and ⌥⌘ with a letter opens and closes a pane. The mini player keeps ⇧⌘M, the
+  goes somewhere, ⌘ with a digit picks the view, and ⌥⌘ with a letter opens and closes a pane.
+  In the grid, ←, → and Return act as on the shelf; in the list the table keeps its own arrows and
+  Return, so the menu's ←, → and Return stand aside there. The mini player keeps ⇧⌘M, the
   Music app's other shortcut for it, because the HIG gives ⌥⌘M to Minimize All. No shortcut
   uses Control, which the HIG keeps for the system, so the system's ⌃⌘S and ⌃⌘I sidebar and
   inspector items are left out.
