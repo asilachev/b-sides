@@ -195,7 +195,10 @@ iOS only for now; the Mac uses the system's own glass in its toolbar and sidebar
 
 - **Accent:** the playing album's colour (Dummy blue `#1F45C2` in the design).
 - **Type:** display Fira Sans Extra Condensed 800 (OFL, bundled), UI San Francisco (Inter in the
-  design), metadata IBM Plex Mono (OFL, bundled).
+  design), metadata IBM Plex Mono (OFL, bundled). The app bundles Fira's ExtraBold and Plex Mono's
+  Regular and Medium (`App/B-Sides/Fonts/`, #51); bolder mono weights take Medium. Captions and
+  titles scale with Dynamic Type; text sized by the shelf's geometry (spine years, the A–Z bar,
+  the spine letters) keeps its size.
 - **Surface:** a calm light grey; the dark scheme starts with the Lyrics screen.
 
 ## Taste

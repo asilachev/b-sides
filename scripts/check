@@ -20,3 +20,17 @@ for destination in "generic/platform=iOS Simulator" "generic/platform=macOS"; do
     -quiet \
     CODE_SIGNING_ALLOWED=NO
 done
+
+# The bundled fonts and their licences land in both apps' resources (#51): the synchronized folder
+# copies them, and AppFonts registers them from there at launch.
+products="$derived_data/Build/Products"
+for resources in "$products/Debug-iphonesimulator/B-Sides.app" "$products/Debug/B-Sides.app/Contents/Resources"; do
+  for file in FiraSansExtraCondensed-ExtraBold.ttf IBMPlexMono-Regular.ttf IBMPlexMono-Medium.ttf \
+    FiraSansExtraCondensed-OFL.txt IBMPlexMono-OFL.txt; do
+    if [ ! -s "$resources/$file" ]; then
+      echo "Missing from the app bundle: $resources/$file" >&2
+      exit 1
+    fi
+  done
+done
+echo "Fonts and their licences are in both app bundles"

@@ -15,6 +15,8 @@ struct BSidesApp: App {
     init() {
         // Before anything opens a store: an isolated run must never see the owner's data (#74).
         Self.isolateDataIfAsked()
+        // Before the first view asks for the design's faces (#51).
+        AppFonts.register()
         _model = State(initialValue: ConnectModel(environment: .app, device: .current))
         _playback = State(initialValue: AppPlayback())
     }
