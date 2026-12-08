@@ -116,7 +116,10 @@ struct ShelfScreen: View {
             }
         }
         .onChange(of: selection?.focusRequests) { isFocused = true }
-        .onChange(of: isFocused, initial: true) { _, focused in
+        // The list's table keeps its own keys: the focus the shelf or the grid had doesn't follow
+        // into it, whatever the focus state was left at when the view switched, so Space there
+        // plays or pauses rather than opening the album card (#151).
+        .onChange(of: isFocused && viewMode != .list, initial: true) { _, focused in
             if selection?.isFocused != focused { selection?.isFocused = focused }
         }
         #endif
