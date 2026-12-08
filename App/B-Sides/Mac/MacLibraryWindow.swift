@@ -55,7 +55,7 @@ struct MacLibraryWindow: View {
         }
         // The search field at the top of the sidebar, as in the Mac's Music app (#95). It rolls
         // the shelf to the best match as you type; Return hands the keys back to the shelf.
-        .searchable(text: $selection.search, isPresented: $isSearching, placement: .sidebar, prompt: "Find an album")
+        .searchable(text: $selection.search, isPresented: $isSearching, placement: .sidebar, prompt: "Search")
         .searchFocused($searchFocused)
         .onSubmit(of: .search) {
             section = .shelf
@@ -108,10 +108,6 @@ struct MacLibraryWindow: View {
                 .notice("Shelf middle: album \(id ?? "none", privacy: .public)")
         }
         #endif
-        // The album shows under the shelf too, unless the inspector shows it (#22).
-        .onChange(of: showsInspector && shownPane == .album, initial: true) { _, inspectorShowsAlbum in
-            selection.showsCaption = !inspectorShowsAlbum
-        }
         .focusedSceneValue(
             \.libraryWindow,
             LibraryWindowActions(

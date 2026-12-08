@@ -77,49 +77,6 @@ struct ShelfGeometryTests {
         #expect(ShelfGeometry.recordHeight(preferred: 270, fittingWidth: 0) == 0)
     }
 
-    // MARK: Growing with the window (#95)
-
-    /// The Mac's shelf at `width` with `height` to grow into.
-    private func mac(_ width: Double, _ height: Double, falloff: Double = ShelfGeometry.standardFalloff) -> Double {
-        ShelfGeometry.macRecordHeight(fittingWidth: width, height: height, falloff: falloff)
-    }
-
-    @Test("The Mac's shelf grows with the window's height")
-    func macShelfGrowsWithTheHeight() {
-        // A wide main area, the inspector hidden: the height decides, up to the most.
-        let wide = ShelfGeometry.wideFalloff
-        #expect(mac(1_128, 300, falloff: wide) == 300 / ShelfGeometry.portraitShelfShare)
-        #expect(mac(1_128, 400, falloff: wide) > mac(1_128, 300, falloff: wide))
-        #expect(mac(1_400, 2_000, falloff: wide) == 420)
-        // Never taller than the height allows, so nothing below the shelf is pushed out.
-        for height in stride(from: 0.0, through: 1_000, by: 50) {
-            for width in [400.0, 788, 1_128, 1_600] {
-                #expect(mac(width, height) * ShelfGeometry.portraitShelfShare <= height + 1e-9)
-            }
-        }
-    }
-
-    @Test("The Mac's shelf keeps four records either side while it grows")
-    func macShelfKeepsItsNeighbours() {
-        // The default window (1360 × 860) with the sidebar and the inspector open: the main area
-        // is about 788 pt wide, and the shelf grows from 232 pt to show four records either side.
-        let h = mac(788, 1_000)
-        #expect(h > 232 && h < 300)
-        let shelf = ShelfGeometry(recordHeight: h)
-        #expect(abs(2 * shelf.record(at: 4).spineOuterEdge - 788) < 1e-9)
-    }
-
-    @Test("Showing neighbours never shrinks the Mac's shelf below the frame's 232 pt")
-    func macShelfKeepsTheFramesHeight() {
-        // 500 pt shows fewer than four records either side at 232 pt, but 232 pt it stays.
-        #expect(mac(500, 1_000) == 232)
-        // Only the facing cover and its first neighbours, or the height, make it smaller.
-        #expect(mac(300, 1_000) == ShelfGeometry.recordHeight(preferred: 232, fittingWidth: 300))
-        #expect(mac(500, 200) == 200 / ShelfGeometry.portraitShelfShare)
-        #expect(mac(0, 1_000) == 0)
-        #expect(mac(500, 0) == 0)
-    }
-
     @Test("Covers turn toward the middle, more the further out")
     func coversTurnTowardTheMiddle() {
         for k in 1...12 {

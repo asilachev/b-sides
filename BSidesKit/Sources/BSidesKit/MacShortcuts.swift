@@ -8,7 +8,8 @@ import Foundation
 ///   pauses;
 /// - ⌘ with an arrow controls playback: ⌘← and ⌘→ the track, ⌘↑ and ⌘↓ the volume, and ⌥⌘← and
 ///   ⌥⌘→ move within the track, as in Music;
-/// - ⌘ with a letter goes somewhere: ⌘F to the search field, ⌘L to the current song;
+/// - ⌘ with a letter goes somewhere: ⌘K to the sidebar's search field, as the frame `Mac · Shelf`
+///   shows it (#104), with ⌘F, the Mac's standard Find, doing the same; ⌘L to the current song;
 /// - ⌥⌘ with a letter opens and closes the window's panes: ⌥⌘S the sidebar, ⌥⌘I the inspector.
 ///
 /// The mini player keeps ⇧⌘M, Music's other shortcut for it: the HIG's standard shortcuts give
@@ -22,7 +23,7 @@ public enum MacCommand: String, CaseIterable, Sendable {
     // Playback: ⌘ with an arrow.
     case previousTrack, nextTrack, skipBack, skipForward, volumeUp, volumeDown
     // Going somewhere: ⌘ with a letter.
-    case find, goToCurrentSong
+    case search, find, goToCurrentSong
     // The window's panes and windows: ⌥⌘ with a letter.
     case toggleSidebar, toggleInspector, miniPlayer
 
@@ -50,7 +51,7 @@ public enum MacCommand: String, CaseIterable, Sendable {
         switch self {
         case .previousAlbum, .nextAlbum, .playAlbum, .playPause: .shelf
         case .previousTrack, .nextTrack, .skipBack, .skipForward, .volumeUp, .volumeDown: .playback
-        case .find, .goToCurrentSong: .goTo
+        case .search, .find, .goToCurrentSong: .goTo
         case .toggleSidebar, .toggleInspector, .miniPlayer: .panes
         }
     }
@@ -67,6 +68,7 @@ public enum MacCommand: String, CaseIterable, Sendable {
         case .skipForward: MacShortcut(.right, [.option, .command])
         case .volumeUp: MacShortcut(.up, [.command])
         case .volumeDown: MacShortcut(.down, [.command])
+        case .search: MacShortcut("k", [.command])
         case .find: MacShortcut("f", [.command])
         case .goToCurrentSong: MacShortcut("l", [.command])
         case .toggleSidebar: MacShortcut("s", [.option, .command])
@@ -77,7 +79,7 @@ public enum MacCommand: String, CaseIterable, Sendable {
 
     public var menu: Menu {
         switch self {
-        case .find: .edit
+        case .search, .find: .edit
         case .toggleSidebar, .toggleInspector: .view
         case .miniPlayer: .window
         default: .controls
@@ -97,6 +99,7 @@ public enum MacCommand: String, CaseIterable, Sendable {
         case .skipForward: "Forward 10 Seconds"
         case .volumeUp: "Volume Up"
         case .volumeDown: "Volume Down"
+        case .search: "Search"
         case .find: "Find Album"
         case .goToCurrentSong: "Go to Current Song"
         case .toggleSidebar: context.showsSidebar ? "Hide Sidebar" : "Show Sidebar"
@@ -129,7 +132,7 @@ public enum MacCommand: String, CaseIterable, Sendable {
             return typingSafe && context.volume < 1
         case .volumeDown:
             return typingSafe && context.volume > 0
-        case .find, .toggleSidebar, .toggleInspector:
+        case .search, .find, .toggleSidebar, .toggleInspector:
             return context.hasLibraryWindow
         case .goToCurrentSong:
             return context.canGoToCurrentSong

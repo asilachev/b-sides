@@ -11,8 +11,6 @@ final class ShelfSelection {
     var album: ShelfAlbum?
     /// The search field's text.
     var search = ""
-    /// Whether the album shows under the shelf too; not while the inspector shows it.
-    var showsCaption = true
     /// An album to roll to, such as the one that plays ("Go to Current Song", #86). The shelf
     /// rolls there and clears it, so a shelf that appears later still takes it.
     var rollTo: RollTo?

@@ -16,6 +16,7 @@ struct MacCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .textEditing) {
+            item(.search)
             item(.find)
         }
         // In place of the system's sidebar and inspector items, which take ⌃⌘S and ⌃⌘I: the
@@ -72,7 +73,7 @@ struct MacCommands: Commands {
 
     private func perform(_ command: MacCommand) {
         switch command {
-        case .find: window?.findAlbum()
+        case .search, .find: window?.findAlbum()
         case .toggleSidebar: window?.toggleSidebar()
         case .toggleInspector: window?.toggleInspector()
         case .miniPlayer: openWindow(id: "mini-player")

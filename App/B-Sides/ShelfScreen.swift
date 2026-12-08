@@ -35,10 +35,6 @@ struct ShelfScreen: View {
     /// A smooth-scrolling mouse's deltas, until they add up to a record.
     @State private var wheelNotches = 0.0
     @FocusState private var isFocused: Bool
-    /// The heights of the header and of what sits under the shelf (the A–Z bar, the caption and
-    /// the Play button), measured, so the shelf takes the rest of the window's height (#95).
-    @State private var headerHeight = 70.0
-    @State private var belowHeight = 200.0
     #endif
 
     /// - Parameters:
@@ -67,11 +63,7 @@ struct ShelfScreen: View {
 
     var body: some View {
         GeometryReader { proxy in
-            #if os(macOS)
-            let layout = ShelfLayout(size: proxy.size, reserved: headerHeight + belowHeight)
-            #else
             let layout = ShelfLayout(size: proxy.size)
-            #endif
             let geometry = ShelfGeometry(recordHeight: layout.recordHeight, falloff: layout.falloff)
             TimelineView(.animation(paused: !scroll.isMoving)) { context in
                 let position = scroll.position(at: context.date)
@@ -79,8 +71,8 @@ struct ShelfScreen: View {
             }
             #if DEBUG && os(macOS)
             // The shelf's size in the window, for checking a run's layout without a screenshot
-            // (#95): the area, what the header and the rows below take, and the record height.
-            .onChange(of: layout.debugSummary(size: proxy.size, safeTop: proxy.safeAreaInsets.top, reserved: headerHeight + belowHeight), initial: true) { _, summary in
+            // (#95, #104): the area, the record height and the grid under the shelf.
+            .onChange(of: macLayoutSummary(layout: layout, size: proxy.size), initial: true) { _, summary in
                 Logger(subsystem: "com.silachev.bsides", category: "mac").notice("Shelf layout: \(summary, privacy: .public)")
             }
             #endif
@@ -158,6 +150,12 @@ struct ShelfScreen: View {
         let selected = albums.isEmpty ? nil : albums[ShelfScroll.index(of: position, count: albums.count)]
         switch layout.kind {
         case .portrait:
+            #if os(macOS)
+            macContent(layout: layout, geometry: geometry, position: position, size: size)
+                .onChange(of: selected?.id, initial: true) {
+                    if let selection, selection.album?.id != selected?.id { selection.album = selected }
+                }
+            #else
             VStack(spacing: 0) {
                 HStack(alignment: .bottom) {
                     header
@@ -165,44 +163,32 @@ struct ShelfScreen: View {
                     sortControl
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, ShelfLayout.headerTop)
-                #if os(macOS)
-                .onGeometryChange(for: Double.self) { $0.size.height } action: { headerHeight = $0 }
-                #endif
-                // On the Mac the shelf, its bar and the caption sit in the middle of the height
-                // below the header, with no empty band under them (#95).
-                if ShelfLayout.fillsHeight {
-                    Spacer(minLength: ShelfLayout.gap)
-                }
+                .padding(.top, 6)
                 shelf(geometry: geometry, position: position, height: layout.shelfHeight, width: size.width)
-                VStack(spacing: 0) {
-                    // The A–Z bar's row, under the shelf as in the frame; empty when the shelf
-                    // isn't A–Z, so the caption stays put.
-                    VStack {
-                        if let index {
-                            ShelfAZBar(index: index, current: index.letter(at: selectedIndex(at: position))) { letter in
-                                jump(to: letter)
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.top, 9)
+                // The A–Z bar's row, under the shelf as in the frame; empty when the shelf isn't
+                // A–Z, so the caption stays put.
+                VStack {
+                    if let index {
+                        ShelfAZBar(index: index, current: index.letter(at: selectedIndex(at: position))) { letter in
+                            jump(to: letter)
                         }
-                    }
-                    .frame(height: layout.barHeight, alignment: .top)
-                    if let selected, selection?.showsCaption ?? true {
-                        PortraitCaption(album: selected)
-                        if let onPlay {
-                            ShelfPlayButton(album: selected, play: onPlay)
-                        }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 9)
                     }
                 }
-                #if os(macOS)
-                .onGeometryChange(for: Double.self) { $0.size.height } action: { belowHeight = $0 }
-                #endif
-                Spacer(minLength: ShelfLayout.gap)
+                .frame(height: layout.barHeight, alignment: .top)
+                if let selected {
+                    PortraitCaption(album: selected)
+                    if let onPlay {
+                        ShelfPlayButton(album: selected, play: onPlay)
+                    }
+                }
+                Spacer(minLength: 0)
             }
             .onChange(of: selected?.id, initial: true) {
                 if let selection, selection.album?.id != selected?.id { selection.album = selected }
             }
+            #endif
         case .landscape:
             VStack(spacing: 0) {
                 Color.clear.frame(height: 40)
@@ -222,13 +208,60 @@ struct ShelfScreen: View {
         }
     }
 
+    #if os(macOS)
+    /// The Mac's main area as the frame `Mac · Shelf` lays it out (#104): the header, the shelf,
+    /// the A–Z rail, and under them a grid of the albums around the middle one, which takes the
+    /// rest of the height so the window has no empty band (#95). The middle album's title and
+    /// artist show in its card, in the hover tip and in the inspector, so there's no caption.
+    @ViewBuilder
+    private func macContent(layout: ShelfLayout, geometry: ShelfGeometry, position: Double, size: CGSize) -> some View {
+        let middle = selectedIndex(at: position)
+        VStack(spacing: 0) {
+            HStack(alignment: .bottom) {
+                header
+                Spacer(minLength: 12)
+                sortControl
+            }
+            .padding(.horizontal, ShelfLayout.macMargin)
+            .padding(.top, ShelfLayout.macHeaderTop)
+            shelf(geometry: geometry, position: position, height: layout.shelfHeight, width: size.width)
+                // The shelf ends at the main area's edges: records further out would pass under
+                // the sidebar's glass and blur there (#95).
+                .clipped()
+            VStack {
+                if let index {
+                    ShelfAZBar(index: index, current: index.letter(at: middle)) { letter in
+                        jump(to: letter)
+                    }
+                    .padding(.horizontal, ShelfLayout.macMargin)
+                }
+            }
+            .frame(height: layout.barHeight, alignment: .top)
+            ShelfAlbumGrid(
+                albums: albums, covers: covers, middle: middle,
+                letter: index?.letter(at: middle),
+                select: { jump(toAlbum: $0) },
+                play: onPlay
+            )
+            .padding(.horizontal, ShelfLayout.macMargin)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    #if DEBUG
+    private func macLayoutSummary(layout: ShelfLayout, size: CGSize) -> String {
+        "area \(Int(size.width))×\(Int(size.height)), record \(Int(layout.recordHeight)), shelf \(Int(layout.shelfHeight))"
+    }
+    #endif
+    #endif
+
     /// The sort button in portrait on the iPhone, the chips on the Mac (frames `02 Shelf` and
     /// `Mac · Shelf`).
     @ViewBuilder
     private var sortControl: some View {
         #if os(macOS)
-        ShelfSortChips(order: sortBinding)
-            .padding(.bottom, 4)
+        ShelfMacSortChips(order: sortBinding)
+            .padding(.bottom, 6)
         #else
         ShelfSortButton(order: sortBinding)
             .padding(.bottom, 4)
@@ -300,7 +333,7 @@ struct ShelfScreen: View {
                     jump(toAlbum: target)
                 }
             }
-            // The accent dot under the middle record, 7 pt below its foot.
+            // The dot under the middle record, 7 pt below its foot, in ink (#102).
             Circle()
                 .fill(Palette.accent)
                 .frame(width: 5, height: 5)
@@ -525,8 +558,7 @@ struct ShelfScroll {
 }
 
 /// The record height, falloff and rows for the window's shape (docs/design.md → The shelf:
-/// "iPhone portrait (record height 270 pt) …, landscape (200 pt) … and the Mac (from 232 pt,
-/// growing with the window)").
+/// "iPhone portrait (record height 270 pt) …, landscape (200 pt) … and the Mac (232 pt)").
 struct ShelfLayout {
     enum Kind { case portrait, landscape }
 
@@ -538,54 +570,36 @@ struct ShelfLayout {
     /// The A–Z bar's row below the shelf (#14).
     let barHeight: Double
 
-    /// The space above the header.
-    static let headerTop = 6.0
     #if os(macOS)
-    /// The Mac's shelf grows with the window and sits in the middle of the height (#95); the
-    /// iPhone's keeps the frames' heights, under the header.
-    static let fillsHeight = true
-    /// The least space above and below the shelf, its bar and the caption (#95).
-    static let gap = 16.0
-    #else
-    static let fillsHeight = false
-    static let gap = 0.0
+    /// The main area's side margins and the space above the header (frame `Mac · Shelf`: 28 pt,
+    /// and the title 14 pt down).
+    static let macMargin = 28.0
+    static let macHeaderTop = 14.0
     #endif
 
-    #if os(macOS)
-    /// - Parameter reserved: the height the header and what sits under the shelf take; the
-    ///   shelf grows into the rest (#95).
-    init(size: CGSize, reserved: Double) {
-        // The shelf grows with the window, as tall as the height leaves room for, while four
-        // records show either side (`ShelfGeometry.macRecordHeight`, #95). The middle cover
-        // faces the viewer, a whole record wide: a window too narrow for it and its first
-        // neighbours shrinks the shelf (#85).
-        kind = .portrait
-        falloff = size.width > 1_000 ? ShelfGeometry.wideFalloff : ShelfGeometry.standardFalloff
-        let room = size.height - reserved - 2 * Self.gap
-        recordHeight = ShelfGeometry.macRecordHeight(fittingWidth: size.width, height: room, falloff: falloff)
-        shelfHeight = ShelfGeometry.portraitShelfShare * recordHeight
-        barHeight = 52
-    }
-    #if DEBUG
-    func debugSummary(size: CGSize, safeTop: Double, reserved: Double) -> String {
-        let unused = size.height - reserved - shelfHeight
-        return "area \(Int(size.width))×\(Int(size.height)), safe top \(Int(safeTop)), header and rows \(Int(reserved)), record \(Int(recordHeight)), shelf \(Int(shelfHeight)), space above and below \(Int(unused / 2)) each"
-    }
-    #endif
-    #else
     init(size: CGSize) {
         // The middle cover faces the viewer, a whole record wide: a window too narrow for it and
         // its first neighbours shrinks the shelf (#85).
+        #if os(macOS)
+        // The Mac keeps the frame's 232 pt; the grid under the shelf takes the rest of the
+        // height (#104).
+        kind = .portrait
+        falloff = size.width > 1_000 ? ShelfGeometry.wideFalloff : ShelfGeometry.standardFalloff
+        recordHeight = ShelfGeometry.recordHeight(preferred: 232, fittingWidth: size.width, falloff: falloff)
+        // The frame's lens is 292 pt for 232, and its A–Z rail sits right under it.
+        shelfHeight = 1.26 * recordHeight
+        barHeight = 26
+        #else
         let landscape = size.width > size.height
         kind = landscape ? .landscape : .portrait
         falloff = ShelfGeometry.standardFalloff
         recordHeight = ShelfGeometry.recordHeight(
             preferred: landscape ? 200 : 270, fittingWidth: size.width, falloff: falloff)
         // From the frames: 340 pt for 270, 250 pt for 200.
-        shelfHeight = kind == .landscape ? 1.25 * recordHeight : ShelfGeometry.portraitShelfShare * recordHeight
+        shelfHeight = kind == .landscape ? 1.25 * recordHeight : 1.26 * recordHeight
         barHeight = kind == .landscape ? 0 : 52
+        #endif
     }
-    #endif
 }
 
 /// The selected album under the portrait shelf: artist, title, then year, genre and tracks.
@@ -594,9 +608,12 @@ private struct PortraitCaption: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            Text(album.artist)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Palette.accent)
+            // The artist in grey, in the mono face in capitals like the header's kicker, so the
+            // title under it carries the weight (#102).
+            Text(album.artist.uppercased())
+                .font(Typeface.mono(11, weight: .medium))
+                .tracking(0.8)
+                .foregroundStyle(Palette.ink2)
             Text(album.title)
                 .font(Typeface.display(38))
                 .tracking(-0.8)
@@ -624,9 +641,10 @@ private struct LandscapeCaption: View {
                 .font(Typeface.display(24))
                 .tracking(-0.8)
                 .foregroundStyle(Palette.ink)
-            Text(album.artist)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Palette.accent)
+            Text(album.artist.uppercased())
+                .font(Typeface.mono(9.5, weight: .medium))
+                .tracking(0.8)
+                .foregroundStyle(Palette.ink2)
             Text(CaptionText.meta(album, withGenre: false))
                 .font(Typeface.mono(9.5, weight: .medium))
                 .tracking(0.8)
@@ -653,13 +671,18 @@ enum Palette {
     static let ink = Color(red: 0x0E / 255, green: 0x0F / 255, blue: 0x12 / 255)
     static let ink2 = Color(red: 0x5B / 255, green: 0x60 / 255, blue: 0x6A / 255)
     static let ink3 = Color(red: 0x9A / 255, green: 0x9F / 255, blue: 0xA8 / 255)
-    /// Dummy blue: the accent until it follows the playing album's colour.
-    static let accent = Color(red: 0x1F / 255, green: 0x45 / 255, blue: 0xC2 / 255)
+    /// What marks the current thing (the dot under the middle record, the A–Z bar's letter, the
+    /// middle album's card): the ink. The interface is grayscale and colour comes only from the
+    /// covers; the owner turned down the design's blue (docs/design.md → Look, #102).
+    static let accent = ink
+    /// The seekprint's played bars: a dark grey, so the played part reads against the light grey
+    /// rest without the weight of the ink (#102).
+    static let played = Color(red: 0x3B / 255, green: 0x3F / 255, blue: 0x47 / 255)
     /// Wells such as the queue's track numbers (`$panel`).
     static let panel = Color(red: 0xE7 / 255, green: 0xE9 / 255, blue: 0xEC / 255)
-    /// The top of the Mac's Now Playing, the accent washed out, fading to white (frame
-    /// `Mac · Shelf` → Inspector, #70).
-    static let nowPlayingWash = Color(red: 0xC9 / 255, green: 0xD2 / 255, blue: 0xEE / 255)
+    /// The top of the Mac's Now Playing, fading to white (frame `Mac · Shelf` → Inspector, #70):
+    /// a neutral grey where the frame washes the accent out (#102).
+    static let nowPlayingWash = Color(red: 0xE3 / 255, green: 0xE5 / 255, blue: 0xE8 / 255)
 }
 
 /// The design's faces (docs/design.md → Look): Fira Sans Extra Condensed 800 for display and

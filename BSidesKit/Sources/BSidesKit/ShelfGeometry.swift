@@ -64,51 +64,9 @@ public struct ShelfGeometry: Equatable, Sendable {
         falloff: Double = ShelfGeometry.standardFalloff,
         spineShare: Double = ShelfGeometry.standardSpineShare
     ) -> Double {
-        max(min(preferred, width / span(neighbours: 1, falloff: falloff, spineShare: spineShare)), 0)
-    }
-
-    /// The middle record's height for a shelf that grows with its window, as on the Mac (#95):
-    /// as tall as `height` allows, so no band is left empty below the shelf, while the width
-    /// still shows `neighbours` whole records either side, up to `most`.
-    ///
-    /// Showing the neighbours never shrinks the records below `least`; only the hard limits do:
-    /// the height, and the width the facing cover and the first record either side need, as in
-    /// `recordHeight(preferred:fittingWidth:)`.
-    ///
-    /// - Parameters:
-    ///   - height: the height the shelf may take, in points.
-    ///   - shelfShare: the shelf's height for a record height of 1, with room for the dot.
-    public static func recordHeight(
-        fittingWidth width: Double, height: Double, shelfShare: Double,
-        neighbours: Int, least: Double, most: Double,
-        falloff: Double = ShelfGeometry.standardFalloff,
-        spineShare: Double = ShelfGeometry.standardSpineShare
-    ) -> Double {
-        let byHeight = height / shelfShare
-        let byFirst = width / span(neighbours: 1, falloff: falloff, spineShare: spineShare)
-        let byNeighbours = width / span(neighbours: max(neighbours, 1), falloff: falloff, spineShare: spineShare)
-        let wanted = min(max(byNeighbours, least), most)
-        return max(min(wanted, byHeight, byFirst), 0)
-    }
-
-    /// The shelf's height for a record of height 1 in portrait and on the Mac, from the frames
-    /// (340 pt for 270), with room for the dot under the middle record.
-    public static let portraitShelfShare = 1.26
-
-    /// The Mac's record height for a shelf `width` wide with `height` to grow into (#95): at
-    /// least the frame's 232 pt, as tall as the height allows while four records show either
-    /// side, and at most 420 pt, where a cover is as large as the inspector's twice over.
-    public static func macRecordHeight(fittingWidth width: Double, height: Double, falloff: Double) -> Double {
-        recordHeight(
-            fittingWidth: width, height: height, shelfShare: portraitShelfShare,
-            neighbours: 4, least: 232, most: 420, falloff: falloff)
-    }
-
-    /// The width a shelf of record height 1 needs to show the facing cover and `neighbours`
-    /// records either side of it, spines and all.
-    static func span(neighbours: Int, falloff: Double, spineShare: Double) -> Double {
         let unit = ShelfGeometry(recordHeight: 1, falloff: falloff, spineShare: spineShare)
-        return 2 * unit.record(at: Double(neighbours)).spineOuterEdge
+        let span = 2 * unit.record(at: 1).spineOuterEdge
+        return max(min(preferred, width / span), 0)
     }
 
     /// The record `offset` records from the middle: 0 is the middle, negative is to the left, and

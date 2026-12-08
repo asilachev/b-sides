@@ -53,6 +53,7 @@ struct MacShortcutsTests {
 
     @Test("Command with a letter goes somewhere; Option-Command opens and closes panes")
     func lettersGoSomewhereAndPanesUseOption() {
+        #expect(MacCommand.search.shortcut.description == "⌘K")
         #expect(MacCommand.find.shortcut.description == "⌘F")
         #expect(MacCommand.goToCurrentSong.shortcut.description == "⌘L")
         #expect(MacCommand.toggleSidebar.shortcut.description == "⌥⌘S")
