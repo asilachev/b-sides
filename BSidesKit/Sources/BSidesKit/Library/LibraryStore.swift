@@ -248,6 +248,13 @@ struct LibraryFileFormat: Sendable {
     /// Reads a file, migrating it if an older version wrote it; `nil` when there is none.
     func read<Payload: Codable & Sendable>(_ type: Payload.Type, at url: URL) throws -> Payload? {
         guard let data = try? Data(contentsOf: url) else { return nil }
+        // The common case, a file this version wrote, decodes straight from its bytes. Going
+        // through `JSONSerialization` too, as an older or broken file must, parses it twice (#84).
+        if let envelope = try? Self.decoder.decode(Envelope<Payload>.self, from: data),
+            envelope.schemaVersion == version
+        {
+            return envelope.payload
+        }
         guard var json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             try moveAside(url, as: "unreadable")
             return nil
