@@ -17,7 +17,7 @@ struct MacLibraryWindow: View {
     @Environment(\.playback) private var playback
     @Environment(\.goToPlaying) private var goToPlaying
     /// The shelf's order, as `SortedShelf` keeps it, to find the playing album in it (#86).
-    @AppStorage("ShelfOrder") private var order: AlbumOrder = .artist
+    @AppStorage("ShelfOrder", store: StorageLocation.defaults) private var order: AlbumOrder = .artist
     /// This window, to bring it forward when the mini player asks for the playing album.
     @State private var window = WindowHolder()
     @State private var section: SidebarItem? = .shelf

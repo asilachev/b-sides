@@ -4,6 +4,16 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+# Saved settings go through StorageLocation.defaults, so an isolated debug run never changes the
+# owner's (#74, #91). Only the debug launch arguments (`-BSides…`) read UserDefaults.standard.
+leaks=$(grep -rnE '@AppStorage\("[^"]*"\)|UserDefaults\.standard\.(set|string|bool|double|integer|object)\(' \
+  App/B-Sides BSidesKit/Sources | grep -v 'forKey: "BSides' || true)
+if [ -n "$leaks" ]; then
+  echo "Settings must use StorageLocation.defaults (AGENTS.md → Running the app):" >&2
+  echo "$leaks" >&2
+  exit 1
+fi
+
 # BSidesKit's tests. Package.swift turns every warning into an error, in the tests too.
 swift test --package-path BSidesKit
 
