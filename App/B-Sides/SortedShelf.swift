@@ -22,8 +22,14 @@ struct SortedShelf: View {
         // The body runs again only when the order changes: the shelf's motion lives below, in
         // ShelfScreen, so the library isn't sorted again while it rolls.
         let sorted = order.sorted(library)
+        #if os(macOS)
+        // The list view's rows, in the same order (#108).
+        let rows = sorted.map(AlbumRow.init)
+        #else
+        let rows: [AlbumRow] = []
+        #endif
         ShelfScreen(
-            albums: sorted.map(ShelfAlbum.init), covers: covers, order: $order,
+            albums: sorted.map(ShelfAlbum.init), rows: rows, covers: covers, order: $order,
             // The design draws an index only for A–Z, so for the other sorts it hides (#14).
             index: order == .artist ? ShelfIndex(albums: sorted) : nil,
             position: position, fling: fling, onPlay: onPlay, selection: selection)

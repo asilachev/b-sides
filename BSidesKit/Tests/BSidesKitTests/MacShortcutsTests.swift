@@ -66,6 +66,25 @@ struct MacShortcutsTests {
         }
     }
 
+    @Test("Command with a digit picks the view, as Finder's View menu does")
+    func digitsPickTheView() {
+        #expect(MacCommand.viewShelf.shortcut.description == "⌘1")
+        #expect(MacCommand.viewGrid.shortcut.description == "⌘2")
+        #expect(MacCommand.viewList.shortcut.description == "⌘3")
+        let views = MacCommand.allCases.filter { $0.family == .views }
+        #expect(views.compactMap(\.viewMode) == ShelfViewMode.allCases)
+        for command in views {
+            #expect(command.menu == .view)
+            #expect(command.isEnabled(in: ready))
+            // Typing in the search field leaves them working: ⌘ and a digit types nothing.
+            var typing = ready
+            typing.isTyping = true
+            #expect(command.isEnabled(in: typing))
+            #expect(!command.isEnabled(in: MacCommandContext()))
+        }
+        #expect(MacCommand.viewGrid.title(in: ready) == "as Grid")
+    }
+
     @Test("Every command has a menu")
     func everyCommandIsInAMenu() {
         let listed = [MacCommand.Menu.edit, .view, .controls, .window].flatMap(MacCommand.commands(in:))
