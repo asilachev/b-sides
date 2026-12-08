@@ -38,8 +38,10 @@ private struct AlbumDetails: View {
 
     enum TrackList: Equatable {
         case loading
-        case loaded([Track])
-        case unavailable
+        /// `offline`: the server couldn't be reached, so these are the library cache's (#69).
+        case loaded([Track], offline: Bool)
+        /// The server couldn't be reached and the cache has no tracks for the album yet.
+        case notCached
     }
 
     private let coverSize = 300.0
@@ -92,12 +94,12 @@ private struct AlbumDetails: View {
             // Rolling past albums shouldn't ask the server for each one's tracks.
             try? await Task.sleep(for: .milliseconds(200))
             guard !Task.isCancelled else { return }
-            tracks = await loadTracks()
+            await loadTracks()
         }
     }
 
     private var hasTracks: Bool {
-        if case .loaded(let list) = tracks { !list.isEmpty } else { false }
+        if case .loaded(let list, _) = tracks { !list.isEmpty } else { false }
     }
 
     /// "1994 · TRIP-HOP · GO! BEAT", leaving out what the album doesn't have.
@@ -117,11 +119,18 @@ private struct AlbumDetails: View {
                 .controlSize(.small)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
-        case .unavailable:
-            Text("The tracks show once the server can be reached.")
+        case .notCached:
+            Text("Offline. This album’s tracks aren’t in the library cache yet; they show once the server can be reached.")
                 .font(.callout)
                 .foregroundStyle(Palette.ink2)
-        case .loaded(let list):
+        case .loaded(let list, let offline):
+            if offline {
+                // Quiet, like the meta line: the tracks still play once the server is back (#69).
+                Text("OFFLINE — FROM THE LIBRARY CACHE")
+                    .font(Typeface.mono(9.5, weight: .medium))
+                    .tracking(0.8)
+                    .foregroundStyle(Palette.ink2)
+            }
             VStack(spacing: 0) {
                 ForEach(list) { track in
                     // A click plays the album from this track (#22).
@@ -148,12 +157,23 @@ private struct AlbumDetails: View {
         Task { await playback.play(album: album.id, from: model, startingAt: track) }
     }
 
-    private func loadTracks() async -> TrackList {
-        guard let library = model.library else { return .unavailable }
+    /// The cached tracks straight away, then the server's (#69). Offline, the cached ones stay,
+    /// marked as such.
+    private func loadTracks() async {
+        if let cached = await model.cachedTracks(album: album.id) {
+            tracks = .loaded(cached, offline: false)
+        }
         do {
-            return .loaded(try await library.tracks(album: album.id).map(Track.init))
+            let listed = try await model.tracks(album: album.id)
+            guard !Task.isCancelled else { return }
+            tracks = .loaded(listed.tracks, offline: listed.isOffline)
         } catch {
-            return .unavailable
+            guard !Task.isCancelled else { return }
+            if case .loaded(let cached, _) = tracks {
+                tracks = .loaded(cached, offline: true)
+            } else {
+                tracks = .notCached
+            }
         }
     }
 }

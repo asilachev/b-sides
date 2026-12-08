@@ -38,6 +38,29 @@ public enum StorageLocation {
         return suite
     }
 
+    /// Why an isolated run couldn't keep its files in `root`, or `nil` when it can.
+    ///
+    /// It creates the folders the run saves into and writes a file in each, as the run will. A
+    /// sandboxed Mac build may only write inside its container, so a folder outside it, such as
+    /// an agent's scratchpad, is refused and the run would otherwise save nothing without a word
+    /// (AGENTS.md → Running the app, #105).
+    public static func problem(isolatedRoot root: URL) -> String? {
+        for name in ["Application Support", "Caches"] {
+            let url = root.appending(path: name, directoryHint: .isDirectory)
+            let probe = url.appending(path: ".bsides-write-check")
+            do {
+                try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+                try Data().write(to: probe)
+                try FileManager.default.removeItem(at: probe)
+            } catch {
+                return "-BSidesIsolatedData can't write \(url.path(percentEncoded: false)) "
+                    + "(\(error.localizedDescription)). A sandboxed Mac build may only write inside "
+                    + "~/Library/Containers/com.silachev.bsides/Data; see AGENTS.md → Running the app."
+            }
+        }
+        return nil
+    }
+
     /// The folder for `directory`: inside `root` when the run is isolated, else the system's.
     static func folder(
         _ directory: FileManager.SearchPathDirectory, isolatedName: String, root: URL?

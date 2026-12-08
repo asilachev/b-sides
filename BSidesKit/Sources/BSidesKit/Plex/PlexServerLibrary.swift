@@ -53,6 +53,34 @@ public struct PlexServerLibrary: PlexLibrary {
         }
     }
 
+    /// A lyrics stream's text (#80): `/library/streams/{id}`, Plex's "Get a stream", which
+    /// serves a sidecar's file as it is (LRC or plain text); if the server won't (a 404 or 501
+    /// for lyrics it holds itself, such as LyricFind's), the same path with `format=xml`, as
+    /// Plexamp asks (docs/research.md → Plex API → Lyrics). `Lyrics.parse` reads either.
+    public func lyrics(stream id: Int) async throws -> String? {
+        let path = "library/streams/\(id)"
+        let data: Data
+        do {
+            data = try await connection.data(for: path, headers: ["Accept": "*/*"])
+        } catch PlexError.serverUnreachable {
+            throw PlexError.serverUnreachable
+        } catch PlexError.unauthorized {
+            throw PlexError.unauthorized
+        } catch {
+            data = try await connection.data(
+                for: path, query: [URLQueryItem(name: "format", value: "xml")],
+                headers: ["Accept": "application/xml"])
+        }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// The summary Plex keeps for an album or an artist (#80: the About tab), from
+    /// `/library/metadata/{key}`; `nil` when it has none.
+    public func summary(ratingKey: String) async throws -> String? {
+        try await decode(PlexPage<PlexSummary>.self, from: "library/metadata/\(ratingKey)")
+            .items.first?.summary
+    }
+
     /// One track by its rating key, `/library/metadata/{key}`, for a queue restored at launch
     /// whose tracks the app hasn't listed yet (#43).
     public func track(ratingKey: String) async throws -> PlexTrack {
