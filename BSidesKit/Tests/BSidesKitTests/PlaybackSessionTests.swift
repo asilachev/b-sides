@@ -266,6 +266,38 @@ struct PlaybackSessionTests {
         #expect(await session.catalog.info(for: tracks[1].ratingKey)?.title == tracks[1].title)
     }
 
+    @Test("A smart playlist's cached tracks play from the chosen one, named in the catalog")
+    func playCachedTracks() async throws {
+        let library = DemoPlexLibrary()
+        let plex = try #require(library.allAlbums.first)
+        let album = Album(plex)
+        let tracks = try await library.tracks(album: plex.ratingKey).map(Track.init)
+        try #require(tracks.count > 1)
+        let session = makeSession()
+        await session.open(.demo(PlayerTests.FakeSource()))
+
+        await session.play(tracks.map { TrackInfo($0, album: album) }, startingAt: 1)
+
+        #expect(session.player.queue.source.map(\.item) == tracks.map(\.id))
+        #expect(session.player.queue.current?.item == tracks[1].id)
+        let info = try #require(await session.catalog.info(for: tracks[0].id))
+        #expect(info.album == album.title && info.albumID == album.id)
+        #expect(info.part?.key == tracks[0].streamPath)
+    }
+
+    @Test("A Plex playlist's tracks play in its order")
+    func playPlexPlaylist() async throws {
+        let library = DemoPlexLibrary()
+        let playlist = try #require(try await library.playlists().first)
+        let tracks = try await library.tracks(playlist: playlist)
+        let session = makeSession()
+        await session.open(.demo(PlayerTests.FakeSource()))
+
+        await session.play(tracks: tracks)
+
+        #expect(session.player.queue.source.map(\.item) == tracks.map(\.ratingKey))
+    }
+
     @Test("Play from a track the album doesn't have starts at its first track")
     func playAlbumFromUnknownTrack() async throws {
         let library = DemoPlexLibrary()
