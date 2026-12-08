@@ -3,14 +3,15 @@ import BSidesKit
 import SwiftUI
 import os
 
-/// The tabs under Now Playing's volume (frame `Mac · Shelf` → Inspector Tabs, #80): Up Next, the
-/// playing track's lyrics, and about its album and artist.
+/// The tabs under Now Playing's transport (frame `Mac · Shelf` → Inspector Tabs, #80): the playing
+/// album's songs (Up Next until #193 took the queue out), the playing track's lyrics, and about
+/// its album and artist.
 enum InspectorTab: String, CaseIterable, Identifiable {
-    case upNext, lyrics, about
+    case tracks, lyrics, about
 
     var id: Self { self }
 
-    /// Up Next, or in a debug build the tab `-BSidesInspectorTab lyrics|about` names, for
+    /// Tracks, or in a debug build the tab `-BSidesInspectorTab lyrics|about` names, for
     /// screenshots and for checking a run without a click.
     static var atLaunch: InspectorTab {
         #if DEBUG
@@ -20,12 +21,12 @@ enum InspectorTab: String, CaseIterable, Identifiable {
                 return tab
             }
         #endif
-        return .upNext
+        return .tracks
     }
 
     var title: String {
         switch self {
-        case .upNext: "Up Next"
+        case .tracks: "Tracks"
         case .lyrics: "Lyrics"
         case .about: "About"
         }
