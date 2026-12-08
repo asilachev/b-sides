@@ -83,6 +83,15 @@ only a client does.
     `subsample=128`), kept in `Caches/B-Sides/Levels/<server>` (`TrackLevelsCache`) and removed
     at sign-out. A 404 is remembered until the app quits, so the next launch asks again; without
     levels, the plain scrubber shows.
+- **Format and rating (#78).** Checked 2026-12-08 by reading, not against a real server; medium
+  confidence. The audio `Stream` (`streamType` 2) under `Media` → `Part` carries `codec`,
+  `bitDepth` (lossless files), `samplingRate`, `channels` and `bitrate` (kbps); python-plexapi's
+  `AudioStream` reads the same names (`plexapi/media.py`). `Media` has `audioCodec`, `container`
+  and `bitrate` even in an album's track list, the stream only in the track's own metadata
+  (`/library/metadata/{key}`), so `TrackDetailsStore` asks for that once per track shown, and the
+  badge falls back to the `Media`'s codec and bitrate. Some servers send numbers as strings; they
+  decode either way. A track's `userRating` is 0–10 (five stars, 2 a star), set with `/:/rate`
+  (above); -1 clears it.
 - **Terms:** no developer key or registration. Plex's trademark rules allow "B-Sides" (even "for
   Plex" after it) but not "Plex" in the app's name or its icons.
 - **To check on a real server:** whether album lists include `UltraBlurColors`, which field holds

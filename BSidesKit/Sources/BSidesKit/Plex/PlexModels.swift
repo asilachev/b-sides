@@ -322,9 +322,31 @@ public struct PlexMediaStream: Decodable, Hashable, Sendable {
 
     public let id: Int
     public let streamType: Int?
+    /// The audio's codec, such as `flac` (#78).
+    public let codec: String?
+    /// Bits per sample, such as 16 or 24; Plex sends it for lossless audio.
+    public let bitDepth: Int?
+    /// Samples a second, such as 44100.
+    public let samplingRate: Int?
+    /// In kbps.
+    public let bitrate: Int?
+    public let channels: Int?
 
     enum CodingKeys: String, CodingKey {
-        case id, streamType
+        case id, streamType, codec, bitDepth, samplingRate, bitrate, channels
+    }
+
+    public init(
+        id: Int, streamType: Int?, codec: String? = nil, bitDepth: Int? = nil,
+        samplingRate: Int? = nil, bitrate: Int? = nil, channels: Int? = nil
+    ) {
+        self.id = id
+        self.streamType = streamType
+        self.codec = codec
+        self.bitDepth = bitDepth
+        self.samplingRate = samplingRate
+        self.bitrate = bitrate
+        self.channels = channels
     }
 
     public init(from decoder: any Decoder) throws {
@@ -332,6 +354,12 @@ public struct PlexMediaStream: Decodable, Hashable, Sendable {
         guard let id = try Self.lenientInt(values, .id) else { throw PlexError.invalidResponse }
         self.id = id
         streamType = try Self.lenientInt(values, .streamType)
+        // The format's details are extras: one that doesn't read is left out, not the stream.
+        codec = try? values.decodeIfPresent(String.self, forKey: .codec)
+        bitDepth = (try? Self.lenientInt(values, .bitDepth)) ?? nil
+        samplingRate = (try? Self.lenientInt(values, .samplingRate)) ?? nil
+        bitrate = (try? Self.lenientInt(values, .bitrate)) ?? nil
+        channels = (try? Self.lenientInt(values, .channels)) ?? nil
     }
 
     /// Plex sends ids as numbers, but some servers and proxies send strings; both decode.

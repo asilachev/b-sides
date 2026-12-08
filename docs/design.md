@@ -163,7 +163,13 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 - **The inspector** has two panes, switched by "NOW PLAYING" and "ALBUM" in its head, next to
   AirPlay, the mini player and Hide (`MacInspectorPane`, #70):
   - **Now Playing** shows while something is loaded, on the frame's wash (a neutral grey,
-    fading to white halfway down, #102): the playing album's cover, the title, artist · album, the
+    fading to white halfway down, #102): the playing album's cover; under it the format badge
+    and the rating (#78, `TrackDetails`): "● FLAC 16/44.1 · DIRECT" in grey mono capitals, lossy
+    files by bitrate ("MP3 320 KBPS"), the dot filled for direct play and hollow for transcoded
+    (the frame's green dot, grey since #102), and five stars on the right, ink for the rating and
+    grey for the rest, halves shown when Plex holds one. A click on a star rates the track with
+    that many, a click on its own rating clears it; the server hears it through the reporter, the
+    demo keeps it until it quits. Then the title, artist · album, the
     seekprint (#79) with elapsed and "−remaining", previous, play or pause in a black circle and
     next, the volume, and Up Next: "YOUR QUEUE · n" with Clear, then "FROM · album" with the
     whole album, every track in its order with its number (#98, `QueueDisplay`): the played ones
@@ -175,8 +181,7 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   - **Album** shows the album in the middle of the shelf, and always when nothing is loaded: its
     cover, title, artist, year, genre, label, a Play button and its tracks; a click on a track
     plays the album from it, and the playing track shows a speaker.
-  - Not built yet, and hidden in the frame (#87): shuffle and repeat (#77), the format badge and
-    the rating (#78), and the Lyrics and About
+  - Not built yet, and hidden in the frame (#87): shuffle and repeat (#77), and the Lyrics and About
     tabs (#80); Up Next shows without tabs until there's a second one, and can't be dragged to
     reorder yet (#81). The frame `Mac · Shelf · Album pane (#82)` draws the Album pane, and both
     frames the switch.
