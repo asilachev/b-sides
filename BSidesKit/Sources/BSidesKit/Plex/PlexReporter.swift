@@ -153,7 +153,7 @@ public final class PlexReporter {
 
     /// Plex rates from 0 to 10 and shows it as five stars, so a star is 2 points.
     static func plexRating(stars: Double?) -> Double? {
-        stars.map { min(10, max(0, ($0 * 2).rounded())) }
+        TrackRating.plexRating(stars: stars)
     }
 
     // MARK: Sending

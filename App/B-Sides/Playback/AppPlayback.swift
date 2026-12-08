@@ -29,6 +29,9 @@ final class AppPlayback {
     /// Where the seekprint's levels come from: the demo's made-up ones, or the chosen server's
     /// loudness analysis, kept in Caches (#79). `nil` before a library opens.
     private(set) var levels: (any TrackLevelsSource)?
+    /// The playing track's format and rating, from its own metadata (#78). `nil` before a
+    /// library opens.
+    private(set) var details: TrackDetailsStore?
     /// The library the session plays from, so a refresh that keeps it changes nothing.
     private var followed: ObjectIdentifier?
     private var autoplayed = false
@@ -86,6 +89,7 @@ final class AppPlayback {
             }
             followed = nil
             levels = nil
+            details = nil
         default:
             break
         }
@@ -98,13 +102,17 @@ final class AppPlayback {
         let library: PlaybackSession.Library
         let identity: ObjectIdentifier
         let levels: any TrackLevelsSource
+        let details: TrackDetailsStore
         if isDemo, let demo = model.library as? DemoPlexLibrary {
+            details = TrackDetailsStore { try await demo.track(ratingKey: $0) }
             identity = ObjectIdentifier(DemoPlexLibrary.self)
             let folder = (try? DemoTrackSource.defaultFolder()) ?? FileManager.default.temporaryDirectory
             library = .demo(DemoTrackSource(library: demo, catalog: catalog, folder: folder))
             levels = DemoTrackLevels()
         } else if let server = model.library as? PlexServerLibrary {
             identity = ObjectIdentifier(server.connection)
+            let connection = server.connection
+            details = TrackDetailsStore { try await PlexServerLibrary(connection: connection).track(ratingKey: $0) }
             library = .server(
                 server.connection, PlexTrackSource(connection: server.connection, catalog: catalog))
             levels = PlexTrackLevels(
@@ -116,6 +124,7 @@ final class AppPlayback {
         guard followed != identity else { return }
         followed = identity
         self.levels = levels
+        self.details = details
         await session.open(library)
         #if DEBUG
             Self.logger.notice(
