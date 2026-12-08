@@ -112,7 +112,10 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
     `Application Support/B-Sides/Audio/<server>/` with a versioned `manifest.json` of relative
     paths, evicting least recently used past the limit; `CachingTrackSource` plays from it, or
     streams and fetches the file beside the stream, or offline plays only what's on disk;
-    `OfflineAudio` holds it for the app, with the limit and which albums can play.
+    `OfflineAudio` holds it for the app, with the limit and which albums can play. Downloads
+    (#23) are `DownloadedAlbum`s in the same manifest (version 2), pinned so they're never
+    evicted; `BackgroundAudioFetcher` fetches them on the iPhone. Bump the manifest's version
+    only with a step in `AudioStore.format`'s migrations.
   - `BSidesDemo`, a second library in the package: the made-up library as Plex JSON and a
     `DemoPlexLibrary` that serves it, with covers drawn by `DemoCover`, for tests, previews and
     screenshots (#3). `scripts/demo-library.py` writes the JSON; change the script, not the JSON.

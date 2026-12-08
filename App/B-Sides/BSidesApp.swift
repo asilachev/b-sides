@@ -15,6 +15,10 @@ struct BSidesApp: App {
     @State private var goToPlaying = GoToPlaying()
     #endif
     @Environment(\.scenePhase) private var scenePhase
+    #if os(iOS)
+    /// Hands the downloads' background session its events when the system wakes the app (#23).
+    @UIApplicationDelegateAdaptor(DownloadsAppDelegate.self) private var appDelegate
+    #endif
 
     init() {
         // Before anything opens a store: an isolated run must never see the owner's data (#74).

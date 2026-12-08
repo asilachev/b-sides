@@ -24,29 +24,53 @@ private struct OfflineDimming: ViewModifier {
 struct StorageSettingsSection: View {
     @Environment(\.playback) private var playback
     @State private var confirmsRemoval = false
+    @State private var confirmsDownloadRemoval = false
 
     var body: some View {
         if let offline = playback?.offline {
             Section {
-                LabeledContent("On This Device", value: Self.bytes(offline.usage))
+                LabeledContent("Recently Played", value: Self.bytes(offline.cacheUsage))
                 Picker("Keep Up To", selection: limit(offline)) {
                     ForEach(AudioCacheLimit.choices, id: \.self) { bytes in
                         Text(Self.bytes(bytes)).tag(bytes)
                     }
                 }
-                Button("Remove Music From This Device", role: .destructive) {
+                Button("Remove Recently Played", role: .destructive) {
                     confirmsRemoval = true
                 }
-                .disabled(offline.usage == 0)
+                .disabled(offline.cacheUsage == 0)
             } header: {
                 Text("Storage")
             } footer: {
                 Text(
-                    "Tracks you play, and the next ones in the queue, stay on this device, so they play again without the network and when the server can't be reached. The oldest go first when the limit is reached."
+                    "Tracks you play, and the next ones in the queue, stay on this device, so they play again without the network and when the server can't be reached. The oldest go first when the limit is reached; downloads don't count toward it."
                 )
             }
+            Section {
+                LabeledContent("Downloads", value: Self.bytes(offline.downloadUsage))
+                #if os(iOS)
+                    // The Mac lists them in the sidebar's Offline.
+                    DownloadsSettingsList(offline: offline)
+                #endif
+                Button("Remove All Downloads", role: .destructive) {
+                    confirmsDownloadRemoval = true
+                }
+                .disabled(offline.downloads.isEmpty)
+            } footer: {
+                Text("Downloaded albums stay on this device until you remove them.")
+            }
             .confirmationDialog(
-                "Remove the music kept on this device?", isPresented: $confirmsRemoval,
+                "Remove every download?", isPresented: $confirmsDownloadRemoval,
+                titleVisibility: .visible
+            ) {
+                Button("Remove All Downloads", role: .destructive) {
+                    Task { await offline.removeAllDownloads() }
+                }
+            } message: {
+                Text("They stream from the server again when you play them.")
+            }
+            .confirmationDialog(
+                "Remove the recently played music kept on this device?", isPresented: $confirmsRemoval,
                 titleVisibility: .visible
             ) {
                 Button("Remove", role: .destructive) {

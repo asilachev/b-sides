@@ -159,7 +159,7 @@ struct AudioCacheTests {
         try await store.add(track("2", number: 1), from: file(500), fileExtension: "flac")
 
         let json = try String(contentsOf: folder.appending(path: "manifest.json"), encoding: .utf8)
-        #expect(json.contains(#""schemaVersion":1"#))
+        #expect(json.contains(#""schemaVersion":\#(AudioStore.format.version)"#))
         #expect(json.contains(#""file":"files\/1.flac""#))
         #expect(!json.contains(folder.path(percentEncoded: false)))
 
@@ -198,7 +198,7 @@ struct AudioCacheTests {
         let newer = Data(#"{"schemaVersion":99,"entries":{}}"#.utf8)
         try newer.write(to: manifest)
 
-        #expect(throws: LibraryStoreError.newerSchema(found: 99, supported: 1)) {
+        #expect(throws: LibraryStoreError.newerSchema(found: 99, supported: AudioStore.format.version)) {
             try makeStore()
         }
         #expect(try Data(contentsOf: manifest) == newer)
