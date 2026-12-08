@@ -53,6 +53,16 @@ extension AppPlayback {
 
     func previous() async { await player.previous() }
 
+    // MARK: Rating (#78)
+
+    /// Rates the track `item` with `stars` (1 to 5), or clears its rating with `nil`: the server
+    /// hears it through the reporter, which keeps it until the server takes it (#11); the demo
+    /// keeps it for this run only.
+    func rate(_ item: String, stars: Double?) async {
+        session.reporter?.rate(ratingKey: item, stars: stars)
+        await details?.setStars(stars, for: item)
+    }
+
     /// ⌥⌘→ and ⌥⌘←, as in the Mac's Music app (#96): ten seconds on or back in the track, as
     /// the seekprint's arrow keys move it (`PlaybackTimes.step`).
     func skip(by steps: Int) {
