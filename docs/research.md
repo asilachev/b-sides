@@ -83,6 +83,37 @@ only a client does.
     `subsample=128`), kept in `Caches/B-Sides/Levels/<server>` (`TrackLevelsCache`) and removed
     at sign-out. A 404 is remembered until the app quits, so the next launch asks again; without
     levels, the plain scrubber shows.
+- **Genres and styles (#107).** Albums carry `Genre` and `Style` tags, `[{"tag":"Trip Hop"}]`,
+  as they carry `Genre`; python-plexapi reads both from an album (`Album.styles`). Medium
+  confidence that a section's album list sends styles at all: B-Sides' own sweep leaves out
+  `Genre,Style,Mood` with `excludeElements`, so they are there to leave out, but a Plex forum
+  thread says list answers send only the first few tags of each kind. The cache keeps whatever
+  comes (schema version 2); to check on a real server.
+- **Stations (#107).** Checked 2026-12-08 by reading; Plex's own API docs (developer.plex.tv/pms)
+  don't describe stations, so all of this comes from clients:
+  - **The list** (high confidence): `GET /hubs/sections/{id}?includeStations=1` answers the
+    section's hubs; the stations are the items of the hub whose `context` is
+    `hub.music.stations` (python-plexapi `MusicSection.stations()`, `plexapi/library.py`) or
+    whose `hubIdentifier` is `music.stations` (a pull request to the Sillon client tested on a real
+    Plex Pass server, github.com/Wifsimster/sillon/pull/14, which found Library Radio, Deep Cuts
+    Radio, Time Travel Radio and Random Album Radio). Each has a `key` such as
+    `/library/sections/5/stations/1` (also in a Plexamp log on forums.plex.tv, "Plexamp couldn't
+    start playback", t/656577) and a `title`; they are `"type":"playlist"`, `"radio":true`.
+  - **Playing one** (high confidence on the request, medium on the details): `POST /playQueues`
+    with `type=audio` and `uri=server://{machineIdentifier}/com.plexapp.plugins.library{key}`
+    (python-plexapi `PlayQueue.create`/`fromStationKey`; the Sillon pull request; the forum log).
+    The server makes the queue; its first answer held about 20 tracks of a 460-track Library
+    Radio queue (Sillon), so `GET /playQueues/{playQueueID}?window=N` asks for more. B-Sides asks
+    for 200 and plays them as a plain queue: no further requests, nothing written to the library.
+  - **When it fails** (medium confidence): the forum log shows a station's queue coming back empty
+    when the server lacks the data it needs; B-Sides then says it couldn't start. Whether stations
+    need Plex Pass isn't documented; the Sillon test ran on a Plex Pass server.
+  - **Left out:** artist radio. python-plexapi finds it in
+    `/library/metadata/{artist}?includeStations=1` under `Stations`, with a key like
+    `/library/metadata/12855/station/<uuid>?type=10`, but no source shows the JSON's shape, and it
+    depends on Plex's popular-tracks and Sonic data. Genre and mood stations: the forum log shows a
+    mood station that generated 0 tracks, and no client documents how they're listed. Both wait
+    for a check against a real server (#119, #120).
 - **Terms:** no developer key or registration. Plex's trademark rules allow "B-Sides" (even "for
   Plex" after it) but not "Plex" in the app's name or its icons.
 - **To check on a real server:** whether album lists include `UltraBlurColors`, which field holds

@@ -24,7 +24,13 @@ struct MacLibraryWindow: View {
     @AppStorage("ShelfOrder", store: StorageLocation.defaults) private var order: AlbumOrder = .artist
     /// This window, to bring it forward when the mini player asks for the playing album.
     @State private var window = WindowHolder()
-    @State private var section: SidebarItem? = .shelf
+    @State private var section: SidebarItem? = MacLibraryWindow.launchSection
+    /// The library's artists, genres and styles, grouped once per library (#107).
+    @State private var browse = LibraryBrowse(albums: [])
+    @State private var stations = MacStations()
+    /// The artist and the genre or style chosen, kept while the sidebar is elsewhere.
+    @State private var artist: String?
+    @State private var tag: String?
     @State private var selection = ShelfSelection()
     @State private var columns = NavigationSplitViewVisibility.all
     @State private var showsInspector = MacLibraryWindow.launchShowsInspector
@@ -36,6 +42,7 @@ struct MacLibraryWindow: View {
         NavigationSplitView(columnVisibility: $columns) {
             MacSidebar(
                 model: model, library: library, covers: covers, section: $section,
+                artistCount: browse.artists.count, hasStations: !stations.stations.isEmpty,
                 showsNowPlaying: !showsNowPlaying
             )
             .navigationSplitViewColumnWidth(min: 200, ideal: 232, max: 300)
@@ -64,6 +71,12 @@ struct MacLibraryWindow: View {
         }
         .onChange(of: selection.search) { _, search in
             if !search.isEmpty { section = .shelf }
+        }
+        .onChange(of: library, initial: true) { _, library in
+            browse = LibraryBrowse(albums: library.albums)
+        }
+        .task(id: model.libraryGeneration) {
+            await stations.load(model: model, library: library)
         }
         // No toolbar: no title and no bar behind the window's buttons (#95).
         .toolbar(removing: .title)
@@ -112,7 +125,7 @@ struct MacLibraryWindow: View {
             \.libraryWindow,
             LibraryWindowActions(
                 isSearchFocused: searchFocused,
-                isShelfFocused: section == .shelf && selection.isFocused,
+                isShelfFocused: section?.showsShelf == true && selection.isFocused,
                 albumCount: library.albums.count,
                 showsSidebar: columns != .detailOnly,
                 showsInspector: showsInspector,
@@ -140,6 +153,22 @@ struct MacLibraryWindow: View {
         !UserDefaults.standard.bool(forKey: "BSidesHideInspector")
         #else
         true
+        #endif
+    }
+
+    /// `-BSidesSection artists|tags|stations` in a debug build opens the window there, to check
+    /// those views without a click (#107).
+    private static var launchSection: SidebarItem {
+        #if DEBUG
+        switch UserDefaults.standard.string(forKey: "BSidesSection") {
+        case "artists": return .artists
+        case "tags": return .tags
+        case "stations": return .stations
+        case "listen": return .listen
+        default: return .shelf
+        }
+        #else
+        return .shelf
         #endif
     }
 
@@ -183,6 +212,19 @@ struct MacLibraryWindow: View {
                 }
                 // The window's name in the Window menu; the title bar doesn't show it (#95).
                 .navigationTitle("Shelf")
+        case .artists:
+            MacBrowseView(
+                kind: .artists, model: model, library: library, browse: browse, covers: covers,
+                selection: selection, chosen: $artist)
+                .navigationTitle("Artists")
+        case .tags:
+            MacBrowseView(
+                kind: .tags, model: model, library: library, browse: browse, covers: covers,
+                selection: selection, chosen: $tag)
+                .navigationTitle("Genres & styles")
+        case .stations:
+            MacStationsView(model: model, library: library, covers: covers, stations: stations.stations)
+                .navigationTitle("Stations")
         case .listen:
             placeholder("Listen", systemImage: "play.circle", text: "What you played lately and what to play next comes here.")
         case .offline:
@@ -198,10 +240,16 @@ struct MacLibraryWindow: View {
     }
 }
 
-/// The sidebar's places (frame `Mac · Shelf` → Sidebar). Listen and Offline come with their own
-/// issues; playlists come with theirs, so the section is empty for now.
+/// The sidebar's places (frame `Mac · Shelf` → Sidebar), in its order: Listen, Shelf, Artists,
+/// Genres & styles, Stations (#107), Offline. Listen and Offline come with their own issues;
+/// playlists come with theirs, so the section is empty for now.
 enum SidebarItem: Hashable {
-    case listen, shelf, offline
+    case listen, shelf, artists, tags, stations, offline
+
+    /// Whether the place shows a shelf, which takes the shelf's keys (#96).
+    var showsShelf: Bool {
+        self == .shelf || self == .artists || self == .tags
+    }
 }
 
 struct MacSidebar: View {
@@ -209,6 +257,9 @@ struct MacSidebar: View {
     let library: LoadedLibrary
     let covers: CoverStore
     @Binding var section: SidebarItem?
+    let artistCount: Int
+    /// Stations show only when the server makes some (#107).
+    let hasStations: Bool
     /// Whether the strip with what plays shows at the foot: while the inspector doesn't show Now
     /// Playing, so the window always has one transport and never two (#70, #95).
     let showsNowPlaying: Bool
@@ -221,6 +272,13 @@ struct MacSidebar: View {
             Label("Shelf", systemImage: "square.stack")
                 .badge(library.albums.count)
                 .tag(SidebarItem.shelf)
+            Label("Artists", systemImage: "music.microphone")
+                .badge(artistCount)
+                .tag(SidebarItem.artists)
+            Label("Genres & styles", systemImage: "tag").tag(SidebarItem.tags)
+            if hasStations {
+                Label("Stations", systemImage: "dot.radiowaves.left.and.right").tag(SidebarItem.stations)
+            }
             Label("Offline", systemImage: "arrow.down.circle").tag(SidebarItem.offline)
             Section("Playlists") {
                 Text("No playlists yet")
