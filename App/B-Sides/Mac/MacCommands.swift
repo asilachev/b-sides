@@ -22,6 +22,11 @@ struct MacCommands: Commands {
         // In place of the system's sidebar and inspector items, which take ⌃⌘S and ⌃⌘I: the
         // HIG keeps Control for the system, and the scheme opens panes with ⌥⌘.
         CommandGroup(before: .toolbar) {
+            // The views first, as in Finder's View menu, each ticked while it shows (#108).
+            viewItem(.viewShelf)
+            viewItem(.viewGrid)
+            viewItem(.viewList)
+            Divider()
             item(.toggleSidebar)
             item(.toggleInspector)
             Divider()
@@ -73,6 +78,20 @@ struct MacCommands: Commands {
             .disabled(!command.isEnabled(in: context))
     }
 
+    /// A view's menu item: ticked while the view shows.
+    private func viewItem(_ command: MacCommand) -> some View {
+        Toggle(
+            command.title(in: context),
+            isOn: Binding {
+                window?.viewMode == command.viewMode
+            } set: { _ in
+                perform(command)
+            }
+        )
+        .keyboardShortcut(command.shortcut.swiftUI)
+        .disabled(!command.isEnabled(in: context))
+    }
+
     private var context: MacCommandContext {
         MacCommandContext(
             hasLibraryWindow: window != nil,
@@ -111,6 +130,8 @@ struct MacCommands: Commands {
         case .volumeUp: playback.volumeUp()
         case .volumeDown: playback.volumeDown()
         case .goToCurrentSong: goToPlaying.request()
+        case .viewShelf, .viewGrid, .viewList:
+            if let mode = command.viewMode { window?.showView(mode) }
         }
     }
 }
