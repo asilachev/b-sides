@@ -65,7 +65,7 @@ The PIN flow: the app gets a PIN from plex.tv, opens plex.tv's sign-in page, and
 PIN carries a token.
 
 - [ ] Sign in opens plex.tv in the system browser sheet, and the app picks up the token when the user approves
-- [ ] The token and a per-install client identifier are stored in the Keychain only
+- [ ] The token and a per-install client identifier are stored in the Keychain only (on the Mac, in a credentials file since #103)
 - [ ] Sign out removes the token and the cached library
 - [ ] Tests cover the PIN states (waiting, approved, expired) against a fake plex.tv
 

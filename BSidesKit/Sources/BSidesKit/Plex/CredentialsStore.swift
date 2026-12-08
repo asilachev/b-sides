@@ -3,8 +3,9 @@ import Security
 
 /// Where the plex.tv token and the per-install client identifier live.
 ///
-/// The app uses `KeychainCredentialsStore`: the token lives in the Keychain only, never in
-/// `UserDefaults`, files or logs (AGENTS.md → Ground rules, #5). Tests and previews use
+/// The iPhone uses `KeychainCredentialsStore` (#5) and the Mac `FileCredentialsStore`, because
+/// the Mac's login keychain asked for the password after every rebuild (#103). The token never
+/// goes in `UserDefaults`, other files or logs (AGENTS.md → Ground rules). Tests and previews use
 /// `InMemoryCredentialsStore`.
 public protocol CredentialsStore: Sendable {
     /// The signed-in user's token, or `nil` when nobody is signed in.

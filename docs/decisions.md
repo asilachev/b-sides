@@ -3,6 +3,31 @@
 The owner's decisions about this project, newest first. A decision that belongs to another doc,
 such as a screen or the shelf in `docs/design.md`, lives there instead.
 
+## 2026-12-08 · The Mac keeps the sign-in in a file, not the Keychain
+
+> Don't use keychain - it's annoying … use other way to save password
+
+On the Mac, the plex.tv token and the client identifier live in
+`Application Support/B-Sides/credentials.json` (`FileCredentialsStore`, #103), not the Keychain.
+A Mac build without a team falls back to the login keychain (#61), which ties each item to the
+build's code signature, so macOS asked for the login password after every rebuild.
+
+The trade-off: the file is protected by the app's sandbox container and its permissions (0600,
+the user only), not by encryption. Any process running as the user outside the sandbox could
+read it, which a Keychain item would refuse. It is excluded from backups, versioned JSON so it can
+migrate, and sign-out removes the token from it (the client identifier stays, as before, so plex.tv
+doesn't list the Mac twice). The token is still a `PlexToken`, redacted when printed, and never
+logged.
+
+Once, when there is no file yet, the Mac reads the old Keychain items with every prompt turned
+off. What reads cleanly moves into the file and is deleted from the Keychain; an item that would
+have needed a prompt stays where it is and the user signs in again. The file remembers that the
+Keychain was looked at, so later launches never touch it. An isolated run (#74) never looks.
+
+The iPhone keeps the Keychain, which never prompts there. Ruled out: the data protection keychain
+on the Mac (it needs a team-signed build, so local builds still couldn't use it) and encrypting the
+file (the key would have to live somewhere too, which brings back the Keychain).
+
 ## 2026-12-07 · Sign-out drops waiting play reports
 
 #58 asks:
