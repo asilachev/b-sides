@@ -136,9 +136,9 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   ("120 ALBUMS · A–Z BY ARTIST"), the "Shelf" title and the sort chips (white well, mono
   capitals, the chosen one filled in ink), the shelf, the A–Z rail and the album grid; the
   inspector on the right. The frame draws the facing middle cover (#85) and the grayscale look
-  (Look, #102). Not built yet, so left out of the app and hidden in the frame (#87): playlists,
-  which show "No playlists yet". The frame's Artists, Genres & styles and Stations rows are built
-  (#107) but still hidden in the frame, which has no frames for their views yet.
+  (Look, #102). The frame's Artists, Genres & styles and Stations rows are built (#107) but still
+  hidden in the frame, which has no frames for their views yet; so are its playlist rows, now
+  built (#127), while the frame shows "No playlists yet".
 - **The views** (frame `Mac · Shelf` → Mac Views, #108; `ShelfViewMode`, `AlbumGridLayout`,
   `AlbumGridSection` and `AlbumListSort` in `BSidesKit`): the view switch sits right of the sort
   chips, styled like them: a white well with a hairline, an icon per view (the shelf, a grid, a
@@ -181,6 +181,50 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   the station's tracks, up to 200, and plays them in place of the queue; the line says "ASKING THE
   SERVER…" meanwhile and "COULDN'T START: TRY AGAIN" if it fails. Artist, genre and mood radio
   are left out (docs/research.md → Plex API → Stations).
+- **Playlists** (#127; frame `Mac · Shelf` → Side Head PLAYLISTS; `SmartPlaylist`,
+  `SmartPlaylistEvaluator` and `SmartPlaylistStore` in BSidesKit): the sidebar's last section
+  lists the user's smart playlists, then the server's own, each row a label at 13 pt with a tag in
+  mono capitals at 9.5 pt on the right, as the frame's hidden rows draw them: "SMART" for the
+  user's, "PLEX" or "PLEX · SMART" for the server's. The header's + makes a smart playlist; with
+  none at all the section offers "New Smart Playlist…". A smart playlist's menu has Edit Rules…,
+  Rename… and Delete… (which asks first, and says the music stays). A playlist's page has the
+  kind and the count and length in mono capitals, the name in the display face, a smart
+  playlist's rules in a sentence, Play (ink) and Edit Rules…, and the tracks as a list: number,
+  title, artist — album, length. A double click or Return plays from a track, as does its menu's
+  Play from Here.
+  - **The editor** is a sheet: a mono kicker, the name in the display face, "Match all/any of
+    these rules", one row per rule (field, comparison, a value editor that suits the field: text
+    with the library's names to pick from, numbers, a decade, stars, minutes, "in the last 3
+    months" or a date), + and − on each row, a limit in tracks or albums, an order (artist,
+    album, year, date added, most played, last played, rating or random, any of them reversed),
+    and a mono line with how many albums match as the rules change. A new playlist can start
+    from a template (Recently added, Never played, Most played, Top rated, The 1990s, Long
+    tracks); the user starts with no playlists, and none is made for them.
+  - **Fields:** artist, album, genre, style, mood, label, year, decade, date added, album plays,
+    last played and album rating belong to the album, and are always known from the cached
+    library; track rating, track plays and track length belong to tracks. Text compares without
+    case or accents; tags match when any of the album's does; an empty value matches everything;
+    half stars count as halves (3½ is not "at least 4") and unrated as no stars; never played is "not in the last" anything. Play counts and dates are Plex's (`viewCount`,
+    `lastViewedAt`) until the app keeps its own history (#130).
+  - **Rules on tracks** look at the tracks known: the library cache holds an album's tracks once
+    it was opened (only tracks cached since the album last changed count: older ones may name
+    files the server no longer has), so an album whose album rules don't settle it waits until its tracks are
+    listed. Opening or playing the playlist lists them, up to 300 albums at a time, and keeps
+    them for the session (for that server only: rating keys belong to a server), so the playlist fills in as it's used; the editor counts "more to
+    check" and the page notes albums it couldn't list (offline). Without a limit a playlist lists
+    at most 2,000 tracks.
+  - **Live:** a playlist is worked out again whenever the library changes (each refresh) or its
+    rules do; 10,000 albums and 100,000 tracks evaluate in about 0.1 s after a 0.4 s index, in a
+    debug build (the test "10,000 albums and 100,000 cached tracks evaluate quickly").
+  - **Kept on the device,** never on the server (AGENTS.md → read-only on the library), in
+    `Application Support/Playlists/smart-playlists.json`, versioned like the cache and migrated,
+    never wiped; it is backed up, it isn't tied to a server, and sign-out leaves it. When the
+    file can't be opened, or a newer build wrote it, the sidebar says playlists can't be saved
+    and New, Edit, Rename and Delete are off, so nothing the user makes is lost. Plex's own
+    playlists, smart ones too, are read and played only (docs/research.md → Plex API →
+    Playlists).
+  - A debug run takes `-BSidesSection playlist -BSidesPlaylist <name>` to open a playlist,
+    `-BSidesPlayPlaylist YES` to play it and `-BSidesEditPlaylist YES` to open its editor.
 - **No toolbar** (#95): the content runs under a transparent title bar that holds only the
   window's buttons; there's no title, no sidebar button and no bar. The owner asked "Do we need a
   top navbar?": everything it held has a better place. The search field sits at the top of the
