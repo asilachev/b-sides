@@ -2,12 +2,9 @@
 import BSidesKit
 import SwiftUI
 
-/// The inspector beside the Mac's shelf (frame `Mac · Shelf` → Inspector, #22): the album in the
-/// middle, with its cover, title, artist, year, genre and label, a Play button and its tracks.
-///
-/// The frame draws the inspector as Now Playing, with the transport and the queue (#70); this
-/// shows the album the shelf has in the middle, which is what Play and Space start. A click on a
-/// track plays the album from there.
+/// The inspector's album pane (#22): the album in the middle of the shelf, with its cover, title,
+/// artist, year, genre and label, a Play button and its tracks. It's what Play and Space start;
+/// a click on a track plays the album from there. `MacInspector` shows it, or Now Playing (#70).
 struct AlbumInspector: View {
     let model: ConnectModel
     let library: LoadedLibrary
@@ -37,7 +34,6 @@ private struct AlbumDetails: View {
     let covers: CoverStore
 
     @Environment(\.playback) private var playback
-    @Environment(\.displayScale) private var displayScale
     @State private var tracks: TrackList = .loading
 
     enum TrackList: Equatable {
@@ -49,10 +45,11 @@ private struct AlbumDetails: View {
     private let coverSize = 300.0
 
     var body: some View {
-        let pixels = Int((coverSize * displayScale).rounded())
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                cover(pixels: pixels)
+                InspectorCover(album: album, covers: covers, size: coverSize)
+                    .overlay { Rectangle().strokeBorder(.black.opacity(0.1), lineWidth: 1) }
+                    .shadow(color: .black.opacity(0.12), radius: 10, y: 6)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(album.title)
                         .font(Typeface.display(28))
@@ -82,10 +79,8 @@ private struct AlbumDetails: View {
                 .disabled(playback == nil || !hasTracks)
                 trackList
             }
-            .padding(20)
-        }
-        .task(id: CoverStore.Key(album, pixels: pixels)) {
-            await covers.load(album, pixels: pixels)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 20)
         }
         .task {
             // Rolling past albums shouldn't ask the server for each one's tracks.
@@ -106,23 +101,6 @@ private struct AlbumDetails: View {
         if let genre = album.genre { parts.append(genre.uppercased()) }
         if let label = details?.label, !label.isEmpty { parts.append(label.uppercased()) }
         return parts.joined(separator: " · ")
-    }
-
-    private func cover(pixels: Int) -> some View {
-        let dressed = covers.dressed(album)
-        return ZStack {
-            dressed.spine.color
-            if let image = covers.image(album, pixels: pixels) {
-                Image(decorative: image, scale: 1)
-                    .resizable()
-                    .interpolation(.high)
-            }
-        }
-        .aspectRatio(1, contentMode: .fit)
-        .frame(maxWidth: coverSize)
-        .overlay { Rectangle().strokeBorder(.black.opacity(0.1), lineWidth: 1) }
-        .shadow(color: .black.opacity(0.12), radius: 10, y: 6)
-        .accessibilityHidden(true)
     }
 
     @ViewBuilder

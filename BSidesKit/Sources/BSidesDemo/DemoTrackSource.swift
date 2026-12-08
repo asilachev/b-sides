@@ -33,7 +33,7 @@ public struct DemoTrackSource: TrackSource {
         let url = try DemoAudio.file(named: item, seconds: seconds, in: folder)
         return PlayableTrack(
             item: item, title: info.title, artist: info.artist, album: info.album,
-            duration: seconds, streamURL: url)
+            duration: seconds, streamURL: url, albumID: info.albumID)
     }
 }
 

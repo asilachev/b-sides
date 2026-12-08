@@ -546,6 +546,11 @@ enum Palette {
     static let ink3 = Color(red: 0x9A / 255, green: 0x9F / 255, blue: 0xA8 / 255)
     /// Dummy blue: the accent until it follows the playing album's colour.
     static let accent = Color(red: 0x1F / 255, green: 0x45 / 255, blue: 0xC2 / 255)
+    /// Wells such as the queue's track numbers (`$panel`).
+    static let panel = Color(red: 0xE7 / 255, green: 0xE9 / 255, blue: 0xEC / 255)
+    /// The top of the Mac's Now Playing, the accent washed out, fading to white (frame
+    /// `Mac · Shelf` → Inspector, #70).
+    static let nowPlayingWash = Color(red: 0xC9 / 255, green: 0xD2 / 255, blue: 0xEE / 255)
 }
 
 /// The design's faces (docs/design.md → Look): Fira Sans Extra Condensed 800 for display and

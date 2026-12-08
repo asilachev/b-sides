@@ -1,9 +1,11 @@
 #if os(macOS)
 import BSidesKit
 import SwiftUI
+import os
 
 /// The Mac's library window (frame `Mac · Shelf`, #22): the sidebar, the shelf at the Mac's
-/// record height in the main area, and the inspector for the album in the middle.
+/// record height in the main area, and the inspector: Now Playing, or the album in the middle
+/// (#70).
 ///
 /// The window's toolbar and sidebar are the system's own, so they get the Mac's own glass
 /// (docs/design.md → Liquid Glass); the shelf and the inspector stay solid.
@@ -16,6 +18,7 @@ struct MacLibraryWindow: View {
     @State private var section: SidebarItem? = .shelf
     @State private var selection = ShelfSelection()
     @State private var showsInspector = true
+    @State private var inspectorPane = MacInspectorPane()
     @State private var isSearching = false
     @FocusState private var searchFocused: Bool
 
@@ -26,20 +29,39 @@ struct MacLibraryWindow: View {
         } detail: {
             detail
                 .toolbar {
-                    // What plays, with back, play or pause and next (#43), until the inspector
-                    // shows Now Playing as the frame draws it (#70).
-                    if let playback {
+                    // The small transport from #43, only while the inspector doesn't show Now
+                    // Playing: the window always has one transport, never two (#70).
+                    if let playback, !showsNowPlaying {
                         ToolbarItem(placement: .navigation) {
                             ToolbarTransport(player: playback.player)
                         }
                     }
                 }
                 .inspector(isPresented: $showsInspector) {
-                    AlbumInspector(model: model, library: library, album: selection.album, covers: covers)
-                        .inspectorColumnWidth(min: 280, ideal: 340, max: 420)
+                    MacInspector(
+                        model: model, library: library, album: selection.album, covers: covers,
+                        pane: shownPane,
+                        choose: { inspectorPane.choose($0) },
+                        hide: { showsInspector = false }
+                    )
+                    .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
                 }
         }
-        .onChange(of: showsInspector, initial: true) { selection.showsCaption = !showsInspector }
+        // Playing something new brings Now Playing up (`MacInspectorPane`, #70).
+        .onChange(of: playback?.player.queue, initial: true) { _, queue in
+            inspectorPane.queueChanged(queue ?? PlayQueue())
+        }
+        #if DEBUG
+        // What the inspector shows, for checking a run without a screenshot (#70).
+        .onChange(of: showsInspector ? "\(shownPane)" : "hidden", initial: true) { _, shown in
+            Logger(subsystem: "com.silachev.bsides", category: "mac")
+                .notice("Inspector: \(shown, privacy: .public), toolbar transport \(!showsNowPlaying)")
+        }
+        #endif
+        // The album shows under the shelf too, unless the inspector shows it (#22).
+        .onChange(of: showsInspector && shownPane == .album, initial: true) { _, inspectorShowsAlbum in
+            selection.showsCaption = !inspectorShowsAlbum
+        }
         .focusedSceneValue(
             \.libraryWindow,
             LibraryWindowActions(
@@ -53,6 +75,16 @@ struct MacLibraryWindow: View {
                     Task { await playback?.playPause(orPlay: selection.album?.id, from: model) }
                 }
             ))
+    }
+
+    /// The inspector's pane: Now Playing while something is loaded, unless the user chose the
+    /// album.
+    private var shownPane: MacInspectorPane.Pane {
+        inspectorPane.shown(isLoaded: playback?.hasTrack ?? false)
+    }
+
+    private var showsNowPlaying: Bool {
+        showsInspector && shownPane == .nowPlaying
     }
 
     @ViewBuilder
@@ -71,8 +103,8 @@ struct MacLibraryWindow: View {
                 .searchFocused($searchFocused)
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
-                        Button("Album Info", systemImage: "sidebar.trailing") { showsInspector.toggle() }
-                            .help(showsInspector ? "Hide the album's details" : "Show the album's details")
+                        Button("Inspector", systemImage: "sidebar.trailing") { showsInspector.toggle() }
+                            .help(showsInspector ? "Hide the inspector" : "Show Now Playing and the album")
                     }
                 }
                 .navigationTitle("Shelf")

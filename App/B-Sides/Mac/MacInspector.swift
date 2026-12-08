@@ -1,0 +1,136 @@
+#if os(macOS)
+import AVKit
+import BSidesKit
+import SwiftUI
+
+/// The inspector beside the Mac's shelf (frame `Mac · Shelf` → Inspector, #22, #70): Now Playing
+/// while something is loaded, else the album in the middle of the shelf. Its head switches
+/// between the two with one click; `MacInspectorPane` in BSidesKit decides which shows.
+struct MacInspector: View {
+    let model: ConnectModel
+    let library: LoadedLibrary
+    let album: ShelfAlbum?
+    let covers: CoverStore
+    /// The pane on show.
+    let pane: MacInspectorPane.Pane
+    let choose: (MacInspectorPane.Pane) -> Void
+    let hide: () -> Void
+
+    @Environment(\.playback) private var playback
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        VStack(spacing: 0) {
+            head
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
+                .padding(.bottom, 10)
+            switch pane {
+            case .nowPlaying:
+                if let playback {
+                    NowPlayingInspector(model: model, playback: playback, library: library, covers: covers)
+                }
+            case .album:
+                AlbumInspector(model: model, library: library, album: album, covers: covers)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background {
+            if pane == .nowPlaying {
+                // The frame's wash: the accent, washed out, fading to white halfway down.
+                LinearGradient(
+                    stops: [.init(color: Palette.nowPlayingWash, location: 0), .init(color: .white, location: 0.55)],
+                    startPoint: .top, endPoint: .bottom)
+            } else {
+                Palette.background
+            }
+        }
+        .environment(\.colorScheme, .light)
+    }
+
+    /// "NOW PLAYING" and "ALBUM" on the left, AirPlay, the mini player and hiding the
+    /// inspector on the right (frame → Inspector Head).
+    private var head: some View {
+        HStack(spacing: 14) {
+            paneButton("Now Playing", .nowPlaying)
+                .disabled(!(playback?.hasTrack ?? false))
+            paneButton("Album", .album)
+            Spacer(minLength: 8)
+            RoutePicker()
+                .frame(width: 18, height: 18)
+                .help("AirPlay")
+            Button("Mini Player", systemImage: "pip") { openWindow(id: "mini-player") }
+                .help("Open the mini player")
+            Button("Hide Inspector", systemImage: "sidebar.trailing") { hide() }
+                .help("Hide the inspector")
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.plain)
+        .font(.system(size: 13))
+        .foregroundStyle(Palette.ink2)
+    }
+
+    private func paneButton(_ title: String, _ target: MacInspectorPane.Pane) -> some View {
+        let selected = pane == target
+        return Button {
+            choose(target)
+        } label: {
+            Text(title.uppercased())
+                .font(Typeface.mono(9.5, weight: .semibold))
+                .tracking(0.8)
+                .foregroundStyle(selected ? Palette.ink : Palette.ink3)
+                .contentShape(.rect)
+        }
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// The system's AirPlay and output picker (docs/design.md → The queue: "AirPlay comes from the
+/// system picker").
+private struct RoutePicker: NSViewRepresentable {
+    func makeNSView(context: Context) -> AVRoutePickerView {
+        let picker = AVRoutePickerView()
+        picker.isRoutePickerButtonBordered = false
+        return picker
+    }
+
+    func updateNSView(_ picker: AVRoutePickerView, context: Context) {}
+}
+
+/// A square cover, or its spine colour while it loads (#22, #70).
+struct InspectorCover: View {
+    let album: ShelfAlbum?
+    let covers: CoverStore
+    /// Its side in points.
+    let size: Double
+
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        let pixels = Int((size * displayScale).rounded())
+        ZStack {
+            if let album {
+                covers.dressed(album).spine.color
+                if let image = covers.image(album, pixels: pixels) {
+                    Image(decorative: image, scale: 1)
+                        .resizable()
+                        .interpolation(.high)
+                }
+            } else {
+                Palette.panel
+                Image(systemName: "music.note")
+                    .font(.system(size: size / 3))
+                    .foregroundStyle(Palette.ink3)
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .frame(maxWidth: size)
+        .accessibilityHidden(true)
+        .task(id: album.map { CoverStore.Key($0, pixels: pixels) }) {
+            guard let album else { return }
+            await covers.load(album, pixels: pixels)
+        }
+    }
+}
+#endif

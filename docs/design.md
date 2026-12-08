@@ -12,7 +12,7 @@ Design).
 | 00 · Research | The design research and the principles |
 | 01 · Look & feel | Palette, type, the shelf's anatomy (at rest, swipe, tap; sorted by colour), Liquid Glass rules, components |
 | 02 · iPhone | 01 Listen, 02 Shelf, 03 Shelf · landscape, 04 Album, 05 Now Playing, 06 Up Next, 07 Lyrics · dark, 08 Artist, 09 Search · browse |
-| 03 · Mac | Mac · Shelf: sidebar, the shelf with a hover tip, the inspector |
+| 03 · Mac | Mac · Shelf: sidebar, the shelf with a hover tip, the inspector as Now Playing |
 
 The frames aren't numbered `N.M · Title` yet, and some states aren't drawn: sign-in, offline,
 empty, loading and error states, settings, the Mac mini player and CarPlay (#4).
@@ -113,12 +113,27 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 
 - **The window:** the system's sidebar (Listen, Shelf, Offline, then Playlists, with the server
   and library at its foot, which open the settings), the shelf at 232 pt in the main area with the
-  title and sort chips above it and the A–Z bar below, and an inspector on the right for the album
-  in the middle: its cover, title, artist, year, genre, label, a Play button and its tracks; a
-  click on a track plays the album from it, and the playing track shows a speaker. The caption
-  and the Play button under the shelf hide while the inspector shows the album. The window's
-  toolbar has the small transport from #43 (what plays, back, play or pause, next). The frame
-  draws the inspector as Now Playing with a scrubber, volume and the queue; that is #70.
+  title and sort chips above it and the A–Z bar below, and the inspector on the right.
+- **The inspector** has two panes, switched by "NOW PLAYING" and "ALBUM" in its head, next to
+  AirPlay, the mini player and Hide (`MacInspectorPane`, #70):
+  - **Now Playing** shows while something is loaded, on the frame's wash (the accent washed out,
+    fading to white halfway down): the playing album's cover, the title, artist · album, a
+    scrubber with elapsed and "−remaining" that seeks when let go, previous, play or pause in a
+    black circle and next, the volume, and Up Next: "YOUR QUEUE · n" with Clear, then "NEXT FROM
+    · album" with the rest of the source and the tracks' numbers (`QueueDisplay`). A click on a
+    row plays it; its menu removes it. Playing something new brings Now Playing up; otherwise the
+    user's choice holds, and rolling the shelf doesn't take it away.
+  - **Album** shows the album in the middle of the shelf, and always when nothing is loaded: its
+    cover, title, artist, year, genre, label, a Play button and its tracks; a click on a track
+    plays the album from it, and the playing track shows a speaker.
+  - The caption and the Play button under the shelf hide while the inspector shows the album.
+  - Not built yet, though the frame draws them: shuffle and repeat (#77), the format badge and
+    the rating (#78), the seekprint, a waveform for a scrubber (#79), and the Lyrics and About
+    tabs (#80); Up Next shows without tabs until there's a second one, and can't be dragged to
+    reorder yet (#81). The frame doesn't draw the Album pane or the switch (#82).
+- **The toolbar** has the small transport from #43 (what plays, back, play or pause, next) only
+  while the inspector is hidden or shows the album, so the window always has one transport and
+  never two (#70).
 - **Hover:** the album under the pointer shows in a tip 18 pt right of and 14 pt below it, on the
   ink colour: the title in the display face, then artist, year and "SPACE TO PLAY" for the
   middle record, "CLICK TO SELECT" for the others. A record covers its spine and the part of its
@@ -133,8 +148,9 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 - **Scrolling:** a trackpad drags the shelf while the fingers move and flings it when they lift
   (the system's momentum is left out, so it lands on a whole record); a mouse wheel rolls a
   record a notch.
-- **Menus:** Controls holds Play/Pause (Space), Next (⌘→) and Previous (⌘←), which stand aside
-  while the search field is typed in; the settings are in the Settings window (⌘,); the mini
+- **Menus:** Controls holds Play/Pause (Space), Next (⌘→), Previous (⌘←), Volume Up (⌘↑) and
+  Volume Down (⌘↓), as in the Mac's Music app, which stand aside while the search field is typed
+  in. The volume is the player's own, in steps of a tenth, kept between launches (#70); the settings are in the Settings window (⌘,); the mini
   player (⇧⌘M) is a small window with the cover, track, artist and transport. The connect
   screens are cards of 520 pt in the middle of the window, with their buttons in them.
 

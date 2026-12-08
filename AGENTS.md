@@ -84,6 +84,9 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   keeps the user's server and sections, ids and names only (#6). `PlexReporter` follows the
   `Player` to send timelines, scrobbles and ratings, which wait in a saved outbox
   (`FilePlexOutboxStore`, one per server) while the server is unreachable (#11).
+  `Playback/NowPlayingDisplay.swift` holds what the Mac's Now Playing inspector shows:
+  `PlaybackTimes` for the scrubber, `QueueDisplay` for Up Next and `MacInspectorPane` for which
+  pane shows; the `Player` keeps the volume (#70).
   - `Library/`: the cache (#7). `LibraryStore` keeps a section as versioned JSON in Application
     Support (`library.json` plus `tracks/<album>.json`, excluded from backup); `LibrarySync`
     fills it from any `PlexLibrary`. Bump `schemaVersion` only with a step in

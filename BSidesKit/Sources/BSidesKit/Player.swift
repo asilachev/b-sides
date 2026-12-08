@@ -25,6 +25,9 @@ public final class Player {
     /// goes back in the queue otherwise.
     public static let restartThreshold: Double = 3
 
+    /// How far Volume Up and Volume Down move the volume (⌘↑ and ⌘↓ on the Mac, #70).
+    public static let volumeStep: Double = 0.1
+
     /// What plays now and next (docs/design.md → The queue). Change it with `editQueue`.
     public private(set) var queue = PlayQueue<String>()
     /// The current track, once its stream is known.
@@ -36,6 +39,9 @@ public final class Player {
     public private(set) var duration: Double?
     /// The last thing that went wrong, with the token redacted; cleared by the next track.
     public private(set) var error: PlaybackError?
+    /// How loud the player plays, from 0 (silent) to 1 (full), apart from the system's output
+    /// volume (#70). Change it with `setVolume(_:)`; the app keeps it between launches.
+    public private(set) var volume: Double = 1
 
     @ObservationIgnored private let engine: any AudioEngine
     @ObservationIgnored private let source: any TrackSource
@@ -171,6 +177,29 @@ public final class Player {
         queue.elapsed = target
         save()
     }
+
+    /// Sets the volume, kept between 0 and 1. A value that isn't a number changes nothing.
+    public func setVolume(_ value: Double) {
+        guard !value.isNaN else { return }
+        volume = min(max(value, 0), 1)
+        engine.setVolume(Float(volume))
+    }
+
+    /// Turns the volume up to the next whole step, so steps land on 0.1, 0.2… even after the
+    /// slider left it between them.
+    public func volumeUp() {
+        let steps = (volume * Self.stepsPerFullVolume + 1e-9).rounded(.down)
+        setVolume((steps + 1) / Self.stepsPerFullVolume)
+    }
+
+    /// Turns the volume down to the step below.
+    public func volumeDown() {
+        let steps = (volume * Self.stepsPerFullVolume - 1e-9).rounded(.up)
+        setVolume((steps - 1) / Self.stepsPerFullVolume)
+    }
+
+    /// Steps counted as whole numbers and divided at the end, so three steps up is exactly 0.3.
+    private static var stepsPerFullVolume: Double { (1 / volumeStep).rounded() }
 
     /// Changes the queue, such as "Play next" or a reorder, and keeps the engine in step: a new
     /// current entry starts, a new next entry is loaded ahead.

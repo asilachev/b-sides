@@ -19,6 +19,8 @@ public protocol AudioEngine: AnyObject {
     func play()
     func pause()
     func seek(to seconds: Double)
+    /// How loud to play, from 0 (silent) to 1 (full), for every item from now on (#70).
+    func setVolume(_ volume: Float)
     /// Stops and unloads everything.
     func stop()
 }

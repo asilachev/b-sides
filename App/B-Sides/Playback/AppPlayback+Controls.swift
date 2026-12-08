@@ -1,6 +1,6 @@
 import BSidesKit
 
-/// What the Mac's menus, inspector and mini player ask of playback (#22). They read the
+/// What the Mac's menus, inspector and mini player ask of playback (#22, #70). They read the
 /// `Player`'s state, which is observable, so they follow it.
 extension AppPlayback {
     var isPlaying: Bool {
@@ -27,6 +27,29 @@ extension AppPlayback {
     }
 
     func next() async { await player.next() }
+
+    // MARK: Volume (#70)
+
+    /// Where the volume is kept between launches; an isolated run keeps its own (#74).
+    static let volumeKey = "PlayerVolume"
+
+    /// Sets the volume from the inspector's slider and keeps it for the next launch.
+    func setVolume(_ volume: Double) {
+        player.setVolume(volume)
+        StorageLocation.defaults.set(player.volume, forKey: Self.volumeKey)
+    }
+
+    /// Volume Up in the Controls menu (⌘↑, as in the Mac's Music app).
+    func volumeUp() {
+        player.volumeUp()
+        StorageLocation.defaults.set(player.volume, forKey: Self.volumeKey)
+    }
+
+    /// Volume Down in the Controls menu (⌘↓).
+    func volumeDown() {
+        player.volumeDown()
+        StorageLocation.defaults.set(player.volume, forKey: Self.volumeKey)
+    }
 
     func previous() async { await player.previous() }
 }

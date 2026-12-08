@@ -25,8 +25,9 @@ struct ShelfPlayButton: View {
     }
 }
 
-/// A small transport for the Mac's toolbar: what plays, back, play or pause, and next. The real
-/// Mac mini player comes with the Mac window (#22).
+/// A small transport for the Mac's toolbar (#43): what plays, back, play or pause, and next. It
+/// shows while the inspector is hidden or shows the album, so the window always has a transport;
+/// the inspector's Now Playing has the full one (#70).
 struct ToolbarTransport: View {
     let player: Player
 

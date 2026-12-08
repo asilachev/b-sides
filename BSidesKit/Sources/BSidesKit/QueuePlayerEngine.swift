@@ -101,6 +101,12 @@ public final class QueuePlayerEngine: AudioEngine {
         }
     }
 
+    public func setVolume(_ volume: Float) {
+        // The queue player's own volume, so it holds across items and the system's output
+        // volume stays the user's.
+        player.volume = volume
+    }
+
     public func stop() {
         player.pause()
         player.removeAllItems()
