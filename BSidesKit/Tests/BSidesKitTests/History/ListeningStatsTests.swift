@@ -163,8 +163,9 @@ struct ListeningStatsTests {
             stats = ListeningStats(plays: plays, now: now, timeZone: Self.belgrade)
         }
         #expect(stats.totals[.allTime]?.plays == 100_000)
-        // Generous for a debug build on a shared CI runner; a release build takes far less.
-        #expect(took < .seconds(3), "100,000 plays took \(took)")
+        // About half a second in a debug build on an idle Mac; the bound is generous because
+        // other builds share the CI runner and the owner's Mac. A release build takes far less.
+        #expect(took < .seconds(6), "100,000 plays took \(took)")
     }
 
     @Test func theDemoHistoryIsTheSameOnEveryRun() async {
