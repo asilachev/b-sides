@@ -278,11 +278,25 @@ def main():
         per_disc = rng.randrange(4, 12)
         album["leafCount"] = discs * per_disc
         codec, container_name, bitrate = rng.choice(CODECS)
+        # The audio stream's details for the format badge (#78), from the album's own generator
+        # so the shared one, and every name and number drawn after it, stays as it was.
+        album_rng = random.Random(int(album_key))
+        if codec in ("flac", "alac"):
+            bit_depth, sampling_rate = album_rng.choice(
+                [(16, 44100), (16, 44100), (24, 96000), (24, 48000), (16, 48000)])
+        else:
+            bit_depth, sampling_rate = None, 44100
         for disc in range(1, discs + 1):
             for number in range(1, per_disc + 1):
                 track_key = key()
                 part_id = int(track_key) + 500_000
                 duration = rng.randrange(95, 420) * 1000 + rng.randrange(1000)
+                stream = {
+                    "id": part_id + 500_000, "streamType": 2, "codec": codec, "channels": 2,
+                    "bitrate": bitrate, "samplingRate": sampling_rate,
+                }
+                if bit_depth is not None:
+                    stream["bitDepth"] = bit_depth
                 track = {
                     "ratingKey": track_key,
                     "key": f"/library/metadata/{track_key}",
@@ -307,9 +321,14 @@ def main():
                             "id": part_id,
                             "key": f"/library/parts/{part_id}/{added}/file.{container_name}",
                             "duration": duration, "container": container_name,
+                            "Stream": [stream],
                         }],
                     }],
                 }
+                # The user's rating on some tracks (#78), from the track's own generator.
+                track_rng = random.Random(int(track_key))
+                if track_rng.random() < 0.15:
+                    track["userRating"] = float(track_rng.randrange(1, 6) * 2)
                 if compilation:
                     track["originalTitle"] = rng.choice(artists[:-1])["title"]
                 if track["parentThumb"] is None:
