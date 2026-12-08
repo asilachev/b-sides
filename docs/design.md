@@ -12,9 +12,12 @@ Design).
 | 00 · Research | The design research and the principles |
 | 01 · Look & feel | Palette, type, the shelf's anatomy (at rest and swipe; sorted by colour), Liquid Glass rules, components |
 | 02 · iPhone | 01 Listen, 02 Shelf, 03 Shelf · landscape, 04 Album, 05 Now Playing, 06 Up Next, 07 Lyrics · dark, 08 Artist, 09 Search · browse |
-| 03 · Mac | Mac · Shelf: sidebar, the shelf with a hover tip, the album grid, the inspector as Now Playing; Mac · Shelf · Album pane: the inspector's Album pane and the sidebar's now-playing strip; Mac · Mini Player playing, with nothing playing, and on hover with Go to Current Song; Mac · Album card (#151): Space's card over the shelf; Mac · Album menu, download (#150): a record's menu with Download, and its states; Mac · Shelf · inspector hidden (#152): the button that brings the inspector back |
+| 03 · Mac | Mac · Shelf: sidebar, the shelf with a hover tip, the album grid, the inspector as Now Playing; Mac · Shelf · Album pane: the inspector's Album pane and the sidebar's now-playing strip; Mac · Mini Player playing, with nothing playing, and on hover with Go to Current Song; Mac · Album card (#151): Space's card over the shelf; Mac · Album menu, download (#150): a record's menu with Download, and its states; Mac · Shelf · inspector hidden (#152): the button that brings the inspector back; Mac · Now Playing · compact (#193): the inspector with one slim transport row and the album's songs filling the rest |
+| 04 · Mac · Translucent (#191) | Proposed, awaiting the owner's review. `1.0 · The translucent window · anatomy`; the window with the inspector shown and hidden in each view, `1.1`–`1.2` Shelf, `1.3`–`1.4` Grid, `1.5`–`1.6` List, `1.7`–`1.8` Columns; the column browser's states, `2.1 · Columns · nothing chosen`, `2.2 · artist chosen`, `2.3 · album chosen`, `2.4 · track playing`, `2.5 · keyboard focus moving`, `2.6 · search narrowing`, `2.7 · genres & styles path`, `2.8 · offline`, `2.9 · empty`, each with notes on its keys, clicks and inspector, and `2.0 · Column browser · keys and the inspector`. The inspector's show/hide button is its own capsule beside the view switch (#197). The columns are plain text divided by Finder's hairlines. Off to the right, `2.V · Column browser · variants, not chosen (#191)`: `A · Ambient`, `B · Cover-led` and `C · Album stage`, kept for the record |
+| 05 · Journeys (#191) | One board per flow, each step a small window numbered `N.M · Title (#191)` with arrows between steps, a numbered mark for every press and what it leads to; each step tagged built, partly proposed, proposed or hidden for now: `3 · First launch & sign-in`, `4 · Choosing a server and library`, `5 · The first sync`, `6 · Browsing: shelf, grid, list, columns`, `7 · Artists, genres & styles, stations`, `8 · Playlists & smart playlists`, `9 · Search & find`, `10 · Playing`, `11 · The queue`, `12 · The inspector`, `13 · The album card`, `14 · Downloads & offline`, `15 · Last.fm & statistics`, `16 · Settings & sign-out`, `17 · When something goes wrong`. Each board ends with its keyboard path, the same flow with no mouse (#197) |
+| 06 · Keyboard, Help, Settings, Dark (#197–#199) | Proposed. `K.1 · Keyboard Shortcuts sheet (#197)`; Help pages `H.1 · Getting started`, `H.2 · Using the keyboard`, `H.3 · Playing music`; Settings in six panes after Apple's HIG, `S.1 · General`, `S.2 · Playback`, `S.3 · Library`, `S.4 · Downloads`, `S.5 · Accounts`, `S.6 · Advanced` (#198), each row tagged built or proposed; dark versions `D.1 · Dark · Shelf and Now Playing`, `D.2 · Dark · Columns`, `D.3 · Dark · Settings · General`, `D.4 · Dark · Keyboard Shortcuts` (#199) |
 
-The frames aren't numbered `N.M · Title` yet, and some states aren't drawn: sign-in, offline,
+Pages 00–03 aren't numbered `N.M · Title` yet (04 and 05 are, #191), and some states aren't drawn: sign-in, offline,
 empty, loading and error states, settings and CarPlay (#4). Each changed frame's name cites its
 issue, such as `Mac · Shelf (#104)`. Since #87 the frames match the app as built: the facing
 middle cover (#85), no floor shadow (#95), the grayscale look (#102, the file's `accent` variable
@@ -252,7 +255,8 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   frame doesn't draw on the Mac: the middle album shows in its card, the hover tip and the
   inspector.
 - **The shelf stays inside the main area:** records further out are clipped, so they don't pass
-  under the sidebar's glass and blur there (#95).
+  under the sidebar's glass and blur there (#95). The translucent window (#191, below) proposes the
+  opposite: the outer records pass under the glass sidebar and inspector, blurred.
 - **No focus rings** (#95): the window's controls, the seekprint, the volume slider, the
   inspector and the mini player draw none.
   The keyboard focus still moves (the shelf, the seekprint, the sidebar's list), for the keys,
@@ -440,6 +444,198 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   and repeat at its ends (#77), and the seekprint under them. The connect
   screens are cards of 520 pt in the middle of the window, with their buttons in them.
 
+## The translucent Mac window and the column browser (proposed, #191)
+
+Drawn on the design file's pages 04 and 05 for the owner's review, not built yet. The owner: "I
+need more modern design with less of panels and more liquid and translucency. Also want to have
+panels view (like a finder in mac) artist - album - tracks, etc."
+
+- **Fewer panels** (`1.0 · The translucent window · anatomy`): the content runs edge to edge
+  under a transparent title bar, and the sidebar and the inspector float over it as rounded glass
+  layers (22 pt corners, a white rim, a soft shadow), inset 10 pt from the window's edges. The
+  shelf is centred in the space between them, and its outer records pass under the glass,
+  blurred. The hairlines, the boxed search field and the server's card go: the search field and
+  the server line sit straight on the sidebar's glass, and the selected place is a grey well.
+  Still grayscale, no toolbar and no focus rings (#95, #102).
+- **Glass controls:** the sort chips, the view switch and the path bar are glass capsules
+  floating over the content. The inspector's show/hide button sits in the same row, in its own
+  small glass capsule right of the view switch, the same height and a small gap apart, pressed
+  while the inspector shows; nothing floats on its own, and the inspector's head drops its Hide
+  (#197: "floating in a wierd way button to open side panel looks strange. Place it in the same
+  row as other buttons", then "show last button in a separate group"). Covers, the shelf, the
+  grid, lists, lyrics and the album card stay solid.
+- **The views** (`1.1`–`1.8`): Shelf, Grid, List and a fourth, Columns (⌘4, a fourth icon in the
+  view switch), each drawn with the inspector shown and hidden. All four share the one selection.
+- **The column browser** (`2.0`–`2.9`), like Finder's column view: Artists → Albums → Tracks, the
+  first column following the sidebar's place (Shelf and Artists start at artists; Genres &
+  styles at genres, then artists, albums and tracks, `2.7`). It opens on the shared selection.
+  The columns stay simple text on the window's background, with no boxes or cards: a 1 pt
+  hairline in `line` (#E1E3E7, #44464C in dark) divides each column from the next, as in
+  Finder, running from under the column headings to the foot, with 16 pt either side (#191:
+  "It shall be very simple. Maybe add vetical lines?").
+  The row with the keys sits on an ink well and the path to it on grey wells; a glass path bar at
+  the foot reads where you are ("Marble Atlas › Northern Hours › Coastline"). ← and → move between
+  columns, ↑ and ↓ within one, Return plays what's chosen (an album from its first track, a track
+  with its album), Space is Play or Pause, a click chooses and a double click plays. With the
+  inspector hidden, a preview column at the end shows the chosen album (cover, title, Play,
+  Download) in its place; with the inspector shown, the inspector's Album pane does that and
+  there's no preview column. Typing in the search field narrows every column to what matches
+  (`2.6`, with #21); offline, what isn't downloaded is dimmed under the cache's banner (`2.8`);
+  an empty library or search says so in one quiet line (`2.9`). The demo library's made-up
+  artists and albums fill these frames.
+- **Variants, none chosen** (`2.V · Column browser · variants, not chosen (#191)`): after the
+  owner's "feels like I want something apart from colums of text on default background", three
+  faces were drawn: `A · Ambient` (the cover blurred behind glass cards), `B · Cover-led` (artist
+  portraits, 72 pt covers, an album head) and `C · Album stage` (a stage washed in the cover's
+  colour). The owner: "Don't like any. It shall be very simple. Maybe add vetical lines?" So the
+  columns stay text, with hairlines; the variants stay in the file, set aside, for the record.
+- **The journeys** (page 05): every flow from the first launch to sign-out and errors, step by
+  step, from the code as built (ConnectView, ConnectProblem, MacShortcuts, the inspector, Settings,
+  Last.fm), with proposed steps marked: full search results (`9.3`, #21), Play Next and Add to
+  Queue in the Mac's menus (`11.3`), Listen (`7.4`), Esc in the search field (`9.2`).
+- **The compact Now Playing** (#193; frame `Mac · Now Playing · compact (#193)`, and in `1.1`,
+  `1.3`, `1.5` and journey `12`): the owner: "controls are taking way too many space and overall
+  songs liks takes 2/5 of the height. LEt's start simple - no queue, just songs of current
+  album". An 88 pt cover beside the title (display face, 22 pt), "artist · album", and under it
+  the format badge and the stars on one row (#197: "flac, direct, starts could be moved up, below
+  album title"); the seekprint on one line with the elapsed time before it and
+  "−remaining" after; one transport row (shuffle, previous, play or pause in a 32 pt ink circle,
+  next, repeat, then the volume filling the rest); TRACKS · LYRICS · ABOUT; then the playing
+  album's songs, the played ones dimmed and the current one marked, filling about two thirds of
+  the inspector and scrolling under the fixed controls, and under the last one a total row, "11
+  SONGS" and "49 MIN" in grey mono capitals. No "FROM · album" head: the album is named above
+  ("from Dummy? Why?"). No "YOUR QUEUE" and no
+  Clear: Up Next is hidden in the inspector for now (journey `11`), though the queue keeps working.
+
+## Keyboard (#197, proposed)
+
+The owner: "let's make sure application could be controled from keyboard, let's make help section,
+settings, and make hotkeys as common as possible to other similar apps." Drawn on page 06
+(`K.1 · Keyboard Shortcuts sheet`, `H.1`–`H.3` Help pages, `S.6 · Settings · Advanced`) and as a
+keyboard path at the foot of every journey board (page 05).
+
+- **Every screen works without a mouse.** Tab and Shift-Tab move between the sidebar, the content
+  and the inspector; the part with the keys shows a soft grey well, never a focus ring (#95).
+  Every button has a key or a menu item; a menu item without a key is reachable from Help's search.
+- **Shortcuts follow the Mac's players and Finder where they agree.** The owner's two choices stay:
+  Return plays (#153) and Space opens the album card on the shelf or grid (#151); Help and the
+  sheet say so.
+- **Help → Keyboard Shortcuts (⌘/)** opens the sheet, four groups in columns with a search field;
+  Help (⇧⌘?) has short pages for the main journeys. A shortcut changes in System Settings → Keyboard →
+  Keyboard Shortcuts → App Shortcuts, as on any Mac app; B-Sides doesn't repeat that in its own
+  Settings (Apple's HIG, below).
+
+| Keys | Action | Today | Follows |
+| --- | --- | --- | --- |
+| **Playback** | | | |
+| Space | Play or Pause | built | Music, Spotify; on the focused shelf or grid it opens the album card instead (#151), as Space opens Quick Look in Finder |
+| Return | Play the chosen album or track | built | Music (#153) |
+| ⌘→ ⌘← | Next · previous track | built | Music's Controls menu |
+| ⌥⌘→ ⌥⌘← | Forward · back 10 seconds | built | Music |
+| ⌥→ ⌥← | Play the next · previous album | proposed | Music |
+| ⌘↑ ⌘↓ | Volume up · down | built | Music |
+| ⌘. | Stop | proposed | Music |
+| ⌃⌘S ⌃⌘R | Shuffle · repeat | proposed | none in Music; Spotify's ⌥S ⌥R would type characters in a text field |
+| ⌘L | Go to Current Song | built | Music |
+| **Moving around** | | | |
+| ← → | Roll the shelf · move in a grid · between columns | built | Finder's column view, for columns |
+| ↑ ↓ | Move in a list, a grid's rows, a column | built | Finder |
+| ⌘↓ ⌘↑ | Columns: open the chosen · go back up | proposed | Finder |
+| Tab ⇧Tab | Sidebar → content → inspector | proposed | macOS keyboard navigation |
+| A–Z | Type a name to jump to it | proposed | Finder's type-select |
+| ⌘[ ⌘] | Back · forward between places | proposed | Finder, Music |
+| ⌘F ⌘K | Search field | built | Music ⌘F, Spotify ⌘K; ⌘F stops being Find Album and both go to the field |
+| Esc | Close the card · clear the search | proposed | macOS |
+| **Views and panes** | | | |
+| ⌘1 ⌘2 ⌘3 | As Shelf · Grid · List | built | Finder's ⌘1–⌘4 pattern (#108) |
+| ⌘4 | As Columns | proposed | Finder's pattern; Finder's own order puts columns at ⌘3 |
+| ⌘I | The chosen album in the inspector | proposed | Music's Get Info |
+| ⌥⌘S | Show or hide the sidebar | built | Finder |
+| ⌥⌘I | Show or hide the inspector | built | Finder's Show Inspector |
+| ⇧⌘M | Mini Player | built | Music |
+| ⌃⌘F | Full screen | proposed | macOS |
+| **Library and app** | | | |
+| ⌘N | New playlist | proposed | Music |
+| ⌥⌘N | New smart playlist | proposed | Music |
+| ⌫ | Remove from the playlist | proposed | Music |
+| ⌥⌘U | Up Next, when the inspector shows it again (#193) | proposed | Music's Show the queue |
+| ⌘R | Refresh the library · check the server | proposed | Music's Refresh |
+| ⌘, | Settings | built | macOS |
+| ⌘/ | Keyboard Shortcuts | proposed | Spotify |
+| ⇧⌘? | Help | proposed | macOS |
+| ⌘0 | The library window | proposed | Music |
+
+Sources, read 2026-12-08: Apple's "Keyboard shortcuts in Music on Mac"
+(support.apple.com/guide/music/keyboard-shortcuts-mus1019/mac); Apple's "Mac keyboard shortcuts"
+for Finder (support.apple.com/en-us/102650); Spotify's "Keyboard shortcuts"
+(support.spotify.com/us/article/keyboard-shortcuts/). Music's guide lists → and ← for the next
+song in a list, while its Controls menu shows ⌘→ and ⌘← for Next and Previous (from the app, not
+the guide); B-Sides keeps the menu's, since plain arrows move the shelf. Finder's views run icons,
+list, columns, gallery on ⌘1–⌘4; B-Sides keeps ⌘1–⌘3 as built (#108) and adds Columns at ⌘4.
+
+## Settings (#198, proposed)
+
+The owner: "Think about settings allowing to configure lot in app" and then "Organize settings
+according to apple guidelines." Drawn on page 06 (`S.1`–`S.6`), each row tagged built (in
+Settings today) or proposed. Every setting goes through `StorageLocation.defaults` and survives
+updates.
+
+**Following Apple's Human Interface Guidelines → Settings**
+(developer.apple.com/design/human-interface-guidelines/settings, read 2026-12-08):
+
+- Settings… in the app menu, ⌘,; never a settings button in a window's toolbar.
+- A toolbar of panes that can't be customised and always shows the active one, General first and
+  Advanced last; the window's title is the pane's name.
+- Minimise and zoom dimmed. The window keeps a fixed width (680 pt), and its height follows the
+  pane. It opens on the last pane used.
+- Few settings, good defaults. The HIG says "Minimize the number of settings you offer" and
+  "Respect people's systemwide settings and avoid including redundant versions of them". So there
+  is no Appearance, text size, audio output or shortcut editor of our own: the Mac's own settings
+  hold those. Thin panes were merged, eight drafts down to six.
+- Each pane is a grouped form, as SwiftUI's `Form` with `.formStyle(.grouped)`: section headers,
+  labels on the left, controls on the right, and footnotes under a section. Changes take effect
+  at once, with no OK, Cancel or Apply.
+- Destructive actions are plain buttons ending in "…" that ask first: Sign Out…, Remove…,
+  Reset….
+
+| Pane | Setting | Default | Today |
+| --- | --- | --- | --- |
+| General | Open at launch | Where I left off | proposed |
+| General | Start new places as | Shelf | proposed |
+| General | Return on a chosen album or track | Plays the album | fixed (#153) |
+| General | Space on the shelf or grid | Opens the album card | fixed (#151) |
+| General | Shelf density | Regular | proposed |
+| General | Album grid under the shelf | On | proposed |
+| Playback | Crossfade, only between albums | Off | proposed; albums always gapless (#9) |
+| Playback | Volume levelling (Plex's loudness) | Album | proposed |
+| Playback | Streaming quality | Original | proposed |
+| Playback | Shuffle albums, not tracks | Off | proposed |
+| Library | Server and library, Choose Another Library… | — | built |
+| Library | Refresh automatically (Refresh Library ⌘R in Controls) | Every hour | proposed |
+| Library | Ignore "The" and "A" in names | On | proposed |
+| Library | Group compilations as Various Artists | On | proposed |
+| Downloads | Recently played: on this Mac, keep up to, Remove… | 5 GB | built |
+| Downloads | Downloaded albums, Remove… | — | built |
+| Downloads | Download quality | Original | proposed |
+| Accounts | Plex account, Sign Out… (Leave the Demo in the demo) | — | built |
+| Accounts | Last.fm, Disconnect | — | built (#130) |
+| Accounts | Scrobble what I play | On | proposed |
+| Advanced | Allow Plex's relay | On | proposed |
+| Advanced | Keyboard Shortcuts: Show All… (⌘/) | — | proposed (#197) |
+| Advanced | Reset All Settings… (keeps the sign-in, library and downloads) | — | proposed |
+
+## Dark appearance (#199, proposed)
+
+The owner: "Add dark mode (but not blackish black)", then "make dark mode a little less dark."
+Drawn on page 06 (`D.1`–`D.4`). The design file's colour variables carry a light and a dark
+value. The dark ones are graphite, a step above the first draft and never black: `bg` #2B2C30,
+`surface` #323338, `panel` #3B3D42, `panel-2` #47494F, `line` #44464C, `ink` #F0F1F3, `ink-2`
+#B6BAC1, `ink-3` #9096A0, `on-ink` #2B2C30. The glass layers sit lighter still, about #3E–#46 at
+the glass's opacity. Text keeps at least 4.5:1 on `bg`: `ink` about 12:1, `ink-2` about 7.2:1,
+`ink-3` about 4.7:1. The grayscale look holds (#102). The selected row is a light well with dark
+text, the seekprint plays light grey over dark grey, and only the covers bring colour. B-Sides
+follows the Mac's Light or Dark appearance; it has no setting of its own (Settings, above).
+
 ## The queue
 
 What plays next, in two tiers (`PlayQueue` in `BSidesKit`, #10); the Up Next screen shows both.
@@ -554,6 +750,13 @@ drawn in the design file yet (#136); the iPhone's comes later (#137).
 On iOS; the Mac uses the system's own glass in its sidebar, has no toolbar (#95), and one
 floating glass control of its own: the button that brings back the hidden inspector (#152).
 
+On the Mac, the translucent window (#191, proposed) widens it: the sidebar and the inspector
+become floating glass layers over the content, and the sort chips, the view switch, the column
+browser's path bar glass capsules; the inspector's show/hide button is a capsule of its own
+beside the view switch (#197). Content may pass under the
+glass, blurred; the glass itself never goes on covers, the shelf, the grid, lists, lyrics or the
+album card, and no wash of the cover's colours sits behind it (Look, #102).
+
 - Glass is for controls: the floating tab bar (Listen, Shelf, Offline) with a separate search
   circle, the mini player as an accessory above it, navigation buttons and segmented controls.
 - Never on content: covers, the shelf, lists and lyrics stay solid.
@@ -614,6 +817,11 @@ The owner's visual feedback, so later screens don't repeat a mistake.
 - 2026-12-08: "don't like how songs got hidden. Shall display full album." Now Playing lists the
   whole album, the played tracks dimmed and the current one marked, instead of only what's left
   (#98).
+- 2026-12-08: "let's have another iteration on design in pen. I need more modern design with less
+  of panels and more liquid and translucency. Also want to have panels view (like a finder in
+  mac) artist - album - tracks, etc. And let's think about the flow and user journey." The Mac
+  window drawn translucent, the sidebar and inspector as floating glass over edge-to-edge content,
+  a Finder-like column browser (⌘4), and a journey board for every flow (pages 04 and 05, #191).
 - 2026-12-08: "controls are taking way too many space and overall songs liks takes 2/5 of the
   height. LEt's start simple - no queue, just songs of current album." Now Playing went compact:
   a small cover beside the title, the times on the seekprint's line, one slim transport row with
@@ -623,3 +831,25 @@ The owner's visual feedback, so later screens don't repeat a mistake.
   Why?" and "[11 songs · 49 min] shall be below songs, like total row." The format badge and the
   stars share a row under the title and artist, the list lost its "FROM · album" header, and the
   count and length close the list as a total row (#193).
+- 2026-12-08: "floating in a wierd way button to open side panel looks strange. Place it in the
+  same row as other buttons / flac, direct, starts could be moved up, below album title. WDYT? /
+  from Dummy? Why? / [11 songs · 49 min] shall be below songs, like total row. Here and on
+  journeys let's make sure application could be controled from keyboard, let's make help section,
+  settings, and make hotkeys as common as possible to other similar apps. Think about settings
+  allowing to configure lot in app. Add dark mode (but not blackish black)". The inspector's
+  button joined the view switch; the badge and stars moved under the title; the "FROM" head went
+  and the song count became a total row; every journey gained its keyboard path; shortcuts follow
+  Music and Finder; a Help section, Settings in tabs and a graphite dark appearance were
+  drawn (#197, #198, #199).
+- 2026-12-08: "show last button in a separate group." The inspector's show/hide button became a
+  small glass capsule of its own beside the view switch, not a fifth segment inside it (#197).
+- 2026-12-08: "make dark mode a little less dark. Organize settings according to apple guidelines."
+  Every dark grey went up a step, from about #1D to #2B for the window, with the glass lighter
+  still. Settings became six panes after Apple's HIG, with no settings that repeat the system's
+  (#198, #199).
+- 2026-12-08: "feels like I want something apart from colums of text on default background", on
+  the column browser. Three variants were drawn for the owner to pick from (`2.V`, #191): an
+  ambient cover backdrop, cover-led columns and an album stage in the cover's colour.
+- 2026-12-09: "Don't like any. It shall be very simple. Maybe add vetical lines?", on the three
+  variants. The column browser stays plain text columns, with a 1 pt hairline between them as in
+  Finder; no backdrop, portraits, stage or colour wash (#191).
