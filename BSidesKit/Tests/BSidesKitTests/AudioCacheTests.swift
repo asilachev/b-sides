@@ -278,9 +278,9 @@ struct AudioCacheTests {
         let source = CachingTrackSource(
             store: store, upstream: CountingSource(), fetcher: fetcher, catalog: TrackCatalog(),
             log: { _ in })
-        await source.prefetch(["2", "3", "4"])
+        await source.follow(playing: nil, upcoming: ["2", "3", "4"])
         await source.finishFetching()
-        await source.prefetch(["2", "3"])
+        await source.follow(playing: nil, upcoming: ["2", "3"])
         await source.finishFetching()
 
         #expect(fetcher.count == 2)
@@ -289,16 +289,20 @@ struct AudioCacheTests {
         #expect(await !store.contains("4"))
     }
 
-    @Test("A failed fetch keeps nothing and logs no token")
+    @Test("A fetch that keeps failing keeps nothing, stops after its tries and logs no token")
     func failedFetch() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let lines = Mutex<[String]>([])
         let store = try makeStore()
+        let fetcher = FakeFetcher(failing: true)
         let source = CachingTrackSource(
-            store: store, upstream: CountingSource(), fetcher: FakeFetcher(failing: true),
-            catalog: TrackCatalog(), log: { line in lines.withLock { $0.append(line) } })
+            store: store, upstream: CountingSource(), fetcher: fetcher,
+            catalog: TrackCatalog(), log: { line in lines.withLock { $0.append(line) } },
+            sleep: { _ in })
         _ = try await source.track(for: "1")
         await source.finishFetching()
+        #expect(fetcher.count == CachingTrackSource.attempts)
+        #expect(lines.withLock { $0 }.count == 1)
         #expect(await store.usage == 0)
         let partial = (try? FileManager.default.contentsOfDirectory(
             atPath: store.partialFolder.path(percentEncoded: false))) ?? []

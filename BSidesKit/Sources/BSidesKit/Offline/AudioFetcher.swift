@@ -26,9 +26,22 @@ public enum AudioFetchError: Error, Equatable, Sendable, CustomStringConvertible
 public struct URLSessionAudioFetcher: AudioFetcher {
     private let session: URLSession
 
-    public init(session: URLSession = .shared) {
+    /// - Parameter session: `audioCache` unless a test or a caller needs its own.
+    public init(session: URLSession = URLSessionAudioFetcher.audioCache) {
         self.session = session
     }
+
+    /// The cache's own session (#186): apart from `URLSession.shared`, so whole-file fetches
+    /// don't queue in front of the library's requests, with one connection per host, so the
+    /// cache never opens more than one stream of its own beside the player's. Nothing goes in
+    /// `URLCache`: the files are 40–220 MB and land in `AudioStore`.
+    public static let audioCache: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.httpMaximumConnectionsPerHost = 1
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: configuration)
+    }()
 
     public func fetch(_ url: URL, to destination: URL) async throws {
         if url.isFileURL {
