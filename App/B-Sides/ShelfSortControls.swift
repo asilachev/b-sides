@@ -96,21 +96,25 @@ struct ShelfSortChips: View {
 /// has no toolbar for it to float in, and it sits on the page like the frame draws it.
 struct ShelfMacSortChips: View {
     @Binding var order: AlbumOrder
+    /// Whether the chosen chip is filled: not while the list is sorted by one of its columns
+    /// (#108), when the chosen sort shows only in ink.
+    var isActive = true
 
     var body: some View {
         HStack(spacing: 2) {
             ForEach(AlbumOrder.shelfChoices, id: \.self) { choice in
                 let selected = choice == order
+                let filled = selected && isActive
                 Button {
                     order = choice
                 } label: {
                     Text(choice.label.uppercased())
                         .font(Typeface.mono(9.5, weight: .semibold, relativeTo: nil))
                         .tracking(0.8)
-                        .foregroundStyle(selected ? .white : Palette.ink2)
+                        .foregroundStyle(filled ? .white : selected ? Palette.ink : Palette.ink2)
                         .padding(.horizontal, 9)
                         .frame(height: 22)
-                        .background(selected ? Palette.ink : .clear, in: .rect(cornerRadius: 6))
+                        .background(filled ? Palette.ink : .clear, in: .rect(cornerRadius: 6))
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
