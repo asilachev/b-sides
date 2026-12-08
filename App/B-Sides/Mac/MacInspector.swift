@@ -9,7 +9,9 @@ import SwiftUI
 struct MacInspector: View {
     let model: ConnectModel
     let library: LoadedLibrary
-    let album: ShelfAlbum?
+    /// The shelf's middle album is read here, not by the window, so a roll of the shelf redraws
+    /// the inspector and not the whole window (#149).
+    let selection: ShelfSelection
     let covers: CoverStore
     /// The pane on show.
     let pane: MacInspectorPane.Pane
@@ -31,7 +33,7 @@ struct MacInspector: View {
                     NowPlayingInspector(model: model, playback: playback, library: library, covers: covers)
                 }
             case .album:
-                AlbumInspector(model: model, library: library, album: album, covers: covers)
+                AlbumInspector(model: model, library: library, album: selection.album, covers: covers)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
