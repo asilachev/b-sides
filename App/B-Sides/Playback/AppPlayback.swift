@@ -26,6 +26,9 @@ final class AppPlayback {
     private let path = NWPathMonitor()
     /// The tracks the app listed, so the Mac's Up Next can show their titles (#70).
     let catalog = TrackCatalog()
+    /// Where the seekprint's levels come from: the demo's made-up ones, or the chosen server's
+    /// loudness analysis, kept in Caches (#79). `nil` before a library opens.
+    private(set) var levels: (any TrackLevelsSource)?
     /// The library the session plays from, so a refresh that keeps it changes nothing.
     private var followed: ObjectIdentifier?
     private var autoplayed = false
@@ -70,6 +73,7 @@ final class AppPlayback {
                 await session.close()
             }
             followed = nil
+            levels = nil
         default:
             break
         }
@@ -81,19 +85,25 @@ final class AppPlayback {
     private func open(_ model: ConnectModel, isDemo: Bool) async {
         let library: PlaybackSession.Library
         let identity: ObjectIdentifier
+        let levels: any TrackLevelsSource
         if isDemo, let demo = model.library as? DemoPlexLibrary {
             identity = ObjectIdentifier(DemoPlexLibrary.self)
             let folder = (try? DemoTrackSource.defaultFolder()) ?? FileManager.default.temporaryDirectory
             library = .demo(DemoTrackSource(library: demo, catalog: catalog, folder: folder))
+            levels = DemoTrackLevels()
         } else if let server = model.library as? PlexServerLibrary {
             identity = ObjectIdentifier(server.connection)
             library = .server(
                 server.connection, PlexTrackSource(connection: server.connection, catalog: catalog))
+            levels = PlexTrackLevels(
+                connection: server.connection,
+                cache: try? TrackLevelsCache.standard(server: await server.connection.server.clientIdentifier))
         } else {
             return
         }
         guard followed != identity else { return }
         followed = identity
+        self.levels = levels
         await session.open(library)
         #if DEBUG
             Self.logger.notice(
