@@ -272,10 +272,22 @@ struct ShelfScreen: View {
     private func macContent(layout: ShelfLayout, geometry: ShelfGeometry, position: Double, size: CGSize) -> some View {
         let middle = selectedIndex(at: position)
         VStack(spacing: 0) {
-            HStack(alignment: .bottom) {
-                header
-                Spacer(minLength: 12)
-                sortControl
+            // In a narrow main area the chips go under the title rather than being squeezed
+            // into a blank pill (`MacWindowSize.headerStacks`, #201).
+            Group {
+                if MacWindowSize.headerStacks(mainAreaWidth: size.width) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        header
+                        sortControl
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    HStack(alignment: .bottom) {
+                        header
+                        Spacer(minLength: 12)
+                        sortControl
+                    }
+                }
             }
             .padding(.horizontal, ShelfLayout.macMargin)
             .padding(.top, ShelfLayout.macHeaderTop)
@@ -353,8 +365,8 @@ struct ShelfScreen: View {
             ShelfMacSortChips(order: sortBinding, isActive: viewMode != .list || listSortValue.isEmpty)
             ShelfMacViewSwitch(mode: $viewMode)
         }
-        // The chips keep their labels in a narrow window; the title and kicker give way instead
-        // (#201: at 900 pt the chips were squeezed into a blank black pill).
+        // The chips keep their labels in a narrow window, and go under the title when they don't
+        // fit beside it (#201: at 900 pt they were squeezed into a blank black pill).
         .fixedSize()
         .padding(.bottom, 6)
         #else

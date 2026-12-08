@@ -16,7 +16,7 @@ struct AlbumCardSizeTests {
 
     @Test("At the window's smallest the card and its close button stay inside the main area (#201)")
     func fitsTheNarrowestMainArea() {
-        let room = CGSize(width: MacWindowSize.mainAreaMinWidth, height: MacWindowSize.minHeight)
+        let room = CGSize(width: MacWindowSize.narrowestMainArea, height: MacWindowSize.minHeight)
         let size = AlbumCardSize(room: room)
         #expect(size.width <= room.width)
         #expect(size.height <= room.height)
@@ -25,7 +25,7 @@ struct AlbumCardSizeTests {
 
     @Test("Any main area from the narrowest up fits the card")
     func fitsEveryWidth() {
-        for width in stride(from: MacWindowSize.mainAreaMinWidth, through: 1_600, by: 20) {
+        for width in stride(from: MacWindowSize.narrowestMainArea, through: 1_600, by: 20) {
             let size = AlbumCardSize(room: CGSize(width: width, height: 700))
             #expect(size.width <= width, "The card is \(size.width) pt wide in \(width) pt")
         }

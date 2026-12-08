@@ -380,8 +380,8 @@ final class MacInputUITests: XCTestCase {
             // On the shelf: the view is a setting every isolated run shares, so a test that
             // switched to the list mustn't leave the next one there.
             "-BSidesView", "shelf",
-            // Inside the runner's 1024×768 screen, so the inspector is on it too, and no
-            // narrower than the window's floor with every pane showing (`MacWindowSize`, #201).
+            // Inside the runner's 1024×768 screen, so the inspector is on it too, and above the
+            // window's 960 × 680 floor (`MacWindowSize`, #201).
             "-BSidesWindowSize", "1020x680",
         ]
         app.launch()

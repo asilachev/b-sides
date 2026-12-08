@@ -54,22 +54,20 @@ struct ShelfGridTests {
         let grid = MacWindowSize.smallestGrid
         #expect(grid.rows >= 1)
         #expect(grid.capacity >= 2)
-        // The 600 pt the window allowed before left no room for a card.
-        let before = ShelfGrid(
-            width: MacWindowSize.mainAreaMinWidth - 2 * MacWindowSize.margin,
-            height: 600 - MacWindowSize.shelfChromeHeight)
+        // The 900 × 600 window allowed before left no room for a card.
+        let before = ShelfGrid(width: 416 - 2 * MacWindowSize.margin, height: 600 - MacWindowSize.shelfChromeHeight)
         #expect(before.rows == 0)
     }
 
-    @Test("The Mac's main area at its narrowest holds the sort chips and the view switch (#201)")
-    func narrowestMainAreaHoldsTheHeader() {
-        // The chips (about 252 pt), 10 pt, the view switch (about 93 pt), 12 pt, and the title
-        // "Shelf" (about 85 pt), inside the margins.
-        let header = 252.0 + 10 + 93 + 12 + 85
-        #expect(MacWindowSize.mainAreaMinWidth - 2 * MacWindowSize.margin >= header)
-        // With the sidebar (200 pt) and the inspector (300 pt), the window still fits a
-        // 1,024 pt screen, as on CI's runner.
-        #expect(200 + MacWindowSize.mainAreaMinWidth + 300 <= 1_024)
+    @Test("The Mac's header keeps the chips beside the title when there's room, else under it (#201)")
+    func headerStacksWhenNarrow() {
+        // The window as it opens, 1,360 pt: the main area is about 847 pt.
+        #expect(!MacWindowSize.headerStacks(mainAreaWidth: 847))
+        // At the window's smallest the chips go under the title, and fit there.
+        #expect(MacWindowSize.headerStacks(mainAreaWidth: MacWindowSize.narrowestMainArea))
+        #expect(MacWindowSize.narrowestMainArea - 2 * MacWindowSize.margin >= MacWindowSize.sortControlWidth)
+        // With the sidebar and the inspector, the smallest window fits CI's 1,024 pt screen.
+        #expect(MacWindowSize.minWidth <= 1_024)
     }
 
     @Test("A taller window shows more rows, so nothing below the shelf stays empty")
