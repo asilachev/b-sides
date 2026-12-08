@@ -64,6 +64,16 @@ public protocol PlexLibrary: Sendable {
     /// Plex: `POST /playQueues?type=audio&uri=server://{machine}/com.plexapp.plugins.library{key}`,
     /// then `GET /playQueues/{id}?window=…` for more than the first answer holds.
     func tracks(station: PlexStation, count: Int) async throws -> [PlexTrack]
+
+    // Playlists (#127; docs/research.md → Plex API → Playlists): read only. The defaults have
+    // none, so a library without playlists lists none.
+
+    /// The server's music playlists, plain and smart. Plex: `/playlists?playlistType=audio`.
+    func playlists() async throws -> [PlexPlaylist]
+
+    /// A playlist's tracks, in its order; Plex works a smart one out when asked.
+    /// Plex: `/playlists/{id}/items`, paged.
+    func tracks(playlist: PlexPlaylist) async throws -> [PlexTrack]
 }
 
 /// The kinds of item the library lists, with Plex's numeric `type`.
@@ -122,6 +132,12 @@ extension PlexLibrary {
 
     public func tracks(station: PlexStation, count: Int) async throws -> [PlexTrack] {
         throw PlexError.notFound(station.key)
+    }
+
+    public func playlists() async throws -> [PlexPlaylist] { [] }
+
+    public func tracks(playlist: PlexPlaylist) async throws -> [PlexTrack] {
+        throw PlexError.notFound("/playlists/\(playlist.ratingKey)/items")
     }
 
     /// Every item of a paged list, paging on what the server reports, not on the size asked.

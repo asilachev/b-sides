@@ -117,6 +117,21 @@ public struct DemoPlexLibrary: PlexLibrary {
         return Array(ordered.prefix(max(count, 0)))
     }
 
+    // MARK: Playlists (#127)
+
+    /// The server's two playlists, a plain one and a smart one, from `playlists.json`.
+    public func playlists() async throws -> [PlexPlaylist] {
+        fixtures.playlists
+    }
+
+    /// A playlist's tracks, in its order, from `playlist-items.json`.
+    public func tracks(playlist: PlexPlaylist) async throws -> [PlexTrack] {
+        guard let keys = fixtures.playlistItems[playlist.ratingKey] else {
+            throw PlexError.notFound("/playlists/\(playlist.ratingKey)/items")
+        }
+        return keys.compactMap { fixtures.tracksByKey[$0] }
+    }
+
     public func cover(_ thumb: String, size: Int) async throws -> Data {
         guard let album = fixtures.albumsByThumb[thumb] else {
             throw PlexError.notFound(thumb)
@@ -145,6 +160,9 @@ private struct Fixtures: Sendable {
     let tracksByKey: [String: PlexTrack]
     let albumsByThumb: [String: PlexAlbum]
     let stations: [PlexStation]
+    let playlists: [PlexPlaylist]
+    /// Each playlist's tracks' rating keys, by the playlist's.
+    let playlistItems: [String: [String]]
 
     /// The albums `copies` times over, the copies' rating keys ending in `~n`.
     func repeated(_ copies: Int) -> Fixtures {
@@ -157,13 +175,14 @@ private struct Fixtures: Sendable {
                     originallyAvailableAt: album.originallyAvailableAt, studio: album.studio,
                     thumb: album.thumb, leafCount: album.leafCount, viewCount: album.viewCount,
                     lastViewedAt: album.lastViewedAt, userRating: album.userRating, addedAt: album.addedAt,
-                    updatedAt: album.updatedAt, genres: album.genres, styles: album.styles,
+                    updatedAt: album.updatedAt, genres: album.genres, styles: album.styles, moods: album.moods,
                     ultraBlurColors: album.ultraBlurColors)
             }
         }
         return Fixtures(
             sections: sections, artists: artists, albums: albums + more, tracksByAlbum: tracksByAlbum,
-            tracksByKey: tracksByKey, albumsByThumb: albumsByThumb, stations: stations)
+            tracksByKey: tracksByKey, albumsByThumb: albumsByThumb, stations: stations,
+            playlists: playlists, playlistItems: playlistItems)
     }
 
     /// A copy's original rating key.
@@ -186,8 +205,19 @@ private struct Fixtures: Sendable {
                 albums.compactMap { album in album.thumb.map { ($0, album) } },
                 uniquingKeysWith: { first, _ in first }
             ),
-            stations: try decodeContainer(PlexHubs.self, "hubs").stations
+            stations: try decodeContainer(PlexHubs.self, "hubs").stations,
+            playlists: try decode("playlists"),
+            playlistItems: try decodeFile([String: [String]].self, "playlist-items")
         )
+    }
+
+    private static func decodeFile<Value: Decodable>(_ type: Value.Type, _ name: String) throws -> Value {
+        guard
+            let url = Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "DemoLibrary")
+        else {
+            throw PlexError.notFound("DemoLibrary/\(name).json")
+        }
+        return try JSONDecoder().decode(Value.self, from: Data(contentsOf: url))
     }
 
     private static func decodeContainer<Container: Decodable & Sendable>(
