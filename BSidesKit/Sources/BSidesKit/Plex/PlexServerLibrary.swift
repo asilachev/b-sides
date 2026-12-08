@@ -152,6 +152,10 @@ public struct PlexServerLibrary: PlexLibrary {
         try await metadata(ratingKeys)
     }
 
+    public func tracks(ratingKeys: [String]) async throws -> [PlexTrack] {
+        try await metadata(ratingKeys)
+    }
+
     // MARK: Stations (#107)
 
     public func stations(section: String) async throws -> [PlexStation] {

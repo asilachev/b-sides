@@ -59,6 +59,9 @@ public actor TrackCatalog {
     private var tracks: [String: TrackInfo] = [:]
     /// The albums `infos(for:learningAlbum:from:)` listed, so it asks for each one once.
     private var learnedAlbums: Set<String> = []
+    /// The tracks it asked the library for by key, so a track the server doesn't have isn't
+    /// asked for again and again.
+    private var askedTracks: Set<String> = []
 
     public init() {}
 
@@ -73,7 +76,9 @@ public actor TrackCatalog {
     /// What the catalog knows of `items`, after listing `album`'s tracks from `library` when
     /// any of them is missing, as when the queue comes back at launch before anything was listed
     /// (#70: the Mac's Up Next). One request covers a whole album, and each album is asked for
-    /// once; a failed request leaves the tracks unknown.
+    /// once. Tracks still missing, such as queued ones from other albums, are then asked for by
+    /// key, all in one request (#81). A failed request leaves the tracks unknown, to ask again
+    /// next time.
     public func infos(
         for items: [String], learningAlbum album: String?, from library: (any PlexLibrary)?
     ) async -> [String: TrackInfo] {
@@ -85,11 +90,22 @@ public actor TrackCatalog {
                 remember(listed.map(TrackInfo.init))
             }
         }
+        if let library {
+            var missing: [String] = []
+            for item in items where tracks[item] == nil && !askedTracks.contains(item) && !missing.contains(item) {
+                missing.append(item)
+            }
+            if !missing.isEmpty, let found = try? await library.tracks(ratingKeys: missing) {
+                askedTracks.formUnion(missing)
+                remember(found.map(TrackInfo.init))
+            }
+        }
         return items.reduce(into: [:]) { result, item in result[item] = tracks[item] }
     }
 
     public func forgetAll() {
         tracks = [:]
         learnedAlbums = []
+        askedTracks = []
     }
 }
