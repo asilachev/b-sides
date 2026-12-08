@@ -8,8 +8,8 @@ import Observation
 ///
 /// It has no UI: the app's screens show `phase` and call the actions, and the app opens the
 /// sign-in page in the system's web authentication sheet. The token stays in the
-/// `CredentialsStore` (the Keychain in the app) and is read from there each time it's needed;
-/// this model never holds it (AGENTS.md → Ground rules).
+/// `CredentialsStore` (the Keychain on the iPhone, a file on the Mac, #103) and is read from there
+/// each time it's needed; this model never holds it (AGENTS.md → Ground rules).
 @MainActor
 @Observable
 public final class ConnectModel {
