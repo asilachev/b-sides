@@ -165,6 +165,15 @@ public final class PlaybackSession {
         await player.play(tracks.map(\.ratingKey))
     }
 
+    /// Plays tracks the app already knows, such as a smart playlist's from the library cache
+    /// (#127), from the one at `index`; the catalog keeps them so each starts without another
+    /// request.
+    public func play(_ infos: [TrackInfo], startingAt index: Int = 0) async {
+        guard !infos.isEmpty else { return }
+        await catalog.remember(infos)
+        await player.play(infos.map(\.ratingKey), startingAt: min(max(index, 0), infos.count - 1))
+    }
+
     /// Sends the reports that waited, such as when the network or the app comes back.
     public func flush() {
         reporter?.flush()

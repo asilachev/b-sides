@@ -218,6 +218,19 @@ public final class ConnectModel {
         await recover(refreshProblem.recovery, retry: { await self.refresh() })
     }
 
+    /// The tracks the library cache holds for the shelf's albums, by album rating key, read
+    /// without the network, for smart playlists' rules on tracks (#127). The demo keeps no track
+    /// cache, so it has none; its tracks list instantly instead.
+    public func cachedTracksByAlbum() async -> [String: [Track]] {
+        guard case .ready(let loaded) = phase, !loaded.isDemo, let choice else { return [:] }
+        var tracks: [String: [Track]] = [:]
+        for section in choice.sections {
+            guard let store = stores[choice.serverID + "/" + section.key] else { continue }
+            tracks.merge(await store.allCachedTracks()) { first, _ in first }
+        }
+        return tracks
+    }
+
     /// Forgets the token, the saved choice and every cached library, and returns to sign-in
     /// (#55: "Sign out … leaves no token, choice or cache behind").
     public func signOut() async {
