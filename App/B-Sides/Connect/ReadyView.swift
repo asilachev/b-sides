@@ -120,6 +120,7 @@ struct SettingsForm: View {
                 } footer: {
                     Text("Made-up artists and albums, to look around without a Plex account.")
                 }
+                StorageSettingsSection()
             } else {
                 Section("Plex") {
                     LabeledContent("Account", value: "Signed in with plex.tv")
@@ -133,6 +134,7 @@ struct SettingsForm: View {
                         Task { await model.chooseAnotherLibrary() }
                     }
                 }
+                StorageSettingsSection()
                 Section {
                     Button("Sign Out", role: .destructive) { confirmsSignOut = true }
                 } footer: {

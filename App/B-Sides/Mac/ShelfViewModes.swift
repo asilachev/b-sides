@@ -202,10 +202,11 @@ struct MacAlbumList: View {
                     Text(row.title)
                         .fontWeight(.medium)
                         .foregroundStyle(Palette.ink)
+                        .dimmedWhenOffline(row.id)
                 }
                 .width(min: 140, ideal: 240)
                 TableColumn("Artist", sortUsing: AlbumColumnComparator(.artist)) { row in
-                    Text(row.artist).foregroundStyle(Palette.ink2)
+                    Text(row.artist).foregroundStyle(Palette.ink2).dimmedWhenOffline(row.id)
                 }
                 .width(min: 100, ideal: 180)
                 TableColumn("Year", sortUsing: AlbumColumnComparator(.year)) { row in

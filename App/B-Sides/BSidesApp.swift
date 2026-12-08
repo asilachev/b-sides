@@ -91,6 +91,7 @@ struct BSidesApp: App {
         // The app's settings in the standard Settings window, ⌘, (#22).
         Settings {
             MacSettings(model: model)
+                .environment(\.playback, playback)
         }
 
         // A small window with what's playing and the transport, in the Window menu (#22).

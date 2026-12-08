@@ -58,10 +58,13 @@ public actor RoutingTrackSource: TrackSource {
 public enum PlaybackUnavailable: Error, Hashable, Sendable, CustomStringConvertible {
     /// No library is open, such as before the server answered.
     case noLibrary
+    /// The server can't be reached and the track isn't on this device (#128).
+    case notOnDevice
 
     public var description: String {
         switch self {
         case .noLibrary: "No library is open."
+        case .notOnDevice: "The server can't be reached, and this track isn't on this device."
         }
     }
 }

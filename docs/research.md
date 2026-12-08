@@ -179,3 +179,33 @@ Space), ⌘ with an arrow controls playback, ⌘ with a letter goes somewhere (�
 a letter opens and closes a pane (⌥⌘S, ⌥⌘I). Ruled out: ⌥⌘M for the mini player, which the HIG
 gives to Minimize All, so it keeps Music's other shortcut, ⇧⌘M; plain ← and → for the next and
 previous track, as Music's page has it, because on the shelf they roll the records.
+
+## Audio cache
+
+For #128, 2026-12-08: how to keep the tracks that play on disk, so they replay without the
+network and play when the server can't be reached.
+
+- **`AVAssetDownloadURLSession`** downloads HLS for offline playback (Apple's documentation and
+  WWDC sessions on offline HLS). Its tasks take an HLS asset, not a plain file. B-Sides streams
+  FLAC, ALAC, AAC and MP3 as files, and HLS only from the transcoder, so it doesn't fit. High
+  confidence on the HLS scope; Apple's page didn't render its overview when fetched, so this is
+  from Apple's sample code and WWDC, not today's text.
+- **`AVAssetResourceLoaderDelegate`** with a custom URL scheme (`bsides-cache://…`) lets the app
+  answer AVPlayer's byte-range requests itself, writing what it fetches to disk as it goes:
+  progressive caching, one fetch per track. Sources: Apple Developer Forums thread 113063 (http
+  and https never reach the delegate, so the scheme must be custom); ZPlayerCacher
+  (github.com/ZhgChgLi/ZPlayerCacher) and DVAssetLoaderDelegate (github.com/vdugnist/DVAssetLoaderDelegate),
+  open-source loaders; a CodeProject article, "Audio streaming and caching in iOS". The pitfalls
+  they report: the content-information request needs the file's type and length up front, seeks
+  ahead of what's fetched need their own range requests and bookkeeping of the gaps, and HLS
+  through the delegate fails with CoreMediaErrorDomain -12881 (Forums thread 796631). Medium
+  confidence: forum posts and third-party code, not Apple's guide.
+- **Download-then-play:** stream as before and fetch the whole file beside it with `URLSession`,
+  then play from disk once it's whole. It costs a second download of the first play of a track
+  (the next tracks are fetched ahead, so they play from disk the first time), but it needs no
+  player changes, gapless playback stays AVFoundation's own, and it shares one store with
+  downloads (#23). Plain `URLSession` download tasks work in a background session on iOS too.
+
+**Chosen:** download-then-play, for now (docs/design.md → Offline). Progressive caching through
+the resource loader would save the second fetch: #131, to try once the cache has run against a
+real server. Transcoded tracks aren't kept yet (#132).
