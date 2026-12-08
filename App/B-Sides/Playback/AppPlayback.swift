@@ -66,13 +66,19 @@ final class AppPlayback {
             outboxes: .files,
             catalog: catalog)
         nowPlaying = NowPlaying(player: session.player)
-        // The tracks queued next are fetched to disk ahead, so they play with no network (#128).
+        // The tracks queued next are fetched to disk ahead, so they play with no network
+        // (#128), after the playing track's copy; a skip stops the fetches it left behind (#186).
         prefetching = Task { [player = session.player, offline] in
-            let upcoming = Observations { @MainActor in
-                Array(player.queue.rest.prefix(CachingTrackSource.prefetchCount).map(\.item))
+            let near = Observations { @MainActor in
+                NearTracks(
+                    playing: player.queue.current?.item,
+                    upcoming: Array(player.queue.rest.prefix(CachingTrackSource.prefetchCount).map(\.item)))
             }
-            for await items in upcoming where !items.isEmpty {
-                await offline.prefetch(items)
+            // The queue changes with every save of the elapsed time; only a move matters.
+            var last: NearTracks?
+            for await tracks in near where tracks != last {
+                last = tracks
+                await offline.follow(playing: tracks.playing, upcoming: tracks.upcoming)
             }
         }
         // The volume the user left, apart from the system's (#70).
@@ -326,4 +332,10 @@ final class AppPlayback {
                 "Autoplay: \(String(describing: self.player.status), privacy: .public), track \(self.player.track?.item ?? "none", privacy: .public)")
         #endif
     }
+}
+
+/// The playing track and the ones queued next, which the audio cache keeps (#186).
+private struct NearTracks: Equatable, Sendable {
+    var playing: String?
+    var upcoming: [String]
 }
