@@ -43,12 +43,16 @@ public final class PlexReporter {
         var status: Player.Status
         var elapsed: Double
         var duration: Double?
+        /// `Player.trackStarts`: a change on the same entry is the track playing again with
+        /// repeat one, a new play (#77).
+        var start = 0
     }
 
     /// The track being reported.
     private struct Play {
         let entry: UUID
         let ratingKey: String
+        let start: Int
         let session = UUID()
         var state: PlexTimeline.State
         var elapsed: Double
@@ -99,7 +103,7 @@ public final class PlexReporter {
                 Snapshot(
                     entry: player.queue.current?.id, item: player.queue.current?.item,
                     trackItem: player.track?.item, status: player.status,
-                    elapsed: player.elapsed, duration: player.duration
+                    elapsed: player.elapsed, duration: player.duration, start: player.trackStarts
                 )
             }
             for await snapshot in snapshots {
@@ -149,7 +153,7 @@ public final class PlexReporter {
 
     /// Plex rates from 0 to 10 and shows it as five stars, so a star is 2 points.
     static func plexRating(stars: Double?) -> Double? {
-        stars.map { min(10, max(0, ($0 * 2).rounded())) }
+        TrackRating.plexRating(stars: stars)
     }
 
     // MARK: Sending
@@ -179,7 +183,7 @@ public final class PlexReporter {
         lastSnapshotAt = time
 
         if var play = playing {
-            if snapshot.entry != play.entry || snapshot.status == .stopped {
+            if snapshot.entry != play.entry || snapshot.start != play.start || snapshot.status == .stopped {
                 finish(play, continuing: snapshot.entry != nil && snapshot.status != .stopped)
                 playing = nil
             } else {
@@ -206,7 +210,7 @@ public final class PlexReporter {
             snapshot.trackItem == item
         else { return }
         let play = Play(
-            entry: entry, ratingKey: item, state: .playing, elapsed: snapshot.elapsed,
+            entry: entry, ratingKey: item, start: snapshot.start, state: .playing, elapsed: snapshot.elapsed,
             duration: snapshot.duration, sentAt: time
         )
         playing = play
@@ -245,12 +249,13 @@ public final class PlexReporter {
 
     private func enqueue(_ kind: PlexReport.Kind) {
         let report = PlexReport(kind, date: now())
-        // A newer position or rating for the same item makes a waiting one pointless.
+        // A newer position or rating for the same item makes a waiting one pointless; a play of
+        // the same track that started again (repeat one, #77) keeps the old play's stop.
         switch kind {
         case .timeline(let timeline):
             outbox.removeAll {
                 guard $0.id != inFlight, case .timeline(let old) = $0.kind else { return false }
-                return old.ratingKey == timeline.ratingKey
+                return old.ratingKey == timeline.ratingKey && old.session == timeline.session
             }
         case .rating(let key, _):
             outbox.removeAll { $0.id != inFlight && $0.ratedKey == key }

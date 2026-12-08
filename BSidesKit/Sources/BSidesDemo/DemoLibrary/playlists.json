@@ -1,4 +1,4 @@
 {"MediaContainer":{"size":2,"totalSize":2,"offset":0,"Metadata":[
 {"ratingKey":"9001","key":"/playlists/9001/items","type":"playlist","title":"Rainy Sundays","smart":false,"playlistType":"audio","leafCount":14,"duration":3022594,"composite":"/playlists/9001/composite/1700000000","addedAt":1700000000,"updatedAt":1700000000},
-{"ratingKey":"9002","key":"/playlists/9002/items","type":"playlist","title":"Five Stars","smart":true,"playlistType":"audio","leafCount":27,"duration":7203858,"composite":"/playlists/9002/composite/1700000000","addedAt":1700000000,"updatedAt":1700000000}
+{"ratingKey":"9002","key":"/playlists/9002/items","type":"playlist","title":"Five Stars","smart":true,"playlistType":"audio","leafCount":31,"duration":7261682,"composite":"/playlists/9002/composite/1700000000","addedAt":1700000000,"updatedAt":1700000000}
 ]}}
