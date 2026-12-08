@@ -130,13 +130,15 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 `ShelfGeometry.record(atX:y:…)` in `BSidesKit`):
 
 - **The window** follows the frame `Mac · Shelf` (#104): the system's sidebar (the search
-  field, "Search" with ⌘K, then Listen, Shelf with its count, Offline, then Playlists, with the
-  server and library at its foot, which open the settings); in the main area the kicker
+  field, "Search" with ⌘K, then Listen, Shelf with its count, Artists with its count, Genres &
+  styles, Stations, Offline, then Playlists, with the server and library at its foot, which open
+  the settings); in the main area the kicker
   ("120 ALBUMS · A–Z BY ARTIST"), the "Shelf" title and the sort chips (white well, mono
   capitals, the chosen one filled in ink), the shelf, the A–Z rail and the album grid; the
   inspector on the right. The frame draws the facing middle cover (#85) and the grayscale look
-  (Look, #102). Not built yet, so left out of the app and hidden in the frame (#87): the sidebar's
-  Artists, Genres & styles and Stations (#107), and playlists, which show "No playlists yet".
+  (Look, #102). Not built yet, so left out of the app and hidden in the frame (#87): playlists,
+  which show "No playlists yet". The frame's Artists, Genres & styles and Stations rows are built
+  (#107) but still hidden in the frame, which has no frames for their views yet.
 - **The views** (frame `Mac · Shelf` → Mac Views, #108; `ShelfViewMode`, `AlbumGridLayout`,
   `AlbumGridSection` and `AlbumListSort` in `BSidesKit`): the view switch sits right of the sort
   chips, styled like them: a white well with a hairline, an icon per view (the shelf, a grid, a
@@ -163,6 +165,22 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
     (the test "10,000 albums become rows, sections and a sorted list quickly"). A debug run takes
     `-BSidesDemoCopies 84` for a 10,080-album demo, and `-BSidesView`, `-BSidesListSort` and
     `-BSidesSelect` to open a view, a column sort and a selection without a click.
+- **Artists and Genres & styles** (#107; `LibraryBrowse` in BSidesKit): a list 240 pt wide
+  beside a shelf of what's chosen, under its name in the display face, with the usual sort chips,
+  A–Z rail, grid and inspector. Artists go A–Z as the shelf sorts names, with their album count in
+  the mono face; Genres & styles lists the genres, then the styles, each with its album count, a
+  tag counted once per album whatever its case or accents. Both come from the cached albums, so
+  they open offline and send nothing; the first entry is chosen until the user picks one, and the
+  choice stays while the sidebar is elsewhere. The shelf's keys and the view switch work there as on the Shelf: the
+  chosen view is the same everywhere, so ⌘2 shows an artist's albums as a grid too.
+- **Stations** (#107): shown only when the server makes some, as Plex does for a music section
+  (Library, Deep Cuts, Time Travel and Random Album Radio). Tiles in the style of `01 Listen`: 112
+  pt high, radius 14, four covers from the library side by side (the same four every time, picked
+  by the station's key, since Plex sends no art) under an ink shade from 25 % to 94 %, the name in
+  white at 15 pt semibold and a line in mono capitals at 70 % white. A click asks the server for
+  the station's tracks, up to 200, and plays them in place of the queue; the line says "ASKING THE
+  SERVER…" meanwhile and "COULDN'T START: TRY AGAIN" if it fails. Artist, genre and mood radio
+  are left out (docs/research.md → Plex API → Stations).
 - **No toolbar** (#95): the content runs under a transparent title bar that holds only the
   window's buttons; there's no title, no sidebar button and no bar. The owner asked "Do we need a
   top navbar?": everything it held has a better place. The search field sits at the top of the
@@ -262,6 +280,9 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   shortcuts), ⌘S and ⌘R as some players use them would break the scheme's "⌘ with a letter goes
   somewhere" (and ⌘S is the HIG's Save), and the buttons are one click away in Now Playing and
   the mini player.
+
+  Artists, Genres & styles and Stations add no keys (#107): their lists take ↑ ↓ as any list
+  does, and their shelves the shelf's keys above.
 
   The pattern: plain keys act on the shelf, ⌘ with an arrow controls playback, ⌘ with a letter
   goes somewhere, ⌘ with a digit picks the view, and ⌥⌘ with a letter opens and closes a pane.

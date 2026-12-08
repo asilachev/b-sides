@@ -243,7 +243,25 @@ struct LibraryFileFormat: Sendable {
     let migrations: [LibraryMigration]
 
     /// Version 1 is the first (#7). Add a step here for every bump; never remove one.
-    static let current = LibraryFileFormat(version: 1, migrations: [])
+    static let current = LibraryFileFormat(version: 2, migrations: [stylesArrive])
+
+    /// 1 → 2 (#107): albums gain their styles. A version 1 cache never asked for them, and a
+    /// refresh asks only for albums changed since, so the step keeps every album as it is and
+    /// asks for the albums to load again from the start: the next sync pages through them,
+    /// filling in the styles while the shelf shows the cache as before. A load that stopped in
+    /// the artists goes on as it was; one that stopped in the albums starts them again.
+    static let stylesArrive = LibraryMigration(version: 1) { json in
+        guard var snapshot = json["snapshot"] as? [String: Any] else { return json }
+        let checkpoint = snapshot["checkpoint"] as? [String: Any]
+        let hasAlbums = !((snapshot["albums"] as? [String: Any]) ?? [:]).isEmpty
+        if checkpoint?["phase"] as? String == "artists" || (checkpoint == nil && !hasAlbums) {
+            return json
+        }
+        snapshot["checkpoint"] = ["phase": "albums", "nextOffset": 0]
+        var json = json
+        json["snapshot"] = snapshot
+        return json
+    }
 
     /// Reads a file, migrating it if an older version wrote it; `nil` when there is none.
     func read<Payload: Codable & Sendable>(_ type: Payload.Type, at url: URL) throws -> Payload? {

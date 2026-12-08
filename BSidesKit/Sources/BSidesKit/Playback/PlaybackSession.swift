@@ -157,6 +157,14 @@ public final class PlaybackSession {
         await player.play(tracks.map(\.ratingKey), startingAt: index)
     }
 
+    /// Plays `tracks` in their order, such as a radio station's (#107); the catalog keeps them so
+    /// each starts without another request.
+    public func play(tracks: [PlexTrack]) async {
+        guard !tracks.isEmpty else { return }
+        await catalog.remember(tracks.map(TrackInfo.init))
+        await player.play(tracks.map(\.ratingKey))
+    }
+
     /// Sends the reports that waited, such as when the network or the app comes back.
     public func flush() {
         reporter?.flush()
