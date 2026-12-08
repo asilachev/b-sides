@@ -179,7 +179,40 @@ struct NowPlayingDisplayTests {
         #expect(infos["8"]?.title == "Pier Lights")
         #expect(infos["99"] == nil)
         _ = await catalog.infos(for: ["8", "99"], learningAlbum: "10", from: library)
-        #expect(library.log == ["tracks 10"])
+        // The track no album named is asked for by key, once (#81).
+        #expect(library.log == ["tracks 10", "tracks by key 99"])
+    }
+
+    @Test("Queued tracks from other albums get their titles after a relaunch, in one request")
+    func catalogLooksUpOtherAlbumsByKey() async throws {
+        let json = #"""
+            [{"ratingKey":"7","title":"Low Tide","index":1,"parentRatingKey":"10"},
+             {"ratingKey":"21","title":"Glass Harbour","index":4,"parentRatingKey":"20","parentTitle":"Coastline"},
+             {"ratingKey":"31","title":"Paper Moon","index":2,"parentRatingKey":"30"}]
+            """#
+        let tracks = try JSONDecoder().decode([PlexTrack].self, from: Data(json.utf8))
+        let library = FakePlexLibrary()
+        library.change {
+            $0.tracks["10"] = [tracks[0]]
+            $0.tracks["20"] = [tracks[1]]
+            $0.tracks["30"] = [tracks[2]]
+        }
+        let catalog = TrackCatalog()
+        // The queue: two tracks queued from other albums, then the playing album.
+        let infos = await catalog.infos(for: ["21", "31", "7"], learningAlbum: "10", from: library)
+        #expect(infos["21"]?.title == "Glass Harbour")
+        #expect(infos["21"]?.album == "Coastline")
+        #expect(infos["31"]?.title == "Paper Moon")
+        #expect(library.log == ["tracks 10", "tracks by key 21,31"])
+    }
+
+    @Test("A failed lookup by key is asked again next time")
+    func catalogRetriesAfterFailure() async {
+        let catalog = TrackCatalog()
+        _ = await catalog.infos(for: ["21"], learningAlbum: nil, from: OfflinePlexLibrary())
+        let library = FakePlexLibrary()
+        _ = await catalog.infos(for: ["21"], learningAlbum: nil, from: library)
+        #expect(library.log == ["tracks by key 21"])
     }
 
     @Test("Up Next asks nothing when the catalog knows every track")

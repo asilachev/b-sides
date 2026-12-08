@@ -196,6 +196,41 @@ struct PlayQueueTests {
         #expect(playOut(&restored) == ["a3", "a4", "a5"])
     }
 
+    @Test("A row dragged onto another takes its place, after it going down and before it going up (#81)")
+    func dragReorders() {
+        var queue = album(startingAt: 1)
+        queue.addToQueue(["q1", "q2", "q3"])
+        let q = queue.upNext.map(\.id)
+        do { let moved = queue.move(q[0], to: q[2]); #expect(moved) }
+        #expect(queue.upNext.map(\.item) == ["q2", "q3", "q1"])
+        do { let moved = queue.move(q[0], to: q[1]); #expect(moved) }
+        #expect(queue.upNext.map(\.item) == ["q1", "q2", "q3"])
+
+        let rest = queue.rest.map(\.id)
+        do { let moved = queue.move(rest[2], to: rest[0]); #expect(moved) }
+        #expect(queue.rest.map(\.item) == ["a5", "a3", "a4"])
+        do { let moved = queue.move(rest[2], to: rest[1]); #expect(moved) }
+        #expect(queue.rest.map(\.item) == ["a3", "a4", "a5"])
+        // What plays still follows: up next, then the rest of the source.
+        #expect(playOut(&queue) == ["q1", "q2", "q3", "a3", "a4", "a5"])
+    }
+
+    @Test("The current track, what played, and a drag between the tiers don't move")
+    func dragKeepsTheFixedPlaces() {
+        var queue = album(startingAt: 2)
+        queue.addToQueue(["q1"])
+        let before = queue
+        let played = queue.source[0].id
+        let current = queue.source[2].id
+        let next = queue.rest.first!.id
+        do { let moved = queue.move(played, to: next); #expect(!moved) }
+        do { let moved = queue.move(next, to: current); #expect(!moved) }
+        do { let moved = queue.move(next, to: played); #expect(!moved) }
+        do { let moved = queue.move(queue.upNext[0].id, to: next); #expect(!moved) }
+        do { let moved = queue.move(next, to: next); #expect(!moved) }
+        #expect(queue == before)
+    }
+
     @Test("Moving to another track starts it from the beginning")
     func elapsedResets() {
         var queue = album()

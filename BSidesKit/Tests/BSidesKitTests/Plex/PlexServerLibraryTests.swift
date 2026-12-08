@@ -184,6 +184,18 @@ struct PlexServerLibraryTests {
         #expect(try Self.last(network, to: url).url?.absoluteString == url)
     }
 
+    @Test("Tracks by rating key ask /library/metadata with the keys joined by commas (#81)")
+    func tracksByKey() async throws {
+        let network = DemoServer.network()
+        let url = Self.base + "/library/metadata/301,302"
+        network.route(url, .json(200, Self.tracks))
+
+        let tracks = try await Self.library(on: network).tracks(ratingKeys: ["301", "302"])
+
+        #expect(!tracks.isEmpty)
+        #expect(try Self.last(network, to: url).url?.absoluteString == url)
+    }
+
     @Test("No rating keys means no request")
     func noKeysNoRequest() async throws {
         let network = DemoServer.network()
