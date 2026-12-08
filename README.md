@@ -1,8 +1,7 @@
 # B-Sides
 
 A native iPhone and Mac player for the music on your own Plex server, browsed as a shelf of record
-sleeves: the album in the middle stands spine-on, and the ones beside it turn their covers toward
-it.
+sleeves: the album in the middle faces you, and the ones beside it turn their covers toward it.
 
 **Status:** early. The app signs in with plex.tv, loads a music library and opens the shelf; the
 build order is in [docs/plan.md](docs/plan.md).

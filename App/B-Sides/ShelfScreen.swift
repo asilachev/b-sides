@@ -4,8 +4,8 @@ import SwiftUI
 /// The Shelf tab: the title, the shelf and the selected album below it, laid out as the design's
 /// frames `02 Shelf` (iPhone portrait), `03 Shelf · landscape` and `Mac · Shelf` (#13).
 ///
-/// The sort control and the A–Z index come from #14; tap-to-turn (#15), shuffle and the album's
-/// actions come with their own issues, and their places are left free.
+/// The sort control and the A–Z index come from #14; opening the record (#15), shuffle and the
+/// album's actions come with their own issues, and their places are left free.
 struct ShelfScreen: View {
     let albums: [ShelfAlbum]
     let covers: CoverStore
@@ -21,6 +21,9 @@ struct ShelfScreen: View {
     let selection: ShelfSelection?
 
     @State private var scroll: ShelfScroll
+    /// With Reduce Motion the shelf doesn't roll on its own: a jump, a key, a click or a fling
+    /// lands at once, and only a finger turns the records (#85).
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The album in the middle when the sort changed, to keep it there in the new order.
     @State private var keepInMiddle: String?
     #if os(macOS)
@@ -95,7 +98,7 @@ struct ShelfScreen: View {
             guard launchFling != 0 else { return }
             try? await Task.sleep(for: .seconds(2))
             let from = scroll.position(at: .now)
-            scroll.mode = .flinging(ShelfFling(from: from, velocity: launchFling, count: albums.count), start: .now)
+            roll(ShelfFling(from: from, velocity: launchFling, count: albums.count))
         }
         .task(id: scroll.motionStart) {
             // Puts the shelf to rest when a fling or a jump is over, so the timeline stops ticking.
@@ -203,8 +206,18 @@ struct ShelfScreen: View {
     }
 
     private func jump(toAlbum target: Int) {
+        if reduceMotion {
+            scroll.mode = .resting(Double(target))
+            return
+        }
         let from = scroll.position(at: .now)
         scroll.mode = .jumping(ShelfJump(from: from, to: Double(target)), start: .now)
+    }
+
+    /// Lets the shelf glide on after a finger or a trackpad, or, with Reduce Motion, puts it
+    /// straight on the record the glide would land on.
+    private func roll(_ fling: ShelfFling) {
+        scroll.mode = reduceMotion ? .resting(fling.target) : .flinging(fling, start: .now)
     }
 
     private var header: some View {
@@ -278,7 +291,7 @@ struct ShelfScreen: View {
                     #endif
                     let from = scroll.position(at: .now)
                     let velocity = -value.velocity.width / pointsPerRecord
-                    scroll.mode = .flinging(ShelfFling(from: from, velocity: velocity, count: albums.count), start: .now)
+                    roll(ShelfFling(from: from, velocity: velocity, count: albums.count))
                 }
         )
         #if os(macOS)
@@ -372,8 +385,7 @@ struct ShelfScreen: View {
             scroll.mode = .dragging(start: current.start, current: position)
         case .ended:
             guard let current = wheel else { return true }
-            let fling = current.release(at: event.time, pointsPerRecord: pointsPerRecord, count: albums.count)
-            scroll.mode = .flinging(fling, start: .now)
+            roll(current.release(at: event.time, pointsPerRecord: pointsPerRecord, count: albums.count))
             wheel = nil
         case .none:
             if event.isPrecise {
@@ -463,15 +475,18 @@ struct ShelfLayout {
     let barHeight: Double
 
     init(size: CGSize) {
+        // The middle cover faces the viewer, a whole record wide: a window too narrow for it and
+        // its first neighbours shrinks the shelf (#85).
         #if os(macOS)
         kind = .portrait
-        recordHeight = 232
         falloff = size.width > 1_000 ? ShelfGeometry.wideFalloff : ShelfGeometry.standardFalloff
+        recordHeight = ShelfGeometry.recordHeight(preferred: 232, fittingWidth: size.width, falloff: falloff)
         #else
         let landscape = size.width > size.height
         kind = landscape ? .landscape : .portrait
-        recordHeight = landscape ? 200 : 270
         falloff = ShelfGeometry.standardFalloff
+        recordHeight = ShelfGeometry.recordHeight(
+            preferred: landscape ? 200 : 270, fittingWidth: size.width, falloff: falloff)
         #endif
         // From the frames: 340 pt for 270, 250 pt for 200.
         shelfHeight = kind == .landscape ? 1.25 * recordHeight : 1.26 * recordHeight

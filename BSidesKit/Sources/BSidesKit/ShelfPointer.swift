@@ -87,9 +87,10 @@ public struct ShelfWheel: Equatable, Sendable {
 
 extension ShelfGeometry {
     /// The record under a point, for the pointer's hover tip and clicks: `x` and `y` in points
-    /// from the middle spine's centre, at the shelf's centre line. A record covers its spine and
-    /// the part of its cover that shows; where two overlap, the one nearer the middle is in
-    /// front. `nil` over the gaps above and below the records and past the ends.
+    /// from the middle of the shelf, at its centre line. A record covers its spine and the part
+    /// of its cover that shows, the whole cover for the middle one (#85); where two overlap, the
+    /// one nearer the middle is in front. `nil` over the gaps above and below the records and
+    /// past the ends.
     ///
     /// - Parameters:
     ///   - position: the index of the album in the middle; a fraction mid-roll.
@@ -102,11 +103,7 @@ extension ShelfGeometry {
             guard abs(y) <= placement.size / 2 else { continue }
             let low = min(placement.spineOuterEdge, placement.coverInnerEdge)
             let high = max(placement.spineOuterEdge, placement.coverInnerEdge)
-            // The middle record's cover is edge-on: its spine is all of it.
-            let spineLow = placement.x - placement.spineWidth / 2
-            let spineHigh = placement.x + placement.spineWidth / 2
-            let inside = (x >= low && x <= high) || (x >= spineLow && x <= spineHigh)
-            if inside, best.map({ placement.zIndex > $0.z }) ?? true {
+            if x >= low, x <= high, best.map({ placement.zIndex > $0.z }) ?? true {
                 best = (index, placement.zIndex)
             }
         }
