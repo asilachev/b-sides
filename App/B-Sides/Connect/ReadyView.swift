@@ -107,6 +107,7 @@ struct SettingsForm: View {
     /// Closes the sheet or the window before an action that leaves the library.
     let close: () -> Void
     @State private var confirmsSignOut = false
+    @Environment(\.lastFM) private var lastFM
 
     var body: some View {
         Form {
@@ -120,6 +121,7 @@ struct SettingsForm: View {
                 } footer: {
                     Text("Made-up artists and albums, to look around without a Plex account.")
                 }
+                StorageSettingsSection()
             } else {
                 Section("Plex") {
                     LabeledContent("Account", value: "Signed in with plex.tv")
@@ -132,6 +134,10 @@ struct SettingsForm: View {
                         close()
                         Task { await model.chooseAnotherLibrary() }
                     }
+                }
+                StorageSettingsSection()
+                if let lastFM {
+                    LastFMSettings(lastFM: lastFM)
                 }
                 Section {
                     Button("Sign Out", role: .destructive) { confirmsSignOut = true }

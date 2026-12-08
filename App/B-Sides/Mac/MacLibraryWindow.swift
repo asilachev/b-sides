@@ -31,6 +31,10 @@ struct MacLibraryWindow: View {
     /// The library's artists, genres and styles, grouped once per library (#107).
     @State private var browse = LibraryBrowse(albums: [])
     @State private var stations = MacStations()
+    /// The smart playlists and the server's own (#127).
+    @State private var playlists = PlaylistLibrary.shared
+    @State private var editing = PlaylistEditing()
+    @State private var suggestions = SmartSuggestions()
     /// The artist and the genre or style chosen, kept while the sidebar is elsewhere.
     @State private var artist: String?
     @State private var tag: String?
@@ -46,6 +50,7 @@ struct MacLibraryWindow: View {
             MacSidebar(
                 model: model, library: library, covers: covers, section: $section,
                 artistCount: browse.artists.count, hasStations: !stations.stations.isEmpty,
+                playlists: playlists, editing: editing,
                 showsNowPlaying: !showsNowPlaying
             )
             .navigationSplitViewColumnWidth(min: 200, ideal: 232, max: 300)
@@ -77,9 +82,26 @@ struct MacLibraryWindow: View {
         }
         .onChange(of: library, initial: true) { _, library in
             browse = LibraryBrowse(albums: library.albums)
+            suggestions = SmartSuggestions(albums: library.albums)
+            // Smart playlists follow the library: a refresh evaluates them again (#127).
+            playlists.follow(library, model: model)
         }
         .task(id: model.libraryGeneration) {
             await stations.load(model: model, library: library)
+            await playlists.loadPlex(model: model)
+            #if DEBUG
+            openLaunchPlaylist()
+            #endif
+        }
+        .modifier(PlaylistSheets(
+            playlists: playlists, editing: editing, suggestions: suggestions,
+            show: { section = .smart($0) }))
+        // A deleted playlist, or one the server dropped, leaves the shelf in its place.
+        .onChange(of: playlists.smart.map(\.id)) { _, ids in
+            if case .smart(let id) = section, !ids.contains(id) { section = .shelf }
+        }
+        .onChange(of: playlists.plex.map(\.ratingKey)) { _, keys in
+            if case .plex(let key) = section, !keys.contains(key) { section = .shelf }
         }
         // No toolbar: no title and no bar behind the window's buttons (#95).
         .toolbar(removing: .title)
@@ -188,6 +210,26 @@ struct MacLibraryWindow: View {
         #endif
     }
 
+    #if DEBUG
+    /// `-BSidesSection playlist -BSidesPlaylist <name>` in a debug build opens the smart or Plex
+    /// playlist of that name once the server's list is in (#127); `-BSidesEditPlaylist YES` opens a
+    /// smart one's editor.
+    private func openLaunchPlaylist() {
+        guard UserDefaults.standard.string(forKey: "BSidesSection") == "playlist",
+            let name = UserDefaults.standard.string(forKey: "BSidesPlaylist")
+        else { return }
+        if let smart = playlists.smart.first(where: { $0.name == name }) {
+            section = .smart(smart.id)
+            // `-BSidesEditPlaylist YES` opens its rule editor too.
+            if UserDefaults.standard.bool(forKey: "BSidesEditPlaylist") { editing.edit(smart) }
+        } else if let plex = playlists.plex.first(where: { $0.title == name }) {
+            section = .plex(plex.ratingKey)
+        }
+        Logger(subsystem: "com.silachev.bsides", category: "mac")
+            .notice("Launch playlist \(name, privacy: .public): \(String(describing: section), privacy: .public)")
+    }
+    #endif
+
     /// Rolls the shelf to the album that plays and selects it, in the shelf's current order,
     /// showing the shelf first if the sidebar was elsewhere (#86); the window comes forward when
     /// the mini player asked.
@@ -241,6 +283,19 @@ struct MacLibraryWindow: View {
         case .stations:
             MacStationsView(model: model, library: library, covers: covers, stations: stations.stations)
                 .navigationTitle("Stations")
+        case .smart(let id):
+            if let playlist = playlists.playlist(id) {
+                MacPlaylistView(source: .smart(playlist), model: model, playlists: playlists, editing: editing)
+                    // Another playlist starts from an empty list, not the last one's tracks.
+                    .id(id)
+                    .navigationTitle(playlist.name)
+            }
+        case .plex(let key):
+            if let playlist = playlists.plex.first(where: { $0.ratingKey == key }) {
+                MacPlaylistView(source: .plex(playlist), model: model, playlists: playlists, editing: editing)
+                    .id(key)
+                    .navigationTitle(playlist.title)
+            }
         case .listen:
             placeholder("Listen", systemImage: "play.circle", text: "What you played lately and what to play next comes here.")
         case .statistics:
@@ -249,7 +304,8 @@ struct MacLibraryWindow: View {
                     .navigationTitle("Statistics")
             }
         case .offline:
-            placeholder("Offline", systemImage: "arrow.down.circle", text: "Albums you download to this Mac show here.")
+            MacOfflineView(model: model, library: library, covers: covers)
+                .navigationTitle("Offline")
         }
     }
 
@@ -262,10 +318,14 @@ struct MacLibraryWindow: View {
 }
 
 /// The sidebar's places (frame `Mac · Shelf` → Sidebar), in its order: Listen, Shelf, Artists,
-/// Genres & more (#107, #126), Stations (#107), Offline. Listen and Offline come with their own
-/// issues; playlists come with theirs, so the section is empty for now.
+/// Genres & more (#107, #126), Stations (#107), Offline, Statistics, then the playlists (#127).
+/// Listen comes with its own issue.
 enum SidebarItem: Hashable {
     case listen, shelf, artists, tags, stations, offline, statistics
+    /// A smart playlist (#127).
+    case smart(SmartPlaylist.ID)
+    /// One of the server's own playlists, by its rating key (#127).
+    case plex(String)
 
     /// Whether the place shows a shelf, which takes the shelf's keys (#96).
     var showsShelf: Bool {
@@ -281,6 +341,8 @@ struct MacSidebar: View {
     let artistCount: Int
     /// Stations show only when the server makes some (#107).
     let hasStations: Bool
+    let playlists: PlaylistLibrary
+    let editing: PlaylistEditing
     /// Whether the strip with what plays shows at the foot: while the inspector doesn't show Now
     /// Playing, so the window always has one transport and never two (#70, #95).
     let showsNowPlaying: Bool
@@ -300,12 +362,14 @@ struct MacSidebar: View {
             if hasStations {
                 Label("Stations", systemImage: "dot.radiowaves.left.and.right").tag(SidebarItem.stations)
             }
-            Label("Offline", systemImage: "arrow.down.circle").tag(SidebarItem.offline)
+            Label("Offline", systemImage: "arrow.down.circle")
+                .badge(playback?.offline.downloads.count ?? 0)
+                .tag(SidebarItem.offline)
             Label("Statistics", systemImage: "chart.bar.xaxis").tag(SidebarItem.statistics)
-            Section("Playlists") {
-                Text("No playlists yet")
-                    .foregroundStyle(.secondary)
-                    .selectionDisabled()
+            Section {
+                MacPlaylistRows(playlists: playlists, editing: editing)
+            } header: {
+                MacPlaylistsHeader(playlists: playlists, editing: editing)
             }
         }
         .listStyle(.sidebar)

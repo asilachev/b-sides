@@ -84,11 +84,24 @@ public struct DemoPlexLibrary: PlexLibrary {
         return tracks
     }
 
-    /// One track by its rating key, as `/library/metadata/{key}` answers (#43).
     public func tracks(ratingKeys: [String]) async throws -> [PlexTrack] {
         ratingKeys.compactMap { fixtures.tracksByKey[$0] }
     }
 
+    /// A lyrics stream's text (#80), from `lyrics.json`, which `scripts/demo-library.py` writes.
+    public func lyrics(stream id: Int) async throws -> String? {
+        guard let text = fixtures.lyrics[String(id)] else {
+            throw PlexError.notFound("/library/streams/\(id)")
+        }
+        return text
+    }
+
+    /// An album's or artist's made-up summary (#80).
+    public func summary(ratingKey: String) async throws -> String? {
+        fixtures.summaries[ratingKey]
+    }
+
+    /// One track by its rating key, as `/library/metadata/{key}` answers (#43).
     public func track(ratingKey: String) async throws -> PlexTrack {
         guard let track = fixtures.tracksByKey[ratingKey] else {
             throw PlexError.notFound("/library/metadata/\(ratingKey)")
@@ -128,6 +141,21 @@ public struct DemoPlexLibrary: PlexLibrary {
         return Array(ordered.prefix(max(count, 0)))
     }
 
+    // MARK: Playlists (#127)
+
+    /// The server's two playlists, a plain one and a smart one, from `playlists.json`.
+    public func playlists() async throws -> [PlexPlaylist] {
+        fixtures.playlists
+    }
+
+    /// A playlist's tracks, in its order, from `playlist-items.json`.
+    public func tracks(playlist: PlexPlaylist) async throws -> [PlexTrack] {
+        guard let keys = fixtures.playlistItems[playlist.ratingKey] else {
+            throw PlexError.notFound("/playlists/\(playlist.ratingKey)/items")
+        }
+        return keys.compactMap { fixtures.tracksByKey[$0] }
+    }
+
     public func cover(_ thumb: String, size: Int) async throws -> Data {
         if let album = fixtures.albumsByThumb[thumb] {
             return try DemoCover(album: album).png(size: size)
@@ -164,7 +192,14 @@ private struct Fixtures: Sendable {
     let artistsByThumb: [String: PlexArtist]
     let artistsByKey: [String: PlexArtist]
     let albumsByKey: [String: PlexAlbum]
+    /// Lyrics by their stream's id (#80).
+    let lyrics: [String: String]
+    /// Albums' and artists' summaries by rating key (#80).
+    let summaries: [String: String]
     let stations: [PlexStation]
+    let playlists: [PlexPlaylist]
+    /// Each playlist's tracks' rating keys, by the playlist's.
+    let playlistItems: [String: [String]]
 
     /// The albums `copies` times over, the copies' rating keys ending in `~n`.
     func repeated(_ copies: Int) -> Fixtures {
@@ -186,7 +221,9 @@ private struct Fixtures: Sendable {
         return Fixtures(
             sections: sections, artists: artists, albums: all, tracksByAlbum: tracksByAlbum,
             tracksByKey: tracksByKey, albumsByThumb: albumsByThumb, artistsByThumb: artistsByThumb,
-            artistsByKey: artistsByKey, albumsByKey: Self.byKey(all), stations: stations)
+            artistsByKey: artistsByKey, albumsByKey: Self.byKey(all), lyrics: lyrics,
+            summaries: summaries, stations: stations, playlists: playlists,
+            playlistItems: playlistItems)
     }
 
     private static func byKey(_ albums: [PlexAlbum]) -> [String: PlexAlbum] {
@@ -220,8 +257,24 @@ private struct Fixtures: Sendable {
             ),
             artistsByKey: Dictionary(artists.map { ($0.ratingKey, $0) }, uniquingKeysWith: { first, _ in first }),
             albumsByKey: byKey(albums),
-            stations: try decodeContainer(PlexHubs.self, "hubs").stations
+            lyrics: try JSONDecoder().decode([String: String].self, from: data("lyrics")),
+            summaries: Dictionary(
+                (try decode("albums") + decode("artists") as [PlexSummary])
+                    .compactMap { item in item.summary.map { (item.ratingKey, $0) } },
+                uniquingKeysWith: { first, _ in first }),
+            stations: try decodeContainer(PlexHubs.self, "hubs").stations,
+            playlists: try decode("playlists"),
+            playlistItems: try decodeFile([String: [String]].self, "playlist-items")
         )
+    }
+
+    private static func decodeFile<Value: Decodable>(_ type: Value.Type, _ name: String) throws -> Value {
+        guard
+            let url = Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "DemoLibrary")
+        else {
+            throw PlexError.notFound("DemoLibrary/\(name).json")
+        }
+        return try JSONDecoder().decode(Value.self, from: Data(contentsOf: url))
     }
 
     private static func decodeContainer<Container: Decodable & Sendable>(
@@ -236,15 +289,18 @@ private struct Fixtures: Sendable {
     }
 
     private static func decode<Item: Decodable & Sendable>(_ name: String) throws -> [Item] {
+        try JSONDecoder().decode(PlexResponse<PlexPage<Item>>.self, from: data(name))
+            .mediaContainer.items
+    }
+
+    private static func data(_ name: String) throws -> Data {
         guard
             let url = Bundle.module.url(
                 forResource: name, withExtension: "json", subdirectory: "DemoLibrary")
         else {
             throw PlexError.notFound("DemoLibrary/\(name).json")
         }
-        let data = try Data(contentsOf: url)
-        return try JSONDecoder().decode(PlexResponse<PlexPage<Item>>.self, from: data)
-            .mediaContainer.items
+        return try Data(contentsOf: url)
     }
 }
 

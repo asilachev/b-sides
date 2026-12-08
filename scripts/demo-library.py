@@ -74,28 +74,100 @@ STATIONS = [
     ("1", "Library Radio"), ("2", "Deep Cuts Radio"), ("3", "Time Travel Radio"),
     ("4", "Random Album Radio"),
 ]
+# Plex's moods (#127). Generic words; an album gets up to two.
+MOODS = ["Calm", "Brooding", "Playful", "Wistful", "Warm", "Restless", "Dreamy", "Intense"]
+# The server's own playlists, as `/playlists?playlistType=audio` lists them (docs/research.md →
+# Plex API → Playlists, #127): a plain one and a smart one, which B-Sides only reads.
+PLAYLISTS = [("9001", "Rainy Sundays", False), ("9002", "Five Stars", True)]
 LABELS = ["Lantern Records", "Small Hours", "Tidewater Sound", "Copperline", "Field Notes Music"]
-# Moods, collections, countries and similar artists (#126; docs/research.md → Plex API → Artist
-# and album details): generic words, and collections named the way an owner might name theirs.
-MOODS = [
-    "Melancholy", "Warm", "Brooding", "Playful", "Dreamy", "Energetic", "Reflective", "Late night",
-    "Hopeful", "Restless",
-]
+# Collections, countries and similar artists (#126; docs/research.md → Plex API → Artist and
+# album details); the albums' moods are #127's, above. Collections are named the way an owner
+# might name theirs.
 COLLECTIONS = ["Desert Island", "Sunday Morning", "Rainy Days", "Road Trips"]
 COUNTRIES = ["Iceland", "Portugal", "Canada", "New Zealand", "Japan", "Chile", "Ireland"]
 CODECS = [("flac", "flac", 1011), ("alac", "m4a", 980), ("aac", "m4a", 256), ("mp3", "mp3", 320)]
 
+# Made-up words for the About tab's summaries and the Lyrics tab (#80). Every text is drawn from
+# its own item's generator, seeded by its rating key, so the shared generator, and every name
+# and number drawn from it, stays as it was.
+SUMMARY_OPENINGS = [
+    "Recorded over {n} winters in a converted boathouse,",
+    "Written mostly on night buses between two small towns,",
+    "Pieced together from {n} years of voice memos,",
+    "Made in a borrowed church hall with one good microphone,",
+    "Tracked live to tape across {n} long weekends,",
+]
+SUMMARY_MIDDLES = [
+    "it trades the band's early noise for patient, wide-open arrangements.",
+    "it leans on brushed drums, warm organ and close harmonies.",
+    "it sets small domestic stories against slow, rolling synths.",
+    "it is the sound of a group learning to leave space.",
+    "it keeps the songs short and the melodies stubborn.",
+]
+SUMMARY_CLOSINGS = [
+    "Fans still argue about the closing track.",
+    "It was pressed in a small run and sold out at shows.",
+    "The cover was painted by a friend of the band.",
+    "Critics called it quietly confident.",
+    "Several songs became staples of their live set.",
+]
+ARTIST_OPENINGS = [
+    "Formed in a coastal town that only has one venue,",
+    "Started as a bedroom project and grew into a touring band,",
+    "Met at a community choir and never quite left,",
+    "Began by playing covers at weddings,",
+]
+ARTIST_MIDDLES = [
+    "they write about weather, distance and the people in between.",
+    "they mix folk songwriting with patient electronic textures.",
+    "they are known for long, slowly building live shows.",
+    "they release music on small labels and hand-printed sleeves.",
+]
+LYRIC_LINES = [
+    "We left the lights on in the hall", "The radio hums a song we used to know",
+    "Count the windows on the morning train", "Hold the line until the weather turns",
+    "Paper boats along the gutter", "Every signal fading into blue",
+    "I kept your letters in a coat I never wear", "The tide comes in and takes the names away",
+    "Meet me where the streetlights end", "Slow down, the night is long enough",
+    "Static on the overpass tonight", "We were only halfway home",
+    "Someone's singing two floors down", "Turn the dial until it sounds like you",
+    "All the clocks are running late", "Golden hour on the parking lot",
+]
+
+
+def summary(seed, openings, middles, closings=None):
+    r = random.Random(seed)
+    text = r.choice(openings).format(n=r.randrange(2, 6)) + " " + r.choice(middles)
+    if closings:
+        text += " " + r.choice(closings)
+    return text
+
+
+def lyrics(seed, duration_ms):
+    """Made-up lyrics for a track: synced LRC for about half, plain text for the rest."""
+    r = random.Random(seed)
+    verse = r.sample(LYRIC_LINES, 4)
+    chorus = r.sample(LYRIC_LINES, 2)
+    lines = verse[:2] + [""] + chorus + [""] + verse[2:] + [""] + chorus
+    timed = r.random() < 0.5
+    if not timed:
+        return False, "\n".join(lines) + "\n"
+    start, end = 8.0 + r.random() * 6, duration_ms / 1000 - 10
+    step = max((end - start) / len(lines), 2.5)
+    out = []
+    for index, line in enumerate(lines):
+        at = start + index * step
+        out.append(f"[{int(at // 60):02d}:{at % 60:05.2f}]{line}")
+    return True, "\n".join(out) + "\n"
+
 
 def add_details(artists, albums):
-    """Moods and collections on the albums; genres, styles, moods, countries and similar artists
-    on the artists (#126). Each from its own generator, so every other value stays as it was. An
-    artist's tags are its albums' most common ones, as Plex's agent would roughly agree; its
-    similar artists mix names in the library with invented ones that aren't, as Plex's do."""
+    """Collections on the albums; genres, styles, moods, countries and similar artists on the
+    artists (#126). From its own generator, so every other value stays as it was. An artist's
+    tags are its albums' most common ones, as Plex's agent would roughly agree; its similar
+    artists mix names in the library with invented ones that aren't, as Plex's do."""
     detail_rng = random.Random(20261209)
-    for index, album in enumerate(albums):
-        moods = detail_rng.sample(MOODS, detail_rng.choice([0, 1, 2, 2, 3]))
-        if moods:
-            album["Mood"] = [{"tag": mood} for mood in moods]
+    for album in albums:
         if detail_rng.random() < 0.25:
             album["Collection"] = [{"tag": detail_rng.choice(COLLECTIONS)}]
 
@@ -203,6 +275,7 @@ def main():
             "ratingKey": key(), "key": None, "type": "artist", "title": name,
             "titleSort": sort_title(name), "addedAt": EPOCH, "updatedAt": EPOCH,
         })
+        artists[-1]["summary"] = summary(int(artists[-1]["ratingKey"]), ARTIST_OPENINGS, ARTIST_MIDDLES)
     for artist in artists:
         artist["key"] = f"/library/metadata/{artist['ratingKey']}/children"
         artist["thumb"] = f"/library/metadata/{artist['ratingKey']}/thumb/{EPOCH}"
@@ -230,9 +303,11 @@ def main():
     plan[21] = (next(a for a in artists[:-1] if a is not plan[20][0]), "Second Nature", False)
     plan[30] = (plan[31][0], plan[31][1] + " (Deluxe Edition)", False)
 
-    albums, tracks = [], []
+    albums, tracks, lyric_texts = [], [], {}
     # Styles draw from their own generator, so adding them left every other value as it was.
     style_rng = random.Random(20261208)
+    # Moods, and the tracks' own plays, likewise (#127).
+    mood_rng = random.Random(20261209)
     for index, (artist, album_title, compilation) in enumerate(plan):
         album_key = key()
         added = EPOCH + index * 86_400 * 3 + rng.randrange(86_400)
@@ -261,6 +336,9 @@ def main():
         styles = style_rng.sample(STYLES[genre], style_rng.choice([0, 1, 1, 2]))
         if styles:
             album["Style"] = [{"tag": style} for style in styles]
+        moods = mood_rng.sample(MOODS, mood_rng.choice([0, 1, 1, 2]))
+        if moods:
+            album["Mood"] = [{"tag": mood} for mood in moods]
         if index % 10 == 6:
             del album["UltraBlurColors"]
         if index % 40 == 13:
@@ -273,6 +351,11 @@ def main():
             album["lastViewedAt"] = added + rng.randrange(1, 300) * 86_400
         if rng.random() < 0.2:
             album["userRating"] = float(rng.randrange(1, 6) * 2)
+
+        # Every album has a summary for the About tab (#80), but a few, as a server's may not.
+        if index % 9 != 3:
+            album["summary"] = summary(
+                int(album_key), SUMMARY_OPENINGS, SUMMARY_MIDDLES, SUMMARY_CLOSINGS)
 
         discs = 2 if index % 23 == 4 else 1
         per_disc = rng.randrange(4, 12)
@@ -291,6 +374,17 @@ def main():
                 track_key = key()
                 part_id = int(track_key) + 500_000
                 duration = rng.randrange(95, 420) * 1000 + rng.randrange(1000)
+                # Lyrics on some tracks (#80): a lyrics `Stream` (type 4), its text in lyrics.json.
+                lyric_streams = []
+                if random.Random(int(track_key) * 7 + 1).random() < 0.35:
+                    timed, text = lyrics(int(track_key), duration)
+                    lyric_id = part_id + 1_000_000
+                    lyric_streams.append({
+                        "id": lyric_id, "streamType": 4, "codec": "lrc" if timed else "txt",
+                        "format": "lrc" if timed else "txt", "timed": "1" if timed else "0",
+                        "key": f"/library/streams/{lyric_id}", "provider": "file",
+                    })
+                    lyric_texts[str(lyric_id)] = text
                 stream = {
                     "id": part_id + 500_000, "streamType": 2, "codec": codec, "channels": 2,
                     "bitrate": bitrate, "samplingRate": sampling_rate,
@@ -321,7 +415,7 @@ def main():
                             "id": part_id,
                             "key": f"/library/parts/{part_id}/{added}/file.{container_name}",
                             "duration": duration, "container": container_name,
-                            "Stream": [stream],
+                            "Stream": [stream] + lyric_streams,
                         }],
                     }],
                 }
@@ -329,6 +423,8 @@ def main():
                 track_rng = random.Random(int(track_key))
                 if track_rng.random() < 0.15:
                     track["userRating"] = float(track_rng.randrange(1, 6) * 2)
+                if album.get("viewCount") and mood_rng.random() < 0.7:
+                    track["viewCount"] = mood_rng.randrange(1, album["viewCount"] + 1)
                 if compilation:
                     track["originalTitle"] = rng.choice(artists[:-1])["title"]
                 if track["parentThumb"] is None:
@@ -358,15 +454,40 @@ def main():
              for number, name in STATIONS]},
     ]}}
 
+    # Plex's playlists: a plain one of tracks picked from across the library, and a smart one
+    # that Plex itself would fill with the five-star tracks. `playlist-items.json` maps each to
+    # its tracks' rating keys, which `DemoPlexLibrary` answers `/playlists/{id}/items` from.
+    playlist_rng = random.Random(20261210)
+    five_stars = [t["ratingKey"] for t in tracks if t.get("userRating") == 10.0]
+    items = {
+        "9001": [t["ratingKey"] for t in playlist_rng.sample(tracks, 14)],
+        "9002": five_stars,
+    }
+    by_key = {t["ratingKey"]: t for t in tracks}
+    playlists = []
+    for number, name, smart in PLAYLISTS:
+        keys = items[number]
+        playlists.append({
+            "ratingKey": number, "key": f"/playlists/{number}/items", "type": "playlist",
+            "title": name, "smart": smart, "playlistType": "audio", "leafCount": len(keys),
+            "duration": sum(by_key[k]["duration"] for k in keys),
+            "composite": f"/playlists/{number}/composite/{EPOCH}",
+            "addedAt": EPOCH, "updatedAt": EPOCH,
+        })
+
     OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "playlist-items.json").write_text(json.dumps(items, indent=1) + "\n")
     (OUT / "hubs.json").write_text(json.dumps(hubs, ensure_ascii=False, indent=1) + "\n")
     for name, body in {
         "sections.json": sections,
         "artists.json": container("Metadata", artists, viewGroup="artist", **meta),
         "albums.json": container("Metadata", albums, viewGroup="album", **meta),
         "tracks.json": container("Metadata", tracks, viewGroup="track", **meta),
+        "playlists.json": container("Metadata", playlists),
     }.items():
         (OUT / name).write_text(dump(body))
+    # The lyrics' text by stream id, as `/library/streams/{id}` would serve it (#80).
+    (OUT / "lyrics.json").write_text(json.dumps(lyric_texts, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
     print(f"{len(artists)} artists, {len(albums)} albums, {len(tracks)} tracks → {OUT}")
 
 

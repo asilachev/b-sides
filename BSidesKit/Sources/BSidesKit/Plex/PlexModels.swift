@@ -212,7 +212,7 @@ public struct PlexAlbum: Decodable, Hashable, Sendable {
     /// Plex's styles, which narrow a genre ("Trip hop" under "Electronic"); a list may send only
     /// the first few (docs/research.md → Plex API → Genres and styles, #107).
     public let styles: [PlexTag]
-    /// Moods such as "Melancholy" (#126). A list may leave them out; the album's own metadata
+    /// Moods such as "Melancholy" (#126, #127). A list may leave them out; the album's own metadata
     /// has them all (docs/research.md → Plex API → Artist and album details).
     public let moods: [PlexTag]
     /// The collections the server's owner put the album in (#126).
@@ -292,6 +292,13 @@ public struct PlexAlbum: Decodable, Hashable, Sendable {
         ultraBlurColors = try container.decodeIfPresent(
             PlexUltraBlurColors.self, forKey: .ultraBlurColors)
     }
+}
+
+/// An album's or artist's text about itself, for the About tab (#80). Read on its own, so the
+/// library's cached albums and artists stay as they are.
+public struct PlexSummary: Decodable, Hashable, Sendable {
+    public let ratingKey: String
+    public let summary: String?
 }
 
 /// A track. Durations are in milliseconds, as Plex sends them.
@@ -396,6 +403,12 @@ public struct PlexPart: Decodable, Hashable, Sendable {
     public var audioStream: PlexMediaStream? {
         streams.first { $0.streamType == PlexMediaStream.audio }
     }
+
+    /// The lyrics to show (#80): timed ones before plain ones, as a track can have both.
+    public var lyricsStream: PlexMediaStream? {
+        let lyrics = streams.filter { $0.streamType == PlexMediaStream.lyrics }
+        return lyrics.first { $0.timed == true } ?? lyrics.first
+    }
 }
 
 /// One stream of a file (`Stream`), such as its audio (docs/research.md → Plex API → Loudness
@@ -403,6 +416,8 @@ public struct PlexPart: Decodable, Hashable, Sendable {
 public struct PlexMediaStream: Decodable, Hashable, Sendable {
     /// `streamType` for audio; 1 is video and 3 subtitles.
     public static let audio = 2
+    /// `streamType` for lyrics (Plex's API docs, `Stream.streamType`; #80).
+    public static let lyrics = 4
 
     public let id: Int
     public let streamType: Int?
@@ -415,14 +430,19 @@ public struct PlexMediaStream: Decodable, Hashable, Sendable {
     /// In kbps.
     public let bitrate: Int?
     public let channels: Int?
+    /// Lyrics: whether each line carries its time (#80). Plex sends `true`, `1` or `"1"`.
+    public let timed: Bool?
+    /// Lyrics: the file's format, such as `lrc` or `txt`.
+    public let format: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, streamType, codec, bitDepth, samplingRate, bitrate, channels
+        case id, streamType, codec, bitDepth, samplingRate, bitrate, channels, timed, format
     }
 
     public init(
         id: Int, streamType: Int?, codec: String? = nil, bitDepth: Int? = nil,
-        samplingRate: Int? = nil, bitrate: Int? = nil, channels: Int? = nil
+        samplingRate: Int? = nil, bitrate: Int? = nil, channels: Int? = nil, timed: Bool? = nil,
+        format: String? = nil
     ) {
         self.id = id
         self.streamType = streamType
@@ -431,6 +451,8 @@ public struct PlexMediaStream: Decodable, Hashable, Sendable {
         self.samplingRate = samplingRate
         self.bitrate = bitrate
         self.channels = channels
+        self.timed = timed
+        self.format = format
     }
 
     public init(from decoder: any Decoder) throws {
@@ -444,6 +466,12 @@ public struct PlexMediaStream: Decodable, Hashable, Sendable {
         samplingRate = (try? Self.lenientInt(values, .samplingRate)) ?? nil
         bitrate = (try? Self.lenientInt(values, .bitrate)) ?? nil
         channels = (try? Self.lenientInt(values, .channels)) ?? nil
+        format = try? values.decodeIfPresent(String.self, forKey: .format)
+        if let flag = try? values.decodeIfPresent(Bool.self, forKey: .timed) {
+            timed = flag
+        } else {
+            timed = ((try? Self.lenientInt(values, .timed)) ?? nil).map { $0 != 0 }
+        }
     }
 
     /// Plex sends ids as numbers, but some servers and proxies send strings; both decode.

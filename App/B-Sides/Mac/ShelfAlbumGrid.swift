@@ -120,6 +120,7 @@ struct MacAlbumCard: View {
             .lineLimit(1)
         }
         .frame(width: width, alignment: .leading)
+        .dimmedWhenOffline(album.id)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)

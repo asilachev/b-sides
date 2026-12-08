@@ -124,6 +124,44 @@ struct PlaybackSessionTests {
         #expect(scrobbles.first?.url?.host() == "192-168-1-20.demo.plex.direct")
     }
 
+    @Test("Offline, reports wait in the server's outbox; when it answers they go out and the queue stays")
+    func offlineReportsWait() async throws {
+        // #128: the shelf opened from the cache and the server hasn't answered.
+        let waiting = PlexReport(.scrobble(ratingKey: "1043"), date: .now)
+        try outboxes.store(DemoServer.machineID).save([waiting])
+        let session = makeSession()
+
+        await session.open(.offline(serverID: DemoServer.machineID, PlayerTests.FakeSource()))
+        let offlineReporter = try #require(session.reporter)
+        await session.player.play(["a1", "a2"])
+        await offlineReporter.idle()
+
+        #expect(session.libraryKey == "server:" + DemoServer.machineID)
+        #expect(outboxes.store(DemoServer.machineID).current.contains(waiting))
+        #expect(network.requests.isEmpty)
+
+        PlexReporterTests.online(network)
+        await session.open(server(DemoServer.connection(on: network)))
+        await session.reporter?.idle()
+
+        #expect(session.reporter !== offlineReporter)
+        #expect(session.player.queue.current?.item == "a1")
+        #expect(!outboxes.store(DemoServer.machineID).current.contains(waiting))
+        #expect(network.requests.contains { $0.url?.path() == "/:/scrobble" })
+    }
+
+    @Test("Playing tracks from disk plays them in their order from the one asked for")
+    func playsTracksOnDisk() async {
+        let session = makeSession()
+        await session.open(.offline(serverID: DemoServer.machineID, PlayerTests.FakeSource()))
+        let tracks = ["t1", "t2", "t3"].map {
+            TrackInfo(ratingKey: $0, title: $0, artist: "", album: "", duration: 10, part: nil)
+        }
+        await session.play(tracks, startingAt: "t2")
+        #expect(session.player.queue.current?.item == "t2")
+        #expect(await session.catalog.info(for: "t3")?.title == "t3")
+    }
+
     @Test("Sign-out drops the reporter, empties the queue and deletes every waiting outbox")
     func signOutDeletesOutboxes() async throws {
         let session = makeSession()
@@ -226,6 +264,38 @@ struct PlaybackSessionTests {
         #expect(session.player.queue.current?.item == tracks.first?.ratingKey)
         #expect(session.player.status == .playing)
         #expect(await session.catalog.info(for: tracks[1].ratingKey)?.title == tracks[1].title)
+    }
+
+    @Test("A smart playlist's cached tracks play from the chosen one, named in the catalog")
+    func playCachedTracks() async throws {
+        let library = DemoPlexLibrary()
+        let plex = try #require(library.allAlbums.first)
+        let album = Album(plex)
+        let tracks = try await library.tracks(album: plex.ratingKey).map(Track.init)
+        try #require(tracks.count > 1)
+        let session = makeSession()
+        await session.open(.demo(PlayerTests.FakeSource()))
+
+        await session.play(tracks.map { TrackInfo($0, album: album) }, startingAt: 1)
+
+        #expect(session.player.queue.source.map(\.item) == tracks.map(\.id))
+        #expect(session.player.queue.current?.item == tracks[1].id)
+        let info = try #require(await session.catalog.info(for: tracks[0].id))
+        #expect(info.album == album.title && info.albumID == album.id)
+        #expect(info.part?.key == tracks[0].streamPath)
+    }
+
+    @Test("A Plex playlist's tracks play in its order")
+    func playPlexPlaylist() async throws {
+        let library = DemoPlexLibrary()
+        let playlist = try #require(try await library.playlists().first)
+        let tracks = try await library.tracks(playlist: playlist)
+        let session = makeSession()
+        await session.open(.demo(PlayerTests.FakeSource()))
+
+        await session.play(tracks: tracks)
+
+        #expect(session.player.queue.source.map(\.item) == tracks.map(\.ratingKey))
     }
 
     @Test("Play from a track the album doesn't have starts at its first track")

@@ -92,6 +92,30 @@ only a client does.
   badge falls back to the `Media`'s codec and bitrate. Some servers send numbers as strings; they
   decode either way. A track's `userRating` is 0–10 (five stars, 2 a star), set with `/:/rate`
   (above); -1 clears it.
+- **Lyrics (#80).** Checked 2026-12-08 by reading, not against a real server; medium confidence
+  for the plain file, low for the XML. Sources:
+  - Plex's OpenAPI (developer.plex.tv, `Stream.streamType`): "`1` for video, `2` for audio, `3`
+    for subtitles, `4` for lyrics", and "Get a stream", `GET /library/streams/{streamId}.{ext}`
+    with an optional `format` query.
+  - python-plexapi's `LyricStream` (`plexapi/media.py`): `format` (such as `lrc`), `minLines`,
+    `provider` and `timed`; a stream's `key` is `/library/streams/<id>`.
+  - Plex's support article on lyrics and its forums: sidecar `.lrc` (timed) and `.txt` (plain)
+    files next to the track are read by the server; only simple LRC, one stamp per line, is
+    supported; LyricFind's lyrics come with Plex Pass and live on the server, not in a file.
+  - Forum threads on Plexamp show it asking `/library/streams/{id}?format=xml`, answered with
+    `Line` elements holding `startOffset` (milliseconds) and `Span` text, and some 404 reports
+    for it. The exact shape isn't documented.
+
+  What B-Sides does (`PlexServerLibrary.lyrics(stream:)`, `Lyrics.parse`): the track's own
+  metadata (already fetched for the format badge, #78) names its lyrics stream, timed before
+  plain. B-Sides asks `/library/streams/{id}` for the file as it is, and if the server answers
+  anything but text (an error status), asks again with `format=xml`. `Lyrics.parse` reads LRC
+  (several stamps on a line, `[offset:]`, Enhanced LRC's word stamps dropped), plain text, and
+  the XML. To check on a real server: that the plain request returns the sidecar's text, and
+  what LyricFind's lyrics return to each request.
+- **About (#80).** An album's and an artist's `summary` come with their own metadata
+  (`/library/metadata/{key}`); B-Sides reads it when the About tab opens (`PlexSummary`), so the
+  library cache's format doesn't change. Compilations' "Various Artists" usually has none.
 - **Genres and styles (#107).** Albums carry `Genre` and `Style` tags, `[{"tag":"Trip Hop"}]`,
   as they carry `Genre`; python-plexapi reads both from an album (`Album.styles`). Medium
   confidence that a section's album list sends styles at all: B-Sides' own sweep leaves out
@@ -155,6 +179,29 @@ only a client does.
     depends on Plex's popular-tracks and Sonic data. Genre and mood stations: the forum log shows a
     mood station that generated 0 tracks, and no client documents how they're listed. Both wait
     for a check against a real server (#119, #120).
+- **Playlists (#127).** Checked 2026-12-08 by reading, not against a real server. Sources:
+  python-plexapi `PlexServer.playlists()` (`plexapi/server.py`) and `Playlist`
+  (`plexapi/playlist.py`). B-Sides only reads them (AGENTS.md → Ground rules); the `POST`,
+  `PUT` and `DELETE` requests that make and change playlists are not used.
+  - **The list** (high confidence): `GET /playlists?playlistType=audio`, a `MediaContainer` of
+    `Metadata` items with `ratingKey`, `key` (`/playlists/{id}/items`), `title`, `smart`,
+    `playlistType`, `leafCount`, `duration` (ms) and `composite` (a cover drawn from the items).
+    python-plexapi casts `smart` to a boolean from XML's `"1"`; JSON sends `true` or `false`, and
+    `PlexPlaylist` reads all three. `sectionID` filters to one library; B-Sides lists the
+    server's audio playlists unfiltered, since a playlist may mix sections.
+  - **The items** (high confidence on the request, medium on paging): `GET /playlists/{id}/items`
+    answers tracks as `/library/sections/{id}/all` does; `PlexServerLibrary` pages them with
+    `X-Plex-Container-Start` and `-Size` (500), stopping on `totalSize`, as the library lists.
+    For a smart playlist the server works the items out when asked, so Plex's smart playlists list
+    and play like plain ones.
+  - **Moods** (medium confidence): albums carry `Mood` tags as they carry `Style`
+    (`[{"tag":"Wistful"}]`), and list answers may send only the first few or none, like styles.
+    The cache keeps whatever comes; #126 fetches every album's details.
+  - **Why local smart playlists, not Plex's** (#127): making a Plex smart playlist means
+    `POST /playlists?smart=1&uri=…` with a filter URI, a write to the server, which the ground
+    rules forbid; and its filters can't see what only the device knows. Apple's Music app is the
+    model for the rules (match all or any, a limit, an order, live updating); Plexamp has no
+    rule editor of its own.
 - **Terms:** no developer key or registration. Plex's trademark rules allow "B-Sides" (even "for
   Plex" after it) but not "Plex" in the app's name or its icons.
 - **To check on a real server:** whether album lists include `UltraBlurColors`, which field holds
@@ -252,3 +299,41 @@ Space), ⌘ with an arrow controls playback, ⌘ with a letter goes somewhere (�
 a letter opens and closes a pane (⌥⌘S, ⌥⌘I). Ruled out: ⌥⌘M for the mini player, which the HIG
 gives to Minimize All, so it keeps Music's other shortcut, ⇧⌘M; plain ← and → for the next and
 previous track, as Music's page has it, because on the shelf they roll the records.
+
+## Audio cache
+
+For #128, 2026-12-08: how to keep the tracks that play on disk, so they replay without the
+network and play when the server can't be reached.
+
+- **`AVAssetDownloadURLSession`** downloads HLS for offline playback (Apple's documentation and
+  WWDC sessions on offline HLS). Its tasks take an HLS asset, not a plain file. B-Sides streams
+  FLAC, ALAC, AAC and MP3 as files, and HLS only from the transcoder, so it doesn't fit. High
+  confidence on the HLS scope; Apple's page didn't render its overview when fetched, so this is
+  from Apple's sample code and WWDC, not today's text.
+- **`AVAssetResourceLoaderDelegate`** with a custom URL scheme (`bsides-cache://…`) lets the app
+  answer AVPlayer's byte-range requests itself, writing what it fetches to disk as it goes:
+  progressive caching, one fetch per track. Sources: Apple Developer Forums thread 113063 (http
+  and https never reach the delegate, so the scheme must be custom); ZPlayerCacher
+  (github.com/ZhgChgLi/ZPlayerCacher) and DVAssetLoaderDelegate (github.com/vdugnist/DVAssetLoaderDelegate),
+  open-source loaders; a CodeProject article, "Audio streaming and caching in iOS". The pitfalls
+  they report: the content-information request needs the file's type and length up front, seeks
+  ahead of what's fetched need their own range requests and bookkeeping of the gaps, and HLS
+  through the delegate fails with CoreMediaErrorDomain -12881 (Forums thread 796631). Medium
+  confidence: forum posts and third-party code, not Apple's guide.
+- **Download-then-play:** stream as before and fetch the whole file beside it with `URLSession`,
+  then play from disk once it's whole. It costs a second download of the first play of a track
+  (the next tracks are fetched ahead, so they play from disk the first time), but it needs no
+  player changes, gapless playback stays AVFoundation's own, and it shares one store with
+  downloads (#23). Plain `URLSession` download tasks work in a background session on iOS too.
+
+**Chosen:** download-then-play, for now (docs/design.md → Offline). Progressive caching through
+the resource loader would save the second fetch: #131, to try once the cache has run against a
+real server. Transcoded tracks aren't kept yet (#132).
+
+**Downloads** (#23) use the same store and a background `URLSession` on the iPhone
+(`URLSessionConfiguration.background(withIdentifier:)`, Apple's "Downloading files in the
+background"): the system carries the transfer on while the app is suspended and wakes the app
+through `application(_:handleEventsForBackgroundURLSession:completionHandler:)`. Background
+sessions take delegate callbacks only, not the async `download(from:)`, and the finished file must
+be moved before the delegate method returns. High confidence; from Apple's documentation as
+remembered, not re-read for this change. Not yet tried on a device.

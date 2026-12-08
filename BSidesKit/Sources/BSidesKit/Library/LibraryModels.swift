@@ -126,7 +126,8 @@ public struct Album: Identifiable, Hashable, Codable, Sendable {
     /// Plex's styles, which narrow a genre (#107). Cached since schema version 2; a cache from
     /// version 1 reads as none until the albums load again (`LibraryFileFormat`).
     public var styles: [String]
-    /// Plex's moods, such as "Melancholy" (#126). Cached since schema version 3.
+    /// Plex's moods, such as "Melancholy", for grouping (#126) and smart playlists (#127).
+    /// Filled by the lists and the details; schema version 3 loads them for older caches.
     public var moods: [String]
     /// The collections the server's owner put the album in (#126). Cached since version 3.
     public var collections: [String]

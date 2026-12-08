@@ -12,7 +12,7 @@ it, so Claude Code, Codex and any other agent read the same rules.
 | **Live** | none yet: TestFlight builds for the owner's iPhone and Mac first, the App Store later (docs/plan.md); landing page at `bsides.silachev.com` (milestone 8) |
 | **Autonomy** | ship |
 | **Footprint** | full |
-| **Stays here** | the design file `~/Graphics/audio-player.pen` and its images (real album covers); the owner's Plex server addresses and tokens; App Store Connect keys and signing certificates (`.env` and the Keychain). The app itself sends nothing anywhere but to the user's Plex servers, plex.tv and the user's own private iCloud database |
+| **Stays here** | the design file `~/Graphics/audio-player.pen` and its images (real album covers); the owner's Plex server addresses and tokens; App Store Connect keys and signing certificates (`.env` and the Keychain). The app itself sends nothing anywhere but to the user's Plex servers, plex.tv, the user's own private iCloud database, and Last.fm once the user connects it. The Last.fm API key and secret live in `.env` and the gitignored `App/Secrets.xcconfig` |
 | **Layers** | core, design, public |
 
 ## Read these first
@@ -26,10 +26,13 @@ it, so Claude Code, Codex and any other agent read the same rules.
 
 ## Ground rules
 
-- **Only Plex, plex.tv and the user's iCloud.** The app talks to the user's Plex servers, to
-  plex.tv for sign-in and the server list, and to the user's own private iCloud database, which
-  syncs the listening history (#130, docs/decisions.md). No analytics, crash reporters, ads or
-  backend of our own; adding any needs the owner's approval in an issue.
+- **Only Plex, plex.tv, Last.fm when the user connects it, and the user's iCloud.** The app talks
+  to the user's Plex servers, to plex.tv for sign-in and the server list, to Last.fm only after
+  the user connects an account in Settings (#129), and to the user's own private iCloud
+  database, which syncs the listening history (#130, docs/decisions.md). No analytics, crash
+  reporters, ads or backend of our own; adding any needs the owner's approval in an issue.
+- **Never connect Last.fm in an agent's run,** and never commit `.env` or
+  `App/Secrets.xcconfig`; the Last.fm session key prints redacted, like the Plex token.
 - **The listening history is the user's,** on the device and in their private iCloud only.
   Isolated runs and the demo never sync it; updates migrate it, never wipe it.
 - **The Plex token lives in the Keychain on the iPhone and in one credentials file on the Mac,**
@@ -58,10 +61,12 @@ it, so Claude Code, Codex and any other agent read the same rules.
 | `build` | none yet (#24 adds the signed archive for TestFlight); `check` builds the app unsigned |
 | `shots` | none yet (#27 scripts them from demo data) |
 | `live` | none yet (#25 checks that TestFlight has the build) |
+| `ui-tests` | `scripts/ui-tests`: the Mac window's UI tests (`App/B-SidesUITests`, #71) on the demo library. They need the Mac's Automation Mode, which asks a password on a personal Mac, so they run on CI; `scripts/ui-tests build` only compiles them |
 
 **CI:** `.github/workflows/check.yml` runs `scripts/check` on every pull request and on `master`,
 on GitHub's `xcode-27` runner (macOS 27, arm64) with Xcode 27.2 pinned through `DEVELOPER_DIR`
-(#2). Moving to a newer Xcode is a change to that one line; check that the runner image still
+(#2), and `scripts/ui-tests` beside it in the `ui-tests` job, after turning on Automation Mode
+(#71). Moving to a newer Xcode is a change to those lines; check that the runner image still
 lists it.
 
 ## Running the app
@@ -76,6 +81,12 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   volume in its own defaults suite (the service and the suite are shared by every isolated run),
   and never sees the owner's. New
   settings go through `StorageLocation.defaults`, never `UserDefaults.standard` (#91).
+- **Where the folder may live (#105):** an unsigned build (`CODE_SIGNING_ALLOWED=NO`, as
+  `check` builds it) has no sandbox, so any folder of yours works: use your scratchpad. A signed
+  Mac build is sandboxed and may only write inside its container: use
+  `~/Library/Containers/com.silachev.bsides/Data/tmp/<your folder>`, and remove that folder after
+  the run. A debug run that can't write its folder stops at launch, saying so on stderr and in
+  the log, instead of running without storage.
 - **Add `-BSidesLaunch demo`** unless the owner asked you to sign in, and
   `-ApplePersistenceIgnoreState YES` on the Mac.
 - **Quit only what you started,** by its pid. Never `pkill B-Sides`: the owner may have it open.
@@ -114,6 +125,14 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
     recovery. Its tests drive the whole flow against fakes. `follow(_:)` calls a step after
     every change of the phase or the library, one step at a time; the app's playback follows the
     model through it, not through a view's task (#90).
+  - `Offline/`: the audio kept on disk (#128). `AudioStore` keeps one server's files in
+    `Application Support/B-Sides/Audio/<server>/` with a versioned `manifest.json` of relative
+    paths, evicting least recently used past the limit; `CachingTrackSource` plays from it, or
+    streams and fetches the file beside the stream, or offline plays only what's on disk;
+    `OfflineAudio` holds it for the app, with the limit and which albums can play. Downloads
+    (#23) are `DownloadedAlbum`s in the same manifest (version 2), pinned so they're never
+    evicted; `BackgroundAudioFetcher` fetches them on the iPhone. Bump the manifest's version
+    only with a step in `AudioStore.format`'s migrations.
   - `History/`: the listening history (#130). `PlayRecorder` follows the `Player` and emits
     `PlayEvent`s (a track started; a play ended and was kept), `PlayHistory` keeps the plays in
     `FilePlayHistoryStore` (`History/plays-yyyy-MM.json` in Application Support, versioned like
@@ -121,6 +140,14 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
     private iCloud through `CloudKitPlayHistory` when the build names a container, and
     `ListeningStats` computes the Statistics screen in one pass (100,000 plays well under a
     second).
+  - `LastFM/`: Last.fm (#129). `LastFMClient` makes the signed calls through `HTTPTransport`,
+    `LastFMScrobbler` turns `PlayEvent`s into now playing and scrobbles by Last.fm's rules with
+    a saved outbox (`FileLastFMOutboxStore`, batches of 50), and `LastFMSessionStore` keeps the
+    session like the Plex sign-in (a 0600 file on the Mac, the Keychain on the iPhone).
+  - `Playlists/`: smart playlists (#127). `SmartPlaylist` holds the rules, `SmartPlaylistEvaluator`
+    works them out over a `SmartLibrary` (the cached albums and the tracks known), and
+    `SmartPlaylistStore` saves them as versioned JSON in Application Support, backed up and never
+    on the server. Plex's own playlists are `PlexPlaylist`, read through `PlexLibrary`.
   - `BSidesDemo`, a second library in the package: the made-up library as Plex JSON and a
     `DemoPlexLibrary` that serves it, with covers drawn by `DemoCover`, for tests, previews and
     screenshots (#3). `scripts/demo-library.py` writes the JSON; change the script, not the JSON.
@@ -136,18 +163,27 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   for plain http to a LAN server, local addresses only (#48). Debug builds take
   `-BSidesLaunch demo|signIn` and `-BSidesSettings YES` for screenshots, and
   `-BSidesGoToPlaying <seconds>` presses ⌘L (Go to Current Song, #86) that long after launch.
-  On the Mac, `-BSidesWindowSize <w>x<h>` sizes the window and `-BSidesHideInspector YES` hides
-  the inspector; a debug run logs the shelf's layout and the album grid's, the window's chrome
+  On the Mac, `-BSidesWindowSize <w>x<h>` sizes the window, `-BSidesHideInspector YES` hides
+  the inspector and `-BSidesInspectorTab lyrics|about` opens Now Playing on that tab (#80); a debug run logs the shelf's layout and the album grid's, the window's chrome
   (toolbar, title bar, where the search field sits) and every menu shortcut under
   `com.silachev.bsides`, category `mac` (`MacDebugReport`, #95), since the agents' shell can't
   record the screen. The Mac's shortcuts are `MacCommand` in `BSidesKit`, one scheme with its
   tests (#96); the album grid under the Mac's shelf sizes itself with `ShelfGrid` (#104).
-  `App/B-Sides/Statistics/` holds the Statistics screen (#130), drawn with Swift Charts, and
-  `AppHistory`, which wires the recorder, the history and the sync. `-BSidesDemoHistory YES`
-  swaps in the made-up history (memory only), `-BSidesSection statistics` opens the screen, and
-  `-BSidesRenderStatistics <folder>` renders it offscreen to PNGs with `ImageRenderer`, then quits.
+  `App/B-Sides/Statistics/` holds the Statistics screen (#130), drawn with Swift Charts,
+  and `AppHistory`, which wires the recorder, the history and the sync; `App/B-Sides/LastFM/`
+  holds `AppLastFM` with its Settings section (#129). `App/Config.xcconfig` is the target's
+  base configuration; it includes the gitignored `App/Secrets.xcconfig` that `scripts/secrets`
+  writes from `.env`. `-BSidesDemoHistory YES` swaps in the made-up history (memory only),
+  `-BSidesSection statistics` opens the screen, and `-BSidesRenderStatistics <folder>` renders
+  it offscreen to PNGs with `ImageRenderer`, then quits.
   `App/B-Sides/Fonts/` holds the bundled faces with
   their licences and sources; `AppFonts` registers them at launch and `Typeface` uses them (#51).
+- `App/B-SidesUITests/`: the Mac's XCUITest target (#71), macOS only, in the scheme's test action
+  (so `check`'s builds skip it). It reads the shelf by its accessibility identifier `shelf`, whose
+  value is the middle album, and the hover tip by `shelf.hoverTip`. `scripts/ui-tests` builds the
+  app ad-hoc signed, without the sandbox, as `com.silachev.bsides.uitesting`
+  (`BSIDES_BUNDLE_ID_SUFFIX`), because XCUITest quits a running copy of the app it launches: never
+  the owner's. Each test launches its own isolated demo run.
 - `docs/`: design, plan, decisions and research.
 
 <!-- layer core 1.0.1 · from agent-app-boilerplate; change it there and run adopt -->

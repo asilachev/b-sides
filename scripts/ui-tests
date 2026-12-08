@@ -1,0 +1,44 @@
+#!/bin/sh
+# The Mac window's UI tests (App/B-SidesUITests, #71): hover, scrolling, the keys, search,
+# Settings and the mini player, on the demo library. CI runs them in the `ui-tests` job.
+#
+# XCUITest drives the app through the Mac's Automation Mode. GitHub's runner can turn it on
+# without a password; a personal Mac asks for one, so this script stops there unless it's on
+# (`automationmodetool` says which). `build` only compiles the tests, anywhere.
+#
+# The app is built ad-hoc signed, without the sandbox, under its own bundle id
+# (com.silachev.bsides.uitesting): XCUITest quits a running copy of the app it launches, and this
+# way that is never the owner's B-Sides. Each test isolates its data (AGENTS.md → Running the app).
+set -eu
+cd "$(dirname "$0")/.."
+
+action=${1:-test}
+case "$action" in
+  test) xcode_action=test ;;
+  build) xcode_action=build-for-testing ;;
+  *) echo "usage: scripts/ui-tests [test|build]" >&2; exit 2 ;;
+esac
+
+if [ "$action" = test ] && ! automationmodetool 2>&1 | grep -qi "Automation Mode is enabled"; then
+  if automationmodetool 2>&1 | grep -qi "does not require user authentication"; then
+    : # It turns on by itself when the tests start.
+  else
+    echo "Automation Mode needs a password on this Mac, so the UI tests can't drive the app." >&2
+    echo "They run on CI (the ui-tests job); \`scripts/ui-tests build\` checks they compile." >&2
+    automationmodetool >&2 || true
+    exit 1
+  fi
+fi
+
+xcodebuild "$xcode_action" \
+  -project App/B-Sides.xcodeproj \
+  -scheme B-Sides \
+  -destination "platform=macOS" \
+  -derivedDataPath .build/ui-tests \
+  -resultBundlePath ".build/ui-tests/results-$(date +%Y%m%d-%H%M%S).xcresult" \
+  -quiet \
+  CODE_SIGN_STYLE=Manual \
+  CODE_SIGN_IDENTITY=- \
+  DEVELOPMENT_TEAM= \
+  ENABLE_APP_SANDBOX=NO \
+  BSIDES_BUNDLE_ID_SUFFIX=.uitesting

@@ -55,7 +55,7 @@ struct LibraryBrowseTests {
         #expect(browse.styles.count > 10)
         #expect(browse.artists.last?.name == "Various Artists")
         // #126: moods, collections, decades and labels to browse too.
-        #expect(browse.moods.count == 10)
+        #expect(browse.moods.count == 8)
         #expect(browse.collections.count == 4)
         #expect(browse.labels.count == 5)
         #expect(browse.decades.count >= 5)
