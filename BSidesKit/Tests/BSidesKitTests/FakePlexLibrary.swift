@@ -107,6 +107,12 @@ final class FakePlexLibrary: PlexLibrary {
         return tracks
     }
 
+    func tracks(ratingKeys: [String]) async throws -> [PlexTrack] {
+        let wanted = Set(ratingKeys)
+        return try call("tracks by key \(ratingKeys.joined(separator: ","))").tracks.values
+            .flatMap(\.self).filter { wanted.contains($0.ratingKey) }
+    }
+
     func cover(_ thumb: String, size: Int) async throws -> Data {
         _ = try call("cover")
         throw PlexError.notFound(thumb)
@@ -126,6 +132,7 @@ final class OfflinePlexLibrary: PlexLibrary {
     func artists(section: String, start: Int, size: Int) async throws -> PlexPage<PlexArtist> { try fail() }
     func albums(section: String, start: Int, size: Int) async throws -> PlexPage<PlexAlbum> { try fail() }
     func tracks(album ratingKey: String) async throws -> [PlexTrack] { try fail() }
+    func tracks(ratingKeys: [String]) async throws -> [PlexTrack] { try fail() }
     func cover(_ thumb: String, size: Int) async throws -> Data { try fail() }
 }
 
