@@ -3,6 +3,36 @@
 The owner's decisions about this project, newest first. A decision that belongs to another doc,
 such as a screen or the shelf in `docs/design.md`, lives there instead.
 
+## 2026-12-08 · Listening history in the user's iCloud
+
+> integration with last fm (and collecting statistics withing the app (using apple account), find
+> nice/good lookign ways to show statistics (see plain hockey, board games pan files)
+
+B-Sides records every play (track, album, artist, genre, when it started, how long it was heard,
+and whether it was heard out or skipped) and shows what they add up to on a Statistics screen
+(#130). "Using apple account" means the history syncs through the user's own private iCloud
+database (CloudKit, container `iCloud.com.silachev.bsides`): only the user's iCloud account can
+read it, never the developer or anyone else. It is the second place the app sends data, after the
+user's Plex servers and plex.tv, approved by the owner in #130 (AGENTS.md → Ground rules).
+
+- **On the device first:** the history is versioned JSON in Application Support
+  (`History/plays-yyyy-MM.json`, one file per month), kept in backups since it can't be fetched
+  again, and migrated, never wiped, by updates. It works without iCloud; iCloud only copies it.
+- **Sign-out keeps it.** The history is the listener's, not the Plex account's, and spans servers
+  and devices; sign-out removes the token, the choice and the caches as before. Decided by the
+  agent for #130; the owner can reverse it (a control to clear it is #135).
+- **The demo's plays never sync** and never count with real ones; the demo's shelf shows only
+  the demo's plays.
+- **Isolated debug runs never sync** (#74), so an agent's run can't write into the owner's iCloud.
+- **Off until the container exists.** A build syncs only when its Info.plist names the container
+  (`BSIDES_ICLOUD_CONTAINER`) and it is signed with the iCloud entitlement
+  (`App/B-Sides-iCloud.entitlements`); creating a `CKContainer` without the entitlement crashes.
+  The owner creates the container in the developer portal (README → iCloud, #138).
+
+Ruled out: SwiftData or Core Data with CloudKit mirroring (a store the app couldn't version as
+plainly as the library cache, and harder to keep apart in isolated runs), and the iCloud key-value
+store (1 MB in all, far too small for years of plays).
+
 ## 2026-12-08 · The Mac keeps the sign-in in a file, not the Keychain
 
 > Don't use keychain - it's annoying … use other way to save password

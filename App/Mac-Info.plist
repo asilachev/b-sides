@@ -8,6 +8,11 @@
 -->
 <plist version="1.0">
 <dict>
+	<!-- The iCloud container the listening history syncs through (#130). Empty until the owner
+	     sets BSIDES_ICLOUD_CONTAINER and signs with the iCloud entitlement (README → iCloud);
+	     while it's empty the history stays on the device. -->
+	<key>BSidesICloudContainer</key>
+	<string>$(BSIDES_ICLOUD_CONTAINER)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

@@ -385,6 +385,28 @@ What plays next, in two tiers (`PlayQueue` in `BSidesKit`, #10); the Up Next scr
   server keeps the old server's outbox for when it's chosen again; sign-out deletes them all
   (docs/decisions.md). The demo reports nothing.
 
+## Statistics
+
+The Mac's Statistics screen (sidebar → Statistics, #130), from the listening history. Its look
+comes from the owner's other designs' statistics pages: a report rather than a dashboard. Not
+drawn in the design file yet (#136); the iPhone's comes later (#137).
+
+- **A report:** each section has a mono kicker, a sentence headline in the display face that says
+  what the numbers found ("Sundays at 2 pm", "Mostly ambient"), a one-line lede, then a heavy rule.
+- **The key band:** big display numerals with a small mono unit and a mono label beneath,
+  separated by hairlines: hours, plays, artists, albums, the share heard out, the day streak.
+- **Small multiples:** charts sit in cells between hairline rules, each with a mono label above
+  and a mono note below. Swift Charts, no chart chrome beyond dotted grid lines and mono ticks.
+- **Grayscale:** heatmaps run from the panel grey to ink; bars are grey with the leader in ink;
+  genres stack in greys from ink down. The covers in On repeat and On this day are the only
+  colour.
+- **Period pills** in the mono face (7 days, 30 days, 12 months, all time), the chosen one ink,
+  kept between launches. They change the key band, the rankings and the hour heatmap; the
+  calendar, months and genres always cover the last year.
+- **Sections:** On repeat (the top five covers, then artists and tracks with bars), Rhythm (hour
+  × weekday, hours per month, a year of listening days), Taste (genres by month), On this day
+  (earlier years' albums on today's date).
+
 ## Liquid Glass
 
 iOS only for now; the Mac uses the system's own glass in its sidebar, and has no toolbar (#95).

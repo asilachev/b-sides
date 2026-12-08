@@ -24,10 +24,27 @@ Demo" opens a made-up library with no account.
 
 ## Privacy
 
-B-Sides talks only to your Plex servers and to plex.tv for sign-in. It has no analytics, no
-accounts of its own and no backend. Your plex.tv sign-in stays on the device: in the Keychain on
+B-Sides talks only to your Plex servers, to plex.tv for sign-in, and to your own private iCloud
+database. It has no analytics, no accounts of its own and no backend. Your plex.tv sign-in stays on the device: in the Keychain on
 the iPhone, and on the Mac in a file only your user can read, inside the app's sandbox container
 and left out of backups (#103).
+
+Your listening history (what you played, when and for how long) stays on the device and, when
+you're signed in to iCloud, syncs between your devices through your private iCloud database. Only
+your iCloud account can read it; nobody else, the developer included, ever sees it (#130).
+
+## iCloud
+
+The listening history syncs through CloudKit once the build is set up for it; until then it stays
+on each device. To turn it on, with a paid developer team:
+
+1. In the developer portal, create the iCloud container `iCloud.com.silachev.bsides` and add it to
+   the app id `com.silachev.bsides`.
+2. In the `B-Sides` target's build settings, set `CODE_SIGN_ENTITLEMENTS` to
+   `B-Sides-iCloud.entitlements` and `BSIDES_ICLOUD_CONTAINER` to `iCloud.com.silachev.bsides`,
+   and sign with the team.
+3. After the first sync from a development build, deploy the `Play` record type's schema to
+   production in the CloudKit console, before a TestFlight build syncs.
 
 ## Licence
 
