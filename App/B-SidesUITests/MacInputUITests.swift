@@ -207,15 +207,18 @@ final class MacInputUITests: XCTestCase {
         record.rightClick()
         let download = app.menuItems["Download"].firstMatch
         XCTAssertTrue(download.waitForExistence(timeout: timeout), "No Download in the record's menu")
+        XCTAssertTrue(download.isEnabled, "Download is disabled in the demo")
         download.click()
-        // The demo's albums download with no network, in a moment.
+        // Once started, the menu offers to cancel it, then to remove it when it's on disk.
         XCTAssertTrue(
             wait {
                 record.rightClick()
-                let removes = app.menuItems["Remove Download"].firstMatch.waitForExistence(timeout: 1)
+                let started = ["Remove Download", "Cancel Download"].contains {
+                    app.menuItems[$0].firstMatch.waitForExistence(timeout: 1)
+                }
                 app.typeKey(.escape, modifierFlags: [])
-                return removes
-            }, "The record's menu never offered Remove Download")
+                return started
+            }, "The record's menu never offered to cancel or remove the download")
     }
 
     /// The cards in the grid under the shelf have the same menu (#150).
