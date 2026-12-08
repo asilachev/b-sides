@@ -19,8 +19,8 @@ case "$action" in
   *) echo "usage: scripts/ui-tests [test|build]" >&2; exit 2 ;;
 esac
 
-if [ "$action" = test ] && ! automationmodetool 2>&1 | grep -q "Automation Mode is enabled"; then
-  if automationmodetool 2>&1 | grep -q "does not require user authentication"; then
+if [ "$action" = test ] && ! automationmodetool 2>&1 | grep -qi "Automation Mode is enabled"; then
+  if automationmodetool 2>&1 | grep -qi "does not require user authentication"; then
     : # It turns on by itself when the tests start.
   else
     echo "Automation Mode needs a password on this Mac, so the UI tests can't drive the app." >&2
