@@ -89,6 +89,10 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   the log, instead of running without storage.
 - **Add `-BSidesLaunch demo`** unless the owner asked you to sign in, and
   `-ApplePersistenceIgnoreState YES` on the Mac.
+- **Only B-Sides' own lines:** filter Xcode's console by subsystem `com.silachev.bsides`, or run
+  `log stream --predicate 'subsystem == "com.silachev.bsides"'`. Lines such as
+  `linkd.autoShortcut`, `FigFilePlayer`, `FigReportingAgentRef` and `nw_socket` come from the
+  system, not from B-Sides (#188).
 - **Quit only what you started,** by its pid. Never `pkill B-Sides`: the owner may have it open.
 - **Never sign in with the owner's account** or play from their server unless they ask in the
   conversation.
