@@ -194,22 +194,30 @@ public struct LibrarySync: Sendable {
     /// batches them), saving after each batch so a fill that stops keeps what arrived. Meant to
     /// run behind the shelf after a load or refresh; it's cancellable between batches.
     ///
-    /// - Returns: how many items it fetched details for.
+    /// - Returns: how many items it fetched details for, and how many of them changed tags.
     @discardableResult
-    public func fillDetails(batchSize: Int = 100) async throws -> Int {
+    public func fillDetails(batchSize: Int = 100) async throws -> DetailsFill {
         let (artists, albums) = await store.itemsNeedingDetails()
-        var filled = 0
+        var fill = DetailsFill()
         for (kind, ids) in [(LibraryDetails.Kind.artist, artists), (.album, albums)] {
             for start in stride(from: 0, to: ids.count, by: max(1, batchSize)) {
                 try Task.checkCancellation()
                 let batch = Array(ids[start..<min(start + max(1, batchSize), ids.count)])
                 let fetched = try await fetchDetails(batch, kind: kind, snapshot: await store.snapshot)
-                try await store.storeDetails(fetched)
+                fill.retagged += try await store.storeDetails(fetched)
                 try await store.save()
-                filled += fetched.count
+                fill.fetched += fetched.count
             }
         }
-        return filled
+        return fill
+    }
+
+    /// What `fillDetails` did.
+    public struct DetailsFill: Hashable, Sendable {
+        /// Items whose details were fetched.
+        public var fetched = 0
+        /// Items whose tags the details changed: grouping changes only when this isn't 0.
+        public var retagged = 0
     }
 
     /// The details of `ids`, all of one kind. Plex skips a key it no longer knows; such an item

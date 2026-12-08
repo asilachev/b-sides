@@ -185,23 +185,41 @@ public actor LibraryStore {
 
     /// Caches details, each in its own file straight away, and puts their tags on the artist or
     /// album, which `save()` writes (#126).
-    func storeDetails(_ details: [LibraryDetails]) throws {
-        guard !isRemoved else { return }
+    ///
+    /// - Returns: how many artists and albums the details gave other tags than they had, so the
+    ///   shelf shows the library again only when grouping would change.
+    @discardableResult
+    func storeDetails(_ details: [LibraryDetails]) throws -> Int {
+        guard !isRemoved else { return 0 }
+        var retagged = 0
         for item in details {
             detailsByItem[item.id] = item
             if let url = detailsURL(item.id) { try format.write(DetailsFile(details: item), to: url) }
             switch item.kind {
             case .artist:
                 if let artist = snapshot.artists[item.id] {
-                    snapshot.artists[item.id] = artist.applying(item)
+                    let applied = artist.applying(item)
+                    if (applied.genres, applied.styles, applied.moods, applied.countries)
+                        != (artist.genres, artist.styles, artist.moods, artist.countries)
+                    {
+                        retagged += 1
+                    }
+                    snapshot.artists[item.id] = applied
                 }
             case .album:
                 if let album = snapshot.albums[item.id] {
-                    snapshot.albums[item.id] = album.applying(item)
+                    let applied = album.applying(item)
+                    if (applied.genres, applied.styles, applied.moods, applied.collections)
+                        != (album.genres, album.styles, album.moods, album.collections)
+                    {
+                        retagged += 1
+                    }
+                    snapshot.albums[item.id] = applied
                 }
             }
         }
         isDirty = isDirty || !details.isEmpty
+        return retagged
     }
 
     func removeArtists(_ ids: some Collection<String>) {

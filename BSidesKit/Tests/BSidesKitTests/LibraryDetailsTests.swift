@@ -150,12 +150,12 @@ struct LibraryDetailsTests {
         let sync = LibrarySync(library: server, section: FakePlexLibrary.section, store: store)
         try await sync.load()
 
-        #expect(try await sync.fillDetails(batchSize: 100) == 270)
+        #expect(try await sync.fillDetails(batchSize: 100) == .init(fetched: 270, retagged: 0))
         #expect(server.log.filter { $0 == "artists by key" }.count == 1)
         #expect(server.log.filter { $0 == "albums by key" }.count == 3)
         #expect(await store.itemsNeedingDetails() == ([], []))
         #expect(await store.snapshot.albums["al1"]?.moods == ["Restless"])
-        #expect(try await sync.fillDetails(batchSize: 100) == 0)
+        #expect(try await sync.fillDetails(batchSize: 100).fetched == 0)
     }
 
     @Test("A key the server no longer knows isn't asked for again until it changes")
@@ -166,7 +166,7 @@ struct LibraryDetailsTests {
         try await sync.load()
         // Gone from the server between the load and the fill; the next sweep removes it.
         server.change { $0.albums = [] }
-        #expect(try await sync.fillDetails() == 2)
+        #expect(try await sync.fillDetails().fetched == 2)
         #expect(await store.itemsNeedingDetails() == ([], []))
         #expect(await store.snapshot.albums["a1"]?.moods == ["Warm"], "the list's tags stay")
     }
@@ -176,11 +176,12 @@ struct LibraryDetailsTests {
         let store = LibraryStore()
         let full = Album(id: "a1", title: "Kept", updatedAt: Date(plexTime: 100), genres: ["Jazz"])
         await store.upsert(albums: [full])
-        try await store.storeDetails([
-            LibraryDetails(
-                id: "a1", kind: .album, genres: ["Jazz", "Soul"], styles: ["Hard bop"],
-                moods: ["Warm"], collections: ["Rainy Days"], updatedAt: Date(plexTime: 100))
-        ])
+        let details = LibraryDetails(
+            id: "a1", kind: .album, genres: ["Jazz", "Soul"], styles: ["Hard bop"],
+            moods: ["Warm"], collections: ["Rainy Days"], updatedAt: Date(plexTime: 100))
+        // New tags count as a change, so the shelf groups again; the same ones again don't.
+        #expect(try await store.storeDetails([details]) == 1)
+        #expect(try await store.storeDetails([details]) == 0)
         // A list sends the first genre only and no moods.
         await store.upsert(albums: [full])
         var album = try #require(await store.snapshot.albums["a1"])
@@ -211,7 +212,7 @@ struct LibraryDetailsTests {
         let store = LibraryStore()
         let sync = LibrarySync(library: DemoPlexLibrary(), section: DemoPlexLibrary.musicSection, store: store)
         try await sync.load()
-        #expect(try await sync.fillDetails() == 161)
+        #expect(try await sync.fillDetails().fetched == 161)
         let artists = await store.snapshot.artists.values.filter { $0.title != "Various Artists" }
         #expect(artists.allSatisfy { !$0.countries.isEmpty })
         let artist = try #require(artists.min { $0.id < $1.id })

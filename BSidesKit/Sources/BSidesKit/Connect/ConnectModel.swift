@@ -627,19 +627,21 @@ public final class ConnectModel {
     }
 
     /// Fetches, behind the shelf, the details of every artist and album the shown caches have
-    /// none or stale ones for (#126), then shows the library again with the tags they brought,
-    /// for grouping by mood and collection. A failure leaves it for the next load or refresh.
+    /// none or stale ones for (#126), then, if they changed any tags, shows the library again
+    /// with them, for grouping by mood and collection. Details that only confirm what the lists
+    /// sent change nothing on screen, so playback, which follows the phase, isn't disturbed. A
+    /// failure leaves it for the next load or refresh.
     private func startDetailsFill(from library: any PlexLibrary) {
         filling?.cancel()
         let targets = shownStores
         filling = Task { [weak self] in
-            var filled = 0
+            var retagged = 0
             for (section, store) in targets {
                 let sync = LibrarySync(library: library, section: section, store: store)
-                guard let count = try? await sync.fillDetails() else { break }
-                filled += count
+                guard let fill = try? await sync.fillDetails() else { break }
+                retagged += fill.retagged
             }
-            guard filled > 0, !Task.isCancelled, let self else { return }
+            guard retagged > 0, !Task.isCancelled, let self else { return }
             await self.showFilledDetails(targets)
         }
     }

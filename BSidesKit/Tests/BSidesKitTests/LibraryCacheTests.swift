@@ -360,7 +360,7 @@ struct LibraryMigrationTests {
         #expect(await store.snapshot.albums["a1"]?.moods == ["Warm"])
         #expect(await store.snapshot.albums["a1"]?.collections == ["Rainy Days"])
         #expect(await store.snapshot.artists["r1"]?.countries == ["Chile"])
-        #expect(try await sync.fillDetails() == 2)
+        #expect(try await sync.fillDetails().fetched == 2)
         #expect(await store.cachedDetails("a1")?.summary == "Notes.")
         let saved = try JSONSerialization.jsonObject(
             with: Data(contentsOf: folder.url.appending(path: "library.json"))) as? [String: Any]
