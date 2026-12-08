@@ -10,6 +10,8 @@ struct BSidesApp: App {
     @State private var model: ConnectModel
     /// One player for the app, following the library on the shelf (#43, #58).
     @State private var playback: AppPlayback
+    /// Every play, for the Statistics screen (#130).
+    @State private var history: AppHistory
     #if os(macOS)
     /// "Go to Current Song" from the menu, the inspector or the mini player (#86).
     @State private var goToPlaying = GoToPlaying()
@@ -26,6 +28,7 @@ struct BSidesApp: App {
         playback.follow(model)
         _model = State(initialValue: model)
         _playback = State(initialValue: playback)
+        _history = State(initialValue: AppHistory(playback: playback, model: model))
     }
 
     /// `-BSidesIsolatedData <folder>` keeps the token, the defaults, the caches and the queue of a
@@ -42,6 +45,7 @@ struct BSidesApp: App {
         WindowGroup {
             ConnectView(model: model)
                 .environment(\.playback, playback)
+                .environment(\.history, history)
                 #if os(macOS)
                 .environment(\.goToPlaying, goToPlaying)
                 #endif
@@ -56,7 +60,9 @@ struct BSidesApp: App {
                     // Saved on the way out, so a relaunch resumes there; the reports that waited
                     // go out on the way back (#43, #58).
                     switch phase {
-                    case .active: playback.flush()
+                    case .active:
+                        playback.flush()
+                        history.flush()
                     case .inactive, .background: playback.save()
                     @unknown default: break
                     }
@@ -65,12 +71,14 @@ struct BSidesApp: App {
                 // The Mac app can quit or lose focus without the scene changing phase.
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                     playback.save()
+                    history.finish()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
                     playback.save()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                     playback.flush()
+                    history.flush()
                 }
                 #endif
                 #if os(macOS)
