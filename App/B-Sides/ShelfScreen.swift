@@ -19,6 +19,8 @@ struct ShelfScreen: View {
     let index: ShelfIndex?
     /// Plays the album in the middle (#43).
     let onPlay: ((ShelfAlbum) -> Void)?
+    /// The title over the shelf: "Shelf", or on the Mac an artist's name or a genre's (#107).
+    let title: String
 
     /// What the Mac window shares with the shelf: the album in the middle, for the inspector,
     /// and the search field's text (#22). `nil` on the iPhone.
@@ -54,9 +56,10 @@ struct ShelfScreen: View {
     init(
         albums: [ShelfAlbum], rows: [AlbumRow] = [], covers: CoverStore, order: Binding<AlbumOrder>, index: ShelfIndex?,
         position: Double = 0, fling: Double = 0, onPlay: ((ShelfAlbum) -> Void)? = nil,
-        selection: ShelfSelection? = nil
+        selection: ShelfSelection? = nil, title: String = "Shelf"
     ) {
         self.albums = albums
+        self.title = title
         self.rows = rows
         self.covers = covers
         _order = order
@@ -403,8 +406,9 @@ struct ShelfScreen: View {
                 .font(Typeface.mono(9.5, weight: .medium))
                 .tracking(0.8)
                 .foregroundStyle(Palette.ink3)
-            Text("Shelf")
+            Text(title)
                 .font(Typeface.display(42))
+                .lineLimit(1)
                 .tracking(-0.8)
                 .foregroundStyle(Palette.ink)
         }

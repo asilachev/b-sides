@@ -105,7 +105,8 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
     Support (`library.json` plus `tracks/<album>.json`, excluded from backup); `LibrarySync`
     fills it from any `PlexLibrary`. Bump `schemaVersion` only with a step in
     `LibraryFileFormat.migrations`: old files migrate, never wipe. Only sign-out removes it
-    (`removeAll()` from `PlexAccount.onSignOut`).
+    (`removeAll()` from `PlexAccount.onSignOut`). `LibraryBrowse` groups the cached albums into
+    artists, genres and styles for the Mac's sidebar (#107).
   - `Connect/`: the flow from launch to the shelf (#55). `ConnectModel` (`@Observable`, main
     actor) holds the `ConnectPhase`, signs in, lists servers and sections, loads the choice through
     `PlexServerLibrary` and `LibrarySync`, opens the shelf from the cache at relaunch, and signs

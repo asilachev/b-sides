@@ -8,9 +8,8 @@ import os
 /// (#79), the transport, the volume, and Up Next (docs/design.md → The queue). A click on the
 /// cover or the title goes back to the album on the shelf (#86).
 ///
-/// The frame's shuffle and repeat (#77), format badge and rating (#78) and the Lyrics and About
-/// tabs (#80) come with their own issues; the queue shows without tabs until there's a second
-/// one.
+/// The frame's format badge and rating (#78) and the Lyrics and About tabs (#80) come with their
+/// own issues; the queue shows without tabs until there's a second one.
 struct NowPlayingInspector: View {
     let model: ConnectModel
     let playback: AppPlayback
@@ -106,9 +105,19 @@ struct NowPlayingInspector: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Previous, play or pause in a black circle, next, where the frame puts them (frame →
-    /// Inspector Transport).
+    /// Shuffle, previous, play or pause in a black circle, next and repeat, where the frame puts
+    /// them (frame → Inspector Transport; shuffle and repeat at either end, #77).
     private var transport: some View {
+        HStack(spacing: 0) {
+            ShuffleButton(player: player)
+            Spacer(minLength: 8)
+            trackButtons
+            Spacer(minLength: 8)
+            RepeatButton(player: player)
+        }
+    }
+
+    private var trackButtons: some View {
         let hasTrack = playback.hasTrack
         return HStack(spacing: 37) {
             Button("Previous", systemImage: "backward.fill") { Task { await playback.previous() } }
@@ -132,7 +141,6 @@ struct NowPlayingInspector: View {
         .labelStyle(.iconOnly)
         .buttonStyle(.plain)
         .foregroundStyle(Palette.ink)
-        .frame(maxWidth: .infinity)
     }
 }
 
