@@ -104,33 +104,78 @@ public enum TrackRating {
     }
 }
 
-/// What Now Playing shows of a track beyond its title (#78): its format and the user's rating.
+/// What Now Playing shows of a track beyond its title (#78): its format and the user's rating,
+/// and where its lyrics are (#80).
 public struct TrackDetails: Hashable, Sendable {
     public var format: TrackFormat?
     /// Stars from 0 to 5, in halves; `nil` when unrated.
     public var stars: Double?
+    /// The lyrics stream's id, for `/library/streams/{id}`; `nil` when the track has none.
+    public var lyricsStream: Int?
 
-    public init(format: TrackFormat?, stars: Double?) {
+    public init(format: TrackFormat?, stars: Double?, lyricsStream: Int? = nil) {
         self.format = format
         self.stars = stars
+        self.lyricsStream = lyricsStream
     }
 
     public init(_ track: PlexTrack) {
-        self.init(format: TrackFormat(track), stars: TrackRating.stars(plexRating: track.userRating))
+        self.init(
+            format: TrackFormat(track), stars: TrackRating.stars(plexRating: track.userRating),
+            lyricsStream: track.media.first?.parts.first?.lyricsStream?.id)
     }
 }
 
 /// The details of the tracks Now Playing showed, fetched once each from the track's own metadata
 /// (`/library/metadata/{key}`, which lists its streams) and kept until the library changes.
 /// The inspector and the mini player share one request. A failed request isn't remembered.
+///
+/// It also keeps what the Lyrics and About tabs show (#80): a track's lyrics, by its lyrics
+/// stream, and an album's or artist's summary, each asked for once.
 public actor TrackDetailsStore {
     private let fetch: @Sendable (String) async throws -> PlexTrack
+    private let fetchLyrics: @Sendable (Int) async throws -> String?
+    private let fetchSummary: @Sendable (String) async throws -> String?
     private var known: [String: TrackDetails] = [:]
     private var pending: [String: Task<TrackDetails?, Never>] = [:]
+    private var lyricsByStream: [Int: Lyrics?] = [:]
+    private var summaries: [String: String?] = [:]
 
-    /// - Parameter fetch: the track's metadata, such as `PlexServerLibrary.track(ratingKey:)`.
-    public init(fetch: @escaping @Sendable (String) async throws -> PlexTrack) {
+    /// - Parameters:
+    ///   - fetch: the track's metadata, such as `PlexServerLibrary.track(ratingKey:)`.
+    ///   - lyrics: a lyrics stream's text, such as `PlexServerLibrary.lyrics(stream:)`.
+    ///   - summary: an album's or artist's summary, such as `PlexServerLibrary.summary(ratingKey:)`.
+    public init(
+        fetch: @escaping @Sendable (String) async throws -> PlexTrack,
+        lyrics: @escaping @Sendable (Int) async throws -> String? = { _ in nil },
+        summary: @escaping @Sendable (String) async throws -> String? = { _ in nil }
+    ) {
         self.fetch = fetch
+        self.fetchLyrics = lyrics
+        self.fetchSummary = summary
+    }
+
+    /// The track's lyrics, or `nil` when it has none or they couldn't be read. A failed request
+    /// isn't remembered, so the tab asks again next time.
+    public func lyrics(for item: String) async -> Lyrics? {
+        guard let stream = await fetched(item)?.lyricsStream else { return nil }
+        if let known = lyricsByStream[stream] { return known }
+        let text: String?
+        do { text = try await fetchLyrics(stream) } catch { return nil }
+        let lyrics = text.flatMap(Lyrics.parse)
+        lyricsByStream[stream] = .some(lyrics)
+        return lyrics
+    }
+
+    /// The summary Plex keeps for an album or an artist, or `nil` when it has none.
+    public func summary(for ratingKey: String) async -> String? {
+        if let known = summaries[ratingKey] { return known }
+        let fetched: String?
+        do { fetched = try await fetchSummary(ratingKey) } catch { return nil }
+        let text = fetched?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let summary = text?.isEmpty == false ? text : nil
+        summaries[ratingKey] = .some(summary)
+        return summary
     }
 
     /// Ratings the user set here, which win over what the server said before.

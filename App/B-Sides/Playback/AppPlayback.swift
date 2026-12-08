@@ -32,8 +32,8 @@ final class AppPlayback {
     /// The audio kept on disk: tracks that played and the ones queued next, and what can play
     /// when the server can't be reached (#128).
     let offline = OfflineAudio(root: try? AudioStore.defaultRoot(), limit: AudioCacheLimit.load())
-    /// The playing track's format and rating, from its own metadata (#78). `nil` before a
-    /// library opens.
+    /// The playing track's format and rating, from its own metadata (#78), and its lyrics and
+    /// its album's and artist's summaries (#80). `nil` before a library opens.
     private(set) var details: TrackDetailsStore?
     /// The library the session plays from, so a refresh that keeps it changes nothing.
     private var followed: AnyHashable?
@@ -136,7 +136,10 @@ final class AppPlayback {
             return
         case .demo:
             guard let demo = model.library as? DemoPlexLibrary else { return }
-            details = TrackDetailsStore { try await demo.track(ratingKey: $0) }
+            details = TrackDetailsStore(
+                fetch: { try await demo.track(ratingKey: $0) },
+                lyrics: { try await demo.lyrics(stream: $0) },
+                summary: { try await demo.summary(ratingKey: $0) })
             let folder = (try? DemoTrackSource.defaultFolder()) ?? FileManager.default.temporaryDirectory
             let source = DemoTrackSource(library: demo, catalog: catalog, folder: folder)
             // `-BSidesOffline YES` plays the demo as if its server were away (#128).
@@ -147,7 +150,10 @@ final class AppPlayback {
         case .server:
             guard let server else { return }
             let connection = server.connection
-            details = TrackDetailsStore { try await PlexServerLibrary(connection: connection).track(ratingKey: $0) }
+            details = TrackDetailsStore(
+                fetch: { try await PlexServerLibrary(connection: connection).track(ratingKey: $0) },
+                lyrics: { try await PlexServerLibrary(connection: connection).lyrics(stream: $0) },
+                summary: { try await PlexServerLibrary(connection: connection).summary(ratingKey: $0) })
             let streaming = PlexTrackSource(connection: server.connection, catalog: catalog)
             let source = await offline.open(
                 server: server.connection.server.clientIdentifier, upstream: streaming,

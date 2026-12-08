@@ -103,6 +103,8 @@ public final class ConnectModel {
     @ObservationIgnored private var connections: [String: PlexServerConnection] = [:]
     /// Open caches, by server and section, so a refresh reuses the store the shelf opened.
     @ObservationIgnored private var stores: [String: LibraryStore] = [:]
+    /// The demo's cache, in memory, while the demo is open.
+    @ObservationIgnored private var demoStore: LibraryStore?
     /// The step the user is waiting on; a new one cancels it.
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var refreshing: Task<Void, Never>?
@@ -240,6 +242,7 @@ public final class ConnectModel {
             try? await store.removeAll()
         }
         stores = [:]
+        demoStore = nil
         connections = [:]
         servers = nil
         serverStatuses = [:]
@@ -256,6 +259,63 @@ public final class ConnectModel {
         } catch {
             fail(error)
         }
+    }
+
+    // MARK: Album tracks
+
+    /// The tracks the library cache holds for an album on the shelf, even ones fetched before
+    /// the album last changed; `nil` when none are cached. It never asks the server, so the Mac
+    /// inspector shows them straight away, then asks `tracks(album:)` (#69).
+    public func cachedTracks(album id: String) async -> [Track]? {
+        guard let store = await store(holding: id) else { return nil }
+        return await store.cachedTracks(album: id, allowStale: true)
+    }
+
+    /// An album's tracks: from the cache while the album is unchanged, else from the server,
+    /// which the cache then keeps. When the server can't be reached, or hasn't been yet, the
+    /// cached tracks come back marked offline (#69).
+    ///
+    /// - Throws: the server's error, or `PlexError.serverUnreachable` before it was reached, when
+    ///   the cache has no tracks for the album.
+    public func tracks(album id: String) async throws -> AlbumTracks {
+        let store = await store(holding: id)
+        guard let library else {
+            if let store, let cached = await store.cachedTracks(album: id, allowStale: true) {
+                return AlbumTracks(tracks: cached, isOffline: true)
+            }
+            throw PlexError.serverUnreachable
+        }
+        guard let store else {
+            return AlbumTracks(tracks: try await library.tracks(album: id).map(Track.init), isOffline: false)
+        }
+        if let current = await store.cachedTracks(album: id) {
+            return AlbumTracks(tracks: current, isOffline: false)
+        }
+        do {
+            let tracks = try await library.tracks(album: id).map(Track.init)
+            try? await store.storeTracks(tracks, album: id)
+            return AlbumTracks(tracks: tracks, isOffline: false)
+        } catch {
+            if let stale = await store.cachedTracks(album: id, allowStale: true) {
+                return AlbumTracks(tracks: stale, isOffline: true)
+            }
+            throw error
+        }
+    }
+
+    /// The open cache that has the album: the demo's while the demo shows, else the saved
+    /// library's.
+    private func store(holding album: String) async -> LibraryStore? {
+        var candidates: [LibraryStore] = []
+        if case .ready(let loaded) = phase, loaded.isDemo {
+            candidates = demoStore.map { [$0] } ?? []
+        } else if let choice {
+            candidates = choice.sections.compactMap { stores[choice.serverID + "/" + $0.key] }
+        }
+        for store in candidates where await store.snapshot.albums[album] != nil {
+            return store
+        }
+        return nil
     }
 
     // MARK: Steps
@@ -401,6 +461,7 @@ public final class ConnectModel {
             }
             try Task.checkCancellation()
             self.library = library
+            demoStore = store
             libraryConnection = nil
             phase = .ready(
                 LoadedLibrary.merging(

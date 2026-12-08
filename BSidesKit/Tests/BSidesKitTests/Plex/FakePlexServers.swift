@@ -15,6 +15,9 @@ final class FakePlexNetwork: HTTPTransport, @unchecked Sendable {
         /// One answer per page, picked by the request's `X-Plex-Container-Start` header (#47);
         /// a page that isn't listed doesn't answer.
         indirect case pages([Int: Answer])
+        /// `answer` when the request's query holds `query`, such as `format=xml`, else
+        /// `otherwise` (#80: lyrics asked again as XML).
+        indirect case whenQuery(String, Answer, otherwise: Answer)
         /// No answer: the connection is down.
         case offline
     }
@@ -53,6 +56,9 @@ final class FakePlexNetwork: HTTPTransport, @unchecked Sendable {
         case .slow(let pause, let answer):
             try await Task.sleep(for: pause)
             return try await respond(answer, to: request)
+        case .whenQuery(let query, let answer, let otherwise):
+            let matches = url.query()?.contains(query) ?? false
+            return try await respond(matches ? answer : otherwise, to: request)
         case .pages(let pages):
             let start = request.value(forHTTPHeaderField: "X-Plex-Container-Start").flatMap(Int.init)
             return try await respond(pages[start ?? 0] ?? .offline, to: request)
