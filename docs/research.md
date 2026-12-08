@@ -147,6 +147,29 @@ only a client does.
     depends on Plex's popular-tracks and Sonic data. Genre and mood stations: the forum log shows a
     mood station that generated 0 tracks, and no client documents how they're listed. Both wait
     for a check against a real server (#119, #120).
+- **Playlists (#127).** Checked 2026-12-08 by reading, not against a real server. Sources:
+  python-plexapi `PlexServer.playlists()` (`plexapi/server.py`) and `Playlist`
+  (`plexapi/playlist.py`). B-Sides only reads them (AGENTS.md → Ground rules); the `POST`,
+  `PUT` and `DELETE` requests that make and change playlists are not used.
+  - **The list** (high confidence): `GET /playlists?playlistType=audio`, a `MediaContainer` of
+    `Metadata` items with `ratingKey`, `key` (`/playlists/{id}/items`), `title`, `smart`,
+    `playlistType`, `leafCount`, `duration` (ms) and `composite` (a cover drawn from the items).
+    python-plexapi casts `smart` to a boolean from XML's `"1"`; JSON sends `true` or `false`, and
+    `PlexPlaylist` reads all three. `sectionID` filters to one library; B-Sides lists the
+    server's audio playlists unfiltered, since a playlist may mix sections.
+  - **The items** (high confidence on the request, medium on paging): `GET /playlists/{id}/items`
+    answers tracks as `/library/sections/{id}/all` does; `PlexServerLibrary` pages them with
+    `X-Plex-Container-Start` and `-Size` (500), stopping on `totalSize`, as the library lists.
+    For a smart playlist the server works the items out when asked, so Plex's smart playlists list
+    and play like plain ones.
+  - **Moods** (medium confidence): albums carry `Mood` tags as they carry `Style`
+    (`[{"tag":"Wistful"}]`), and list answers may send only the first few or none, like styles.
+    The cache keeps whatever comes; #126 fetches every album's details.
+  - **Why local smart playlists, not Plex's** (#127): making a Plex smart playlist means
+    `POST /playlists?smart=1&uri=…` with a filter URI, a write to the server, which the ground
+    rules forbid; and its filters can't see what only the device knows. Apple's Music app is the
+    model for the rules (match all or any, a limit, an order, live updating); Plexamp has no
+    rule editor of its own.
 - **Terms:** no developer key or registration. Plex's trademark rules allow "B-Sides" (even "for
   Plex" after it) but not "Plex" in the app's name or its icons.
 - **To check on a real server:** whether album lists include `UltraBlurColors`, which field holds

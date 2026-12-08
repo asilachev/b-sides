@@ -74,6 +74,11 @@ STATIONS = [
     ("1", "Library Radio"), ("2", "Deep Cuts Radio"), ("3", "Time Travel Radio"),
     ("4", "Random Album Radio"),
 ]
+# Plex's moods (#127). Generic words; an album gets up to two.
+MOODS = ["Calm", "Brooding", "Playful", "Wistful", "Warm", "Restless", "Dreamy", "Intense"]
+# The server's own playlists, as `/playlists?playlistType=audio` lists them (docs/research.md →
+# Plex API → Playlists, #127): a plain one and a smart one, which B-Sides only reads.
+PLAYLISTS = [("9001", "Rainy Sundays", False), ("9002", "Five Stars", True)]
 LABELS = ["Lantern Records", "Small Hours", "Tidewater Sound", "Copperline", "Field Notes Music"]
 CODECS = [("flac", "flac", 1011), ("alac", "m4a", 980), ("aac", "m4a", 256), ("mp3", "mp3", 320)]
 
@@ -257,6 +262,8 @@ def main():
     albums, tracks, lyric_texts = [], [], {}
     # Styles draw from their own generator, so adding them left every other value as it was.
     style_rng = random.Random(20261208)
+    # Moods, and the tracks' own plays, likewise (#127).
+    mood_rng = random.Random(20261209)
     for index, (artist, album_title, compilation) in enumerate(plan):
         album_key = key()
         added = EPOCH + index * 86_400 * 3 + rng.randrange(86_400)
@@ -285,6 +292,9 @@ def main():
         styles = style_rng.sample(STYLES[genre], style_rng.choice([0, 1, 1, 2]))
         if styles:
             album["Style"] = [{"tag": style} for style in styles]
+        moods = mood_rng.sample(MOODS, mood_rng.choice([0, 1, 1, 2]))
+        if moods:
+            album["Mood"] = [{"tag": mood} for mood in moods]
         if index % 10 == 6:
             del album["UltraBlurColors"]
         if index % 40 == 13:
@@ -369,6 +379,8 @@ def main():
                 track_rng = random.Random(int(track_key))
                 if track_rng.random() < 0.15:
                     track["userRating"] = float(track_rng.randrange(1, 6) * 2)
+                if album.get("viewCount") and mood_rng.random() < 0.7:
+                    track["viewCount"] = mood_rng.randrange(1, album["viewCount"] + 1)
                 if compilation:
                     track["originalTitle"] = rng.choice(artists[:-1])["title"]
                 if track["parentThumb"] is None:
@@ -396,13 +408,36 @@ def main():
              for number, name in STATIONS]},
     ]}}
 
+    # Plex's playlists: a plain one of tracks picked from across the library, and a smart one
+    # that Plex itself would fill with the five-star tracks. `playlist-items.json` maps each to
+    # its tracks' rating keys, which `DemoPlexLibrary` answers `/playlists/{id}/items` from.
+    playlist_rng = random.Random(20261210)
+    five_stars = [t["ratingKey"] for t in tracks if t.get("userRating") == 10.0]
+    items = {
+        "9001": [t["ratingKey"] for t in playlist_rng.sample(tracks, 14)],
+        "9002": five_stars,
+    }
+    by_key = {t["ratingKey"]: t for t in tracks}
+    playlists = []
+    for number, name, smart in PLAYLISTS:
+        keys = items[number]
+        playlists.append({
+            "ratingKey": number, "key": f"/playlists/{number}/items", "type": "playlist",
+            "title": name, "smart": smart, "playlistType": "audio", "leafCount": len(keys),
+            "duration": sum(by_key[k]["duration"] for k in keys),
+            "composite": f"/playlists/{number}/composite/{EPOCH}",
+            "addedAt": EPOCH, "updatedAt": EPOCH,
+        })
+
     OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "playlist-items.json").write_text(json.dumps(items, indent=1) + "\n")
     (OUT / "hubs.json").write_text(json.dumps(hubs, ensure_ascii=False, indent=1) + "\n")
     for name, body in {
         "sections.json": sections,
         "artists.json": container("Metadata", artists, viewGroup="artist", **meta),
         "albums.json": container("Metadata", albums, viewGroup="album", **meta),
         "tracks.json": container("Metadata", tracks, viewGroup="track", **meta),
+        "playlists.json": container("Metadata", playlists),
     }.items():
         (OUT / name).write_text(dump(body))
     # The lyrics' text by stream id, as `/library/streams/{id}` would serve it (#80).
