@@ -279,10 +279,49 @@ struct LibraryMigrationTests {
         let folder = TemporaryDirectory()
         let text = #"{"schemaVersion": 99, "snapshot": {}}"#
         let url = try write(text, in: folder.url)
-        #expect(throws: LibraryStoreError.newerSchema(found: 99, supported: 1)) {
+        #expect(throws: LibraryStoreError.newerSchema(found: 99, supported: LibraryFileFormat.current.version)) {
             try LibraryStore(directory: folder.url)
         }
         #expect(try String(contentsOf: url, encoding: .utf8) == text)
+    }
+
+    @Test("A version 1 cache keeps its albums and loads them again for their styles")
+    func version1GetsStyles() async throws {
+        let folder = TemporaryDirectory()
+        let text = #"""
+            {"schemaVersion": 1, "snapshot": {"artists": {"r1": {"id": "r1", "title": "Made-up Band"}}, "albums": {"a1": {"id": "a1", "title": "Kept", "genres": ["Jazz"], "playCount": 3}}, "syncedAt": 1700000000}}
+            """#
+        _ = try write(text, in: folder.url)
+        let store = try LibraryStore(directory: folder.url)
+        let album = try #require(await store.snapshot.albums["a1"])
+        #expect(album.title == "Kept" && album.genres == ["Jazz"] && album.playCount == 3)
+        #expect(album.styles.isEmpty)
+        #expect(await store.snapshot.artists["r1"]?.title == "Made-up Band")
+        // Not complete any more: the next sync pages through the albums again.
+        #expect(await store.snapshot.checkpoint == LoadCheckpoint(phase: .albums, nextOffset: 0))
+        #expect(await !store.snapshot.isComplete)
+        #expect(FileManager.default.fileExists(atPath: folder.url.appending(path: "library.v1.json").path))
+
+        // That sync fills the styles in and finishes, keeping what the server didn't change.
+        let server = FakePlexLibrary(
+            artists: [PlexArtist(ratingKey: "r1", title: "Made-up Band")],
+            albums: [PlexAlbum(
+                ratingKey: "a1", title: "Kept", parentRatingKey: "r1", viewCount: 3,
+                genres: [PlexTag(tag: "Jazz")], styles: [PlexTag(tag: "Cool jazz")])])
+        try await LibrarySync(library: server, section: FakePlexLibrary.section, store: store).sync()
+        #expect(await store.snapshot.albums["a1"]?.styles == ["Cool jazz"])
+        #expect(await store.snapshot.isComplete)
+        #expect(!server.log.contains { $0.hasPrefix("artists") })
+    }
+
+    @Test("A version 1 load that stopped in the artists goes on as it was")
+    func version1MidArtists() async throws {
+        let folder = TemporaryDirectory()
+        _ = try write(
+            #"{"schemaVersion": 1, "snapshot": {"artists": {"r1": {"id": "r1", "title": "Made-up Band"}}, "checkpoint": {"phase": "artists", "nextOffset": 200}}}"#,
+            in: folder.url)
+        let store = try LibraryStore(directory: folder.url)
+        #expect(await store.snapshot.checkpoint == LoadCheckpoint(phase: .artists, nextOffset: 200))
     }
 
     @Test("A cache that doesn't parse is moved aside, not deleted")

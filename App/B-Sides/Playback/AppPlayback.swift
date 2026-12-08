@@ -151,6 +151,23 @@ final class AppPlayback {
         }
     }
 
+    /// Plays a radio station from the shelf's server (#107): the server makes its tracks, and they
+    /// play in that order. Throws when the server can't, so the tile can say so.
+    func play(station: PlexStation, from model: ConnectModel) async throws {
+        guard let library = model.library else { throw PlexError.serverUnreachable }
+        let tracks = try await library.tracks(station: station, count: Self.stationLength)
+        guard !tracks.isEmpty else { throw PlexError.notFound(station.key) }
+        await session.play(tracks: tracks)
+        #if DEBUG
+            Self.logger.notice(
+                "Station: \(station.title, privacy: .public), \(tracks.count) tracks, \(String(describing: self.player.status), privacy: .public)")
+        #endif
+    }
+
+    /// How many of a station's tracks to queue: about ten hours of music, and the most another
+    /// client asked for in a window (docs/research.md → Plex API → Stations).
+    static let stationLength = 200
+
     /// The app went to the background or quit: keep the queue and the position.
     func save() {
         session.save()

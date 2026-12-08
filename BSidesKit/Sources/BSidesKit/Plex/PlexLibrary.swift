@@ -48,6 +48,22 @@ public protocol PlexLibrary: Sendable {
     /// The albums with these rating keys; unknown keys are left out.
     /// Plex: `/library/metadata/{key,key,…}`.
     func albums(section: String, ratingKeys: [String]) async throws -> [PlexAlbum]
+
+    /// The tracks with these rating keys, from any album, in one request (#81: queued tracks'
+    /// titles after a relaunch); unknown keys are left out. Plex: `/library/metadata/{key,key,…}`.
+    func tracks(ratingKeys: [String]) async throws -> [PlexTrack]
+
+    // Stations (#107; docs/research.md → Plex API → Stations). The defaults below have none, so
+    // a library that can't make radio shows no Stations at all.
+
+    /// The section's radio stations, such as Library Radio.
+    /// Plex: `/hubs/sections/{id}?includeStations=1`, the hub `music.stations`.
+    func stations(section: String) async throws -> [PlexStation]
+
+    /// Up to about `count` tracks of `station`, in the order to play them.
+    /// Plex: `POST /playQueues?type=audio&uri=server://{machine}/com.plexapp.plugins.library{key}`,
+    /// then `GET /playQueues/{id}?window=…` for more than the first answer holds.
+    func tracks(station: PlexStation, count: Int) async throws -> [PlexTrack]
 }
 
 /// The kinds of item the library lists, with Plex's numeric `type`.
@@ -91,10 +107,21 @@ extension PlexLibrary {
             .filter { wanted.contains($0.ratingKey) }
     }
 
+    /// None by default: a library that can't look tracks up by key leaves them unknown.
+    public func tracks(ratingKeys: [String]) async throws -> [PlexTrack] {
+        []
+    }
+
     public func albums(section: String, ratingKeys: [String]) async throws -> [PlexAlbum] {
         let wanted = Set(ratingKeys)
         return try await allPages { try await albums(section: section, start: $0, size: $1) }
             .filter { wanted.contains($0.ratingKey) }
+    }
+
+    public func stations(section: String) async throws -> [PlexStation] { [] }
+
+    public func tracks(station: PlexStation, count: Int) async throws -> [PlexTrack] {
+        throw PlexError.notFound(station.key)
     }
 
     /// Every item of a paged list, paging on what the server reports, not on the size asked.

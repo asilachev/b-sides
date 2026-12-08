@@ -96,6 +96,9 @@ public struct Album: Identifiable, Hashable, Codable, Sendable {
     public var addedAt: Date?
     public var updatedAt: Date?
     public var genres: [String]
+    /// Plex's styles, which narrow a genre (#107). Cached since schema version 2; a cache from
+    /// version 1 reads as none until the albums load again (`LibraryFileFormat`).
+    public var styles: [String]
     public var coverColors: CoverColors?
 
     public init(
@@ -103,7 +106,8 @@ public struct Album: Identifiable, Hashable, Codable, Sendable {
         artistName: String? = nil, year: Int? = nil, releaseDate: String? = nil,
         label: String? = nil, thumb: String? = nil, trackCount: Int? = nil, playCount: Int = 0,
         lastPlayedAt: Date? = nil, rating: Double? = nil, addedAt: Date? = nil,
-        updatedAt: Date? = nil, genres: [String] = [], coverColors: CoverColors? = nil
+        updatedAt: Date? = nil, genres: [String] = [], styles: [String] = [],
+        coverColors: CoverColors? = nil
     ) {
         self.id = id
         self.title = title
@@ -121,6 +125,7 @@ public struct Album: Identifiable, Hashable, Codable, Sendable {
         self.addedAt = addedAt
         self.updatedAt = updatedAt
         self.genres = genres
+        self.styles = styles
         self.coverColors = coverColors
     }
 
@@ -133,12 +138,12 @@ public struct Album: Identifiable, Hashable, Codable, Sendable {
             lastPlayedAt: plex.lastViewedAt.map(Date.init(plexTime:)), rating: plex.userRating,
             addedAt: plex.addedAt.map(Date.init(plexTime:)),
             updatedAt: plex.updatedAt.map(Date.init(plexTime:)), genres: plex.genres.map(\.tag),
-            coverColors: plex.ultraBlurColors.map(CoverColors.init))
+            styles: plex.styles.map(\.tag), coverColors: plex.ultraBlurColors.map(CoverColors.init))
     }
 
     enum CodingKeys: String, CodingKey {
         case id, title, titleSort, artistID, artistName, year, releaseDate, label, thumb
-        case trackCount, playCount, lastPlayedAt, rating, addedAt, updatedAt, genres, coverColors
+        case trackCount, playCount, lastPlayedAt, rating, addedAt, updatedAt, genres, styles, coverColors
     }
 
     public init(from decoder: any Decoder) throws {
@@ -159,6 +164,7 @@ public struct Album: Identifiable, Hashable, Codable, Sendable {
         addedAt = try values.decodeIfPresent(Date.self, forKey: .addedAt)
         updatedAt = try values.decodeIfPresent(Date.self, forKey: .updatedAt)
         genres = try values.decodeIfPresent([String].self, forKey: .genres) ?? []
+        styles = try values.decodeIfPresent([String].self, forKey: .styles) ?? []
         coverColors = try values.decodeIfPresent(CoverColors.self, forKey: .coverColors)
     }
 }

@@ -1,0 +1,53 @@
+{
+ "MediaContainer": {
+  "size": 2,
+  "librarySectionID": 7,
+  "Hub": [
+   {
+    "hubIdentifier": "music.recent.added",
+    "context": "hub.music.recent.added",
+    "title": "Recently Added",
+    "type": "album",
+    "size": 0,
+    "Metadata": []
+   },
+   {
+    "hubIdentifier": "music.stations",
+    "context": "hub.music.stations",
+    "title": "Stations",
+    "type": "playlist",
+    "size": 4,
+    "Metadata": [
+     {
+      "key": "/library/sections/7/stations/1",
+      "type": "playlist",
+      "playlistType": "audio",
+      "radio": true,
+      "title": "Library Radio"
+     },
+     {
+      "key": "/library/sections/7/stations/2",
+      "type": "playlist",
+      "playlistType": "audio",
+      "radio": true,
+      "title": "Deep Cuts Radio"
+     },
+     {
+      "key": "/library/sections/7/stations/3",
+      "type": "playlist",
+      "playlistType": "audio",
+      "radio": true,
+      "title": "Time Travel Radio"
+     },
+     {
+      "key": "/library/sections/7/stations/4",
+      "type": "playlist",
+      "playlistType": "audio",
+      "radio": true,
+      "title": "Random Album Radio"
+     }
+    ]
+   }
+  ]
+ }
+}
