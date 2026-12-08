@@ -421,17 +421,44 @@ struct AlbumOrderTests {
 @Suite("Library at scale")
 struct LibraryScaleTests {
     /// The bound: 10,000 albums loaded in pages of 200 into a cache on disk, saved, opened again
-    /// and sorted four ways, in under 3 seconds in a debug build. It took 1.0–1.3 s on an
-    /// M-series Mac; the margin is for CI's shared runners.
-    static let limit = Duration.seconds(3)
+    /// and sorted every way, in a debug build. It takes 0.7–0.8 s on an M-series Mac (1.0 s before
+    /// #84 made the sorts and the reopening faster).
+    ///
+    /// GitHub's runner is a shared virtual Mac, about three times slower and noisier: it took
+    /// 3.7 s there before #84, so CI gets a larger budget. Both still catch what the test is for:
+    /// a quadratic step at 10,000 albums, such as a sort that compares every pair, takes many
+    /// times longer, not a few tenths of a second.
+    static var limit: Duration {
+        // GitHub Actions sets `CI=true` on every runner.
+        ProcessInfo.processInfo.environment["CI"] == "true" ? .seconds(6) : .seconds(3)
+    }
+
+    /// A slow run is tried again, up to this many runs in all, so one stall on a busy machine
+    /// (another build, a shared runner's neighbour) doesn't fail the test; a real slowdown is slow
+    /// every time and still fails (#84).
+    static let attempts = 3
 
     @Test("10,000 albums load, save, reopen and sort within the limit")
     func tenThousandAlbums() async throws {
-        let folder = TemporaryDirectory()
         let server = FakePlexLibrary.generated(albums: 10_000, artists: 1_500)
-        let clock = ContinuousClock()
+        var runs: [Duration] = []
+        for _ in 0..<Self.attempts {
+            let (elapsed, sorted) = try await Self.loadAndSort(server)
+            #expect(sorted.count == AlbumOrder.allCases.count)
+            #expect(sorted.allSatisfy { $0.count == 10_000 })
+            runs.append(elapsed)
+            if elapsed < Self.limit { break }
+        }
+        let best = try #require(runs.min())
+        #expect(best < Self.limit, "runs took \(runs), limit \(Self.limit)")
+        print("10,000 albums: \(runs)")
+    }
+
+    /// One run in a fresh folder: the first load, then the cache opened again and sorted.
+    private static func loadAndSort(_ server: FakePlexLibrary) async throws -> (Duration, [[Album]]) {
+        let folder = TemporaryDirectory()
         var sorted: [[Album]] = []
-        let elapsed = try await clock.measure {
+        let elapsed = try await ContinuousClock().measure {
             let sync = LibrarySync(
                 library: server, section: FakePlexLibrary.section,
                 store: try LibraryStore(directory: folder.url))
@@ -441,9 +468,7 @@ struct LibraryScaleTests {
                 sorted.append(await reopened.albums(sortedBy: order))
             }
         }
-        #expect(sorted.allSatisfy { $0.count == 10_000 })
-        #expect(elapsed < Self.limit, "took \(elapsed)")
-        print("10,000 albums: \(elapsed)")
+        return (elapsed, sorted)
     }
 }
 

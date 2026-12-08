@@ -79,11 +79,14 @@ public enum AlbumOrder: String, CaseIterable, Hashable, Codable, Sendable {
     public func sorted(
         _ albums: some Sequence<Album>, artists: [String: Artist] = [:]
     ) -> [Album] {
-        // Each artist's name is folded and compared once, to rank the artists; comparing albums
-        // is then mostly comparing numbers, so a 10,000-album shelf sorts in a fraction of a
-        // second (#7's timing test).
-        let withArtist = albums.map { album in (album, Self.artistName(of: album, artists: artists)) }
-        let keys = Set(withArtist.compactMap(\.1)).compactMap { name in
+        // Sorting moves small integers, not albums, and compares strings as little as it can
+        // (#7's timing test, #84):
+        // - each artist's name is folded and compared once, to rank the artists;
+        // - A–Z sorts album indices by artist rank, year, then title;
+        // - the other orders compare their own key, then the album's place in A–Z, a number.
+        let albums = Array(albums)
+        let names = albums.map { Self.artistName(of: $0, artists: artists) }
+        let keys = Set(names.compactMap(\.self)).compactMap { name in
             Self.sortKey(name).map { (name: name, key: $0) }
         }
         let ranked = keys.sorted {
@@ -95,52 +98,51 @@ public enum AlbumOrder: String, CaseIterable, Hashable, Codable, Sendable {
             }
         }
         let rank = Dictionary(uniqueKeysWithValues: ranked.enumerated().map { ($1.name, $0) })
-        let keyed = withArtist.map { album, artist in
-            Keyed(
-                album: album,
-                // Albums without an artist go after the rest.
-                artistRank: artist.flatMap { rank[$0] } ?? ranked.count,
-                title: album.titleSort ?? album.title,
-                spectrum: self == .colour ? SpineColour.of(album).map(SpectrumPlace.init) : nil)
+        // Albums without an artist go after the rest.
+        let artistRanks = names.map { name in name.flatMap { rank[$0] } ?? ranked.count }
+        let titles = albums.map { $0.titleSort ?? $0.title }
+        // Keys are copied out of the albums first: reading `albums[a].year` inside a comparison
+        // copies the whole album in a debug build.
+        let years = albums.map(\.year)
+        let ids = albums.map(\.id)
+
+        let alphabetical = albums.indices.sorted { a, b in
+            if artistRanks[a] != artistRanks[b] { return artistRanks[a] < artistRanks[b] }
+            if let order = Self.compare(years[a], years[b], descending: false) { return order }
+            let order = titles[a].localizedStandardCompare(titles[b])
+            if order != .orderedSame { return order == .orderedAscending }
+            return ids[a] < ids[b]
         }
-        return keyed.sorted(by: areInIncreasingOrder).map(\.album)
-    }
+        var place = [Int](repeating: 0, count: albums.count)
+        for (position, index) in alphabetical.enumerated() { place[index] = position }
 
-    private struct Keyed {
-        let album: Album
-        /// The artist's place in A–Z.
-        let artistRank: Int
-        let title: String
-        /// Where the spine colour stands in the spectrum; only for the colour sort.
-        let spectrum: SpectrumPlace?
-    }
-
-    private func areInIncreasingOrder(_ a: Keyed, _ b: Keyed) -> Bool {
+        let order: [Int]
         switch self {
         case .artist:
-            break
+            order = alphabetical
         case .year:
-            if let order = Self.compare(a.album.year, b.album.year, descending: false) { return order }
+            order = Self.sorted(alphabetical, by: years, descending: false, then: place)
         case .dateAdded:
-            if let order = Self.compare(a.album.addedAt, b.album.addedAt, descending: true) { return order }
+            order = Self.sorted(alphabetical, by: albums.map(\.addedAt), descending: true, then: place)
         case .plays:
-            if a.album.playCount != b.album.playCount { return a.album.playCount > b.album.playCount }
-            if let order = Self.compare(a.album.lastPlayedAt, b.album.lastPlayedAt, descending: true) {
-                return order
+            let plays = albums.map(\.playCount)
+            let lastPlayed = albums.map(\.lastPlayedAt)
+            order = alphabetical.sorted { a, b in
+                if plays[a] != plays[b] { return plays[a] > plays[b] }
+                return Self.compare(lastPlayed[a], lastPlayed[b], descending: true) ?? (place[a] < place[b])
             }
         case .colour:
-            if let order = Self.compare(a.spectrum, b.spectrum, descending: false) { return order }
+            let spectrum = albums.map { SpineColour.of($0).map(SpectrumPlace.init) }
+            order = Self.sorted(alphabetical, by: spectrum, descending: false, then: place)
         }
-        return Self.alphabetical(a, b)
+        return order.map { albums[$0] }
     }
 
-    /// A–Z by artist, then year, then title, then rating key.
-    private static func alphabetical(_ a: Keyed, _ b: Keyed) -> Bool {
-        if a.artistRank != b.artistRank { return a.artistRank < b.artistRank }
-        if let order = compare(a.album.year, b.album.year, descending: false) { return order }
-        let order = a.title.localizedStandardCompare(b.title)
-        if order != .orderedSame { return order == .orderedAscending }
-        return a.album.id < b.album.id
+    /// Album indices by one key, missing values last, then by their place in A–Z.
+    private static func sorted<Key: Comparable>(
+        _ indices: [Int], by keys: [Key?], descending: Bool, then place: [Int]
+    ) -> [Int] {
+        indices.sorted { a, b in compare(keys[a], keys[b], descending: descending) ?? (place[a] < place[b]) }
     }
 
     /// Orders two optional values, missing ones last; `nil` when they're equal.
