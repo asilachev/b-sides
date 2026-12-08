@@ -148,6 +148,9 @@ public struct PlexAlbum: Decodable, Hashable, Sendable {
     public let addedAt: Int?
     public let updatedAt: Int?
     public let genres: [PlexTag]
+    /// Plex's styles, which narrow a genre ("Trip hop" under "Electronic"); a list may send only
+    /// the first few (docs/research.md → Plex API → Genres and styles, #107).
+    public let styles: [PlexTag]
     public let ultraBlurColors: PlexUltraBlurColors?
 
     enum CodingKeys: String, CodingKey {
@@ -155,6 +158,7 @@ public struct PlexAlbum: Decodable, Hashable, Sendable {
         case originallyAvailableAt, studio, thumb, leafCount, viewCount, lastViewedAt
         case userRating, addedAt, updatedAt
         case genres = "Genre"
+        case styles = "Style"
         case ultraBlurColors = "UltraBlurColors"
     }
 
@@ -165,7 +169,7 @@ public struct PlexAlbum: Decodable, Hashable, Sendable {
         originallyAvailableAt: String? = nil, studio: String? = nil, thumb: String? = nil,
         leafCount: Int? = nil, viewCount: Int? = nil, lastViewedAt: Int? = nil,
         userRating: Double? = nil, addedAt: Int? = nil, updatedAt: Int? = nil,
-        genres: [PlexTag] = [], ultraBlurColors: PlexUltraBlurColors? = nil
+        genres: [PlexTag] = [], styles: [PlexTag] = [], ultraBlurColors: PlexUltraBlurColors? = nil
     ) {
         self.ratingKey = ratingKey
         self.title = title
@@ -183,6 +187,7 @@ public struct PlexAlbum: Decodable, Hashable, Sendable {
         self.addedAt = addedAt
         self.updatedAt = updatedAt
         self.genres = genres
+        self.styles = styles
         self.ultraBlurColors = ultraBlurColors
     }
 
@@ -205,6 +210,7 @@ public struct PlexAlbum: Decodable, Hashable, Sendable {
         addedAt = try container.decodeIfPresent(Int.self, forKey: .addedAt)
         updatedAt = try container.decodeIfPresent(Int.self, forKey: .updatedAt)
         genres = try container.decodeIfPresent([PlexTag].self, forKey: .genres) ?? []
+        styles = try container.decodeIfPresent([PlexTag].self, forKey: .styles) ?? []
         ultraBlurColors = try container.decodeIfPresent(
             PlexUltraBlurColors.self, forKey: .ultraBlurColors)
     }

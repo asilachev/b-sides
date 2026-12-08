@@ -152,6 +152,39 @@ public struct PlexServerLibrary: PlexLibrary {
         try await metadata(ratingKeys)
     }
 
+    // MARK: Stations (#107)
+
+    public func stations(section: String) async throws -> [PlexStation] {
+        try await decode(
+            PlexHubs.self, from: "hubs/sections/\(section)",
+            query: [URLQueryItem(name: "includeStations", value: "1")]
+        ).stations
+    }
+
+    /// The station's play queue. The server makes the queue (a radio station is a recipe, not a
+    /// list), and its first answer holds only a few tracks, about 20 in another client's tests,
+    /// so a second request asks for a window of `count` when the queue has more
+    /// (docs/research.md → Plex API → Stations).
+    public func tracks(station: PlexStation, count: Int) async throws -> [PlexTrack] {
+        let uri = "server://\(connection.server.clientIdentifier)/\(Self.libraryProvider)\(station.key)"
+        let created = try await decode(
+            PlexPlayQueue.self, from: "playQueues", method: "POST",
+            query: [
+                URLQueryItem(name: "type", value: "audio"),
+                URLQueryItem(name: "uri", value: uri),
+            ])
+        guard let id = created.id, (created.totalCount ?? 0) > created.tracks.count,
+            created.tracks.count < count
+        else { return Array(created.tracks.prefix(count)) }
+        let window = try await decode(
+            PlexPlayQueue.self, from: "playQueues/\(id)",
+            query: [URLQueryItem(name: "window", value: String(count))])
+        return Array((window.tracks.count > created.tracks.count ? window.tracks : created.tracks).prefix(count))
+    }
+
+    /// The provider every library item's URI names (docs/research.md → Plex API → Stations).
+    static let libraryProvider = "com.plexapp.plugins.library"
+
     // MARK: Requests
 
     /// `/library/streams/{id}/levels`: `{"MediaContainer":{"size":128,"totalSamples":"1935",
@@ -232,10 +265,10 @@ public struct PlexServerLibrary: PlexLibrary {
     }
 
     private func decode<Container: Decodable & Sendable>(
-        _ type: Container.Type, from path: String, query: [URLQueryItem] = [],
+        _ type: Container.Type, from path: String, method: String = "GET", query: [URLQueryItem] = [],
         headers: [String: String] = [:]
     ) async throws -> Container {
-        let data = try await connection.data(for: path, query: query, headers: headers)
+        let data = try await connection.data(for: path, method: method, query: query, headers: headers)
         do {
             return try JSONDecoder().decode(PlexResponse<Container>.self, from: data).mediaContainer
         } catch {

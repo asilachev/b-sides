@@ -13,6 +13,8 @@ struct SortedShelf: View {
     var onPlay: ((ShelfAlbum) -> Void)?
     /// The Mac window's link to the shelf (#22).
     var selection: ShelfSelection?
+    /// The title over the shelf: an artist's name or a genre's for a part of the library (#107).
+    var title = "Shelf"
 
     /// The order, kept in `UserDefaults` under its raw value, which never changes (the test
     /// "The saved sort keeps its name"). An unknown value reads as A–Z.
@@ -32,6 +34,6 @@ struct SortedShelf: View {
             albums: sorted.map(ShelfAlbum.init), rows: rows, covers: covers, order: $order,
             // The design draws an index only for A–Z, so for the other sorts it hides (#14).
             index: order == .artist ? ShelfIndex(albums: sorted) : nil,
-            position: position, fling: fling, onPlay: onPlay, selection: selection)
+            position: position, fling: fling, onPlay: onPlay, selection: selection, title: title)
     }
 }
