@@ -12,7 +12,7 @@ it, so Claude Code, Codex and any other agent read the same rules.
 | **Live** | none yet: TestFlight builds for the owner's iPhone and Mac first, the App Store later (docs/plan.md); landing page at `bsides.silachev.com` (milestone 8) |
 | **Autonomy** | ship |
 | **Footprint** | full |
-| **Stays here** | the design file `~/Graphics/audio-player.pen` and its images (real album covers); the owner's Plex server addresses and tokens; App Store Connect keys and signing certificates (`.env` and the Keychain). The app itself sends nothing anywhere but to the user's Plex servers and plex.tv |
+| **Stays here** | the design file `~/Graphics/audio-player.pen` and its images (real album covers); the owner's Plex server addresses and tokens; App Store Connect keys and signing certificates (`.env` and the Keychain). The app itself sends nothing anywhere but to the user's Plex servers, plex.tv and the user's own private iCloud database |
 | **Layers** | core, design, public |
 
 ## Read these first
@@ -26,9 +26,12 @@ it, so Claude Code, Codex and any other agent read the same rules.
 
 ## Ground rules
 
-- **Only Plex and plex.tv.** The app talks to the user's Plex servers and to plex.tv for sign-in
-  and the server list. No analytics, crash reporters, ads or backend of our own; adding any needs
-  the owner's approval in an issue.
+- **Only Plex, plex.tv and the user's iCloud.** The app talks to the user's Plex servers, to
+  plex.tv for sign-in and the server list, and to the user's own private iCloud database, which
+  syncs the listening history (#130, docs/decisions.md). No analytics, crash reporters, ads or
+  backend of our own; adding any needs the owner's approval in an issue.
+- **The listening history is the user's,** on the device and in their private iCloud only.
+  Isolated runs and the demo never sync it; updates migrate it, never wipe it.
 - **The Plex token lives in the Keychain on the iPhone and in one credentials file on the Mac,**
   never in `UserDefaults`, other files, logs or crash text. The Mac's file is
   `Application Support/B-Sides/credentials.json` in the app's sandbox container, 0600 and
@@ -108,9 +111,17 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
     recovery. Its tests drive the whole flow against fakes. `follow(_:)` calls a step after
     every change of the phase or the library, one step at a time; the app's playback follows the
     model through it, not through a view's task (#90).
+  - `History/`: the listening history (#130). `PlayRecorder` follows the `Player` and emits
+    `PlayEvent`s (a track started; a play ended and was kept), `PlayHistory` keeps the plays in
+    `FilePlayHistoryStore` (`History/plays-yyyy-MM.json` in Application Support, versioned like
+    the library cache, kept in backups), `PlayHistorySync` copies them to and from the user's
+    private iCloud through `CloudKitPlayHistory` when the build names a container, and
+    `ListeningStats` computes the Statistics screen in one pass (100,000 plays well under a
+    second).
   - `BSidesDemo`, a second library in the package: the made-up library as Plex JSON and a
     `DemoPlexLibrary` that serves it, with covers drawn by `DemoCover`, for tests, previews and
     screenshots (#3). `scripts/demo-library.py` writes the JSON; change the script, not the JSON.
+    `DemoPlayHistory` makes a made-up listening history from it, the same on every run (#130).
 - `App/`: the SwiftUI app for iOS 26 and macOS 26 (#1). One multiplatform target, `B-Sides`
   (bundle id `com.silachev.bsides`, module `BSides`, iPhone only on iOS), that uses `BSidesKit`
   as a local package. Swift 6, warnings as errors, main-actor isolation by default. Its sources
@@ -128,6 +139,10 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   `com.silachev.bsides`, category `mac` (`MacDebugReport`, #95), since the agents' shell can't
   record the screen. The Mac's shortcuts are `MacCommand` in `BSidesKit`, one scheme with its
   tests (#96); the album grid under the Mac's shelf sizes itself with `ShelfGrid` (#104).
+  `App/B-Sides/Statistics/` holds the Statistics screen (#130), drawn with Swift Charts, and
+  `AppHistory`, which wires the recorder, the history and the sync. `-BSidesDemoHistory YES`
+  swaps in the made-up history (memory only), `-BSidesSection statistics` opens the screen, and
+  `-BSidesRenderStatistics <folder>` renders it offscreen to PNGs with `ImageRenderer`, then quits.
   `App/B-Sides/Fonts/` holds the bundled faces with
   their licences and sources; `AppFonts` registers them at launch and `Typeface` uses them (#51).
 - `docs/`: design, plan, decisions and research.
