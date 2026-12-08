@@ -13,6 +13,12 @@
 	     while it's empty the history stays on the device. -->
 	<key>BSidesICloudContainer</key>
 	<string>$(BSIDES_ICLOUD_CONTAINER)</string>
+	<!-- Last.fm's API key and secret (#129), from the gitignored Secrets.xcconfig that
+	     scripts/secrets writes from .env. Empty in CI and without .env: the app then hides Last.fm. -->
+	<key>LastFMAPIKey</key>
+	<string>$(LASTFM_API_KEY)</string>
+	<key>LastFMAPISecret</key>
+	<string>$(LASTFM_API_SECRET)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

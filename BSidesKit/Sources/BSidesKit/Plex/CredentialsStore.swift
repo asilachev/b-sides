@@ -97,6 +97,14 @@ public struct KeychainCredentialsStore: CredentialsStore {
         try delete(Self.clientIdentifierAccount)
     }
 
+    // MARK: Other accounts
+
+    /// Another secret under the same service, such as the Last.fm session key (#129), with the
+    /// same protections and the same login-keychain fallback on an unsigned Mac build.
+    func readValue(account: String) throws -> String? { try read(account) }
+    func writeValue(_ value: String, account: String) throws { try write(value, to: account) }
+    func deleteValue(account: String) throws { try delete(account) }
+
     // MARK: Keychain calls
 
     private func query(_ account: String, modern: Bool = true) -> [CFString: Any] {
