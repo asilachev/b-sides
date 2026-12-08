@@ -551,7 +551,8 @@ struct LibraryWindowActions {
     /// A shelf shows, as the shelf, the grid or the list, so Return plays its middle album (#151).
     var showsShelf: Bool
     /// The middle album's card is open (#151).
-    var showsAlbumCard: Bool    var albumCount: Int
+    var showsAlbumCard: Bool
+    var albumCount: Int
     var showsSidebar: Bool
     var showsInspector: Bool
     /// The main area's view (#108).

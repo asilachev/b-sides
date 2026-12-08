@@ -176,9 +176,10 @@ struct SpineFace: View {
                 func resolve(_ text: Text) -> GraphicsContext.ResolvedText {
                     context.resolve(text.foregroundStyle(ink))
                 }
-                let artist = resolve(
-                    Text(album.artist.uppercased()).font(.system(size: text, weight: .bold)).tracking(0.5 * text / 7.56))
-                let title = resolve(Text(album.title).font(.system(size: text)))
+                let artistStyle = { (t: Text) in t.font(.system(size: text, weight: .bold)).tracking(0.5 * text / 7.56) }
+                let titleStyle = { (t: Text) in t.font(.system(size: text)) }
+                let artist = resolve(artistStyle(Text(album.artist.uppercased())))
+                let title = resolve(titleStyle(Text(album.title)))
                 let year = album.year.map {
                     resolve(Text(String($0)).font(Typeface.mono(0.84 * text, relativeTo: nil)))
                 }
@@ -191,14 +192,38 @@ struct SpineFace: View {
                 let artistSize = artist.measure(in: unbounded)
                 let artistWidth = max(0, min(artistSize.width, room - beforeYear))
                 let titleWidth = max(0, min(title.measure(in: unbounded).width, room - artistWidth - gap - beforeYear))
+                // A text too long for its room ends in an ellipsis, as a one-line Text does; the
+                // canvas only clips, so the cut is found here, by halves.
+                func fitted(_ string: String, _ style: (Text) -> Text, _ resolved: GraphicsContext.ResolvedText, width: Double)
+                    -> GraphicsContext.ResolvedText
+                {
+                    guard resolved.measure(in: unbounded).width > width + 0.5 else { return resolved }
+                    let characters = Array(string)
+                    var low = 0, high = characters.count, best = resolve(style(Text("…")))
+                    while low < high {
+                        let mid = (low + high + 1) / 2
+                        let candidate = resolve(style(Text(String(characters[..<mid]).trimmingCharacters(in: .whitespaces) + "…")))
+                        if candidate.measure(in: unbounded).width <= width + 0.5 {
+                            best = candidate
+                            low = mid
+                        } else {
+                            high = mid - 1
+                        }
+                    }
+                    return best
+                }
                 func draw(_ text: GraphicsContext.ResolvedText, x: Double, width: Double, height: Double, opacity: Double) {
                     guard width > 0.5 else { return }
                     var context = context
                     context.opacity = opacity
                     context.draw(text, in: CGRect(x: x, y: (line.height - height) / 2, width: width, height: height))
                 }
-                draw(artist, x: inset, width: artistWidth, height: artistSize.height, opacity: 1)
-                draw(title, x: inset + artistWidth + gap, width: titleWidth, height: artistSize.height, opacity: 0.8)
+                draw(
+                    fitted(album.artist.uppercased(), artistStyle, artist, width: artistWidth),
+                    x: inset, width: artistWidth, height: artistSize.height, opacity: 1)
+                draw(
+                    fitted(album.title, titleStyle, title, width: titleWidth),
+                    x: inset + artistWidth + gap, width: titleWidth, height: artistSize.height, opacity: 0.8)
                 if let year {
                     draw(year, x: line.width - inset - yearSize.width, width: yearSize.width, height: yearSize.height, opacity: 0.55)
                 }
