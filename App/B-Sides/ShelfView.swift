@@ -162,7 +162,7 @@ struct SpineFace: View {
                 Spacer(minLength: text)
                 if let year = album.year {
                     Text(String(year))
-                        .font(.system(size: 0.84 * text, design: .monospaced))
+                        .font(Typeface.mono(0.84 * text, relativeTo: nil))
                         .opacity(0.55)
                 }
             }

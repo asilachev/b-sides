@@ -548,14 +548,37 @@ enum Palette {
     static let accent = Color(red: 0x1F / 255, green: 0x45 / 255, blue: 0xC2 / 255)
 }
 
-/// The design's faces. Fira Sans Extra Condensed and IBM Plex Mono aren't bundled yet, so these
-/// fall back to the system's condensed and monospaced faces.
+/// The design's faces (docs/design.md → Look): Fira Sans Extra Condensed 800 for display and
+/// IBM Plex Mono for metadata, bundled in `Fonts/` and registered by `AppFonts` (#51).
+///
+/// `relativeTo` scales a face with Dynamic Type from its design size at the default setting;
+/// `nil` keeps it at that size, for text whose box is fixed by the shelf's geometry (the A–Z bar,
+/// the spine letters and years). If a face failed to register, the system's condensed heavy or
+/// monospaced face stands in, as it did before the fonts were bundled.
 enum Typeface {
-    static func display(_ size: Double) -> Font {
-        .system(size: size, weight: .heavy).width(.condensed)
+    static func display(_ size: Double, relativeTo style: Font.TextStyle? = .largeTitle) -> Font {
+        guard AppFonts.isAvailable(AppFonts.display) else {
+            return .system(size: size, weight: .heavy).width(.condensed)
+        }
+        return custom(AppFonts.display, size: size, relativeTo: style)
     }
 
-    static func mono(_ size: Double, weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight, design: .monospaced)
+    /// Plex Mono comes in Regular and Medium only; heavier weights, such as the A–Z bar's current
+    /// letter, take Medium, the heaviest bundled.
+    static func mono(_ size: Double, weight: Font.Weight = .regular, relativeTo style: Font.TextStyle? = .caption2) -> Font {
+        let face = weight == .regular || weight == .light || weight == .thin || weight == .ultraLight
+            ? AppFonts.monoRegular : AppFonts.monoMedium
+        guard AppFonts.isAvailable(face) else {
+            return .system(size: size, weight: weight, design: .monospaced)
+        }
+        return custom(face, size: size, relativeTo: style)
+    }
+
+    private static func custom(_ face: AppFonts.Face, size: Double, relativeTo style: Font.TextStyle?) -> Font {
+        if let style {
+            .custom(face.postScriptName, size: size, relativeTo: style)
+        } else {
+            .custom(face.postScriptName, fixedSize: size)
+        }
     }
 }

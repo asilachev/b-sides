@@ -20,7 +20,7 @@ struct ShelfAZBar: View {
                 ForEach(letters, id: \.self) { letter in
                     let isCurrent = letter == current
                     Text(letter)
-                        .font(Typeface.mono(9, weight: isCurrent ? .bold : .regular))
+                        .font(Typeface.mono(9, weight: isCurrent ? .bold : .regular, relativeTo: nil))
                         // Letters no album files under stay in the row, quieter (#14).
                         .foregroundStyle(isCurrent ? Palette.accent : index.contains(letter) ? Palette.ink : Palette.ink3)
                         .frame(maxWidth: .infinity)
@@ -70,7 +70,7 @@ struct ShelfSpineLetters: View {
                     // middle album's initial still shows without covering the dot.
                     let x = spine - 10 * max(1 - abs(spine) / spacing, 0)
                     Text(mark.letter)
-                        .font(Typeface.mono(8))
+                        .font(Typeface.mono(8, relativeTo: nil))
                         .foregroundStyle(Palette.ink)
                         .frame(width: 24, height: 24)
                         .contentShape(Rectangle())
