@@ -21,6 +21,11 @@ struct ShelfScreen: View {
     let onPlay: ((ShelfAlbum) -> Void)?
     /// The title over the shelf: "Shelf", or on the Mac an artist's name or a genre's (#107).
     let title: String
+    /// The albums' names folded for the search field, in their order (#149).
+    let search: ShelfSearch.Index?
+    /// Which part of the library this is, such as an artist's id on the Mac; a new part starts
+    /// from its first album (#149).
+    let part: String?
 
     /// What the Mac window shares with the shelf: the album in the middle, for the inspector,
     /// and the search field's text (#22). `nil` on the iPhone.
@@ -56,10 +61,13 @@ struct ShelfScreen: View {
     init(
         albums: [ShelfAlbum], rows: [AlbumRow] = [], covers: CoverStore, order: Binding<AlbumOrder>, index: ShelfIndex?,
         position: Double = 0, fling: Double = 0, onPlay: ((ShelfAlbum) -> Void)? = nil,
-        selection: ShelfSelection? = nil, title: String = "Shelf"
+        selection: ShelfSelection? = nil, title: String = "Shelf", search: ShelfSearch.Index? = nil,
+        part: String? = nil
     ) {
         self.albums = albums
         self.title = title
+        self.search = search
+        self.part = part
         self.rows = rows
         self.covers = covers
         _order = order
@@ -98,10 +106,15 @@ struct ShelfScreen: View {
             }
             keepInMiddle = nil
         }
+        .onChange(of: part) {
+            // Another artist or genre on the Mac: from its first album, at once (#149).
+            scroll.mode = .resting(0)
+        }
         .onChange(of: selection?.search) {
             // Rolls to the best match as the user types (#22); the full search is #21.
-            let rows = albums.map { (artist: $0.artist, title: $0.title) }
-            if let search = selection?.search, let match = ShelfSearch.bestMatch(search, in: rows) {
+            // The folded names are kept with the shelf, so a key doesn't fold them all (#149).
+            let index = search ?? ShelfSearch.Index(albums.map { (artist: $0.artist, title: $0.title) })
+            if let search = selection?.search, let match = index.bestMatch(search) {
                 jump(toAlbum: match)
             }
         }

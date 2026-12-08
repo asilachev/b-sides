@@ -62,7 +62,7 @@ struct MacLibraryWindow: View {
                 .overlay { albumCard }
                 .inspector(isPresented: $showsInspector) {
                     MacInspector(
-                        model: model, library: library, album: selection.album, covers: covers,
+                        model: model, library: library, selection: selection, covers: covers,
                         pane: shownPane,
                         choose: { inspectorPane.choose($0) },
                         hide: { showsInspector = false }
@@ -148,11 +148,10 @@ struct MacLibraryWindow: View {
             // `-BSidesRenderStatistics <folder>` draws the Statistics screen offscreen (#130).
             if let history { await StatisticsRender.renderIfAsked(history: history.history, model: model, library: library) }
         }
-        .onChange(of: selection.album?.id) { _, id in
-            // The album in the middle, by rating key only, for checking a run's rolls.
-            Logger(subsystem: "com.silachev.bsides", category: "mac")
-                .notice("Shelf middle: album \(id ?? "none", privacy: .public)")
-        }
+        // `-BSidesSwitchBench YES` times the switches (#149).
+        .modifier(MacSwitchBench(
+            section: $section, artist: $artist, tag: $tag, order: $order, viewMode: $viewMode,
+            selection: selection, browse: $browse, playlists: playlists))
         .onChange(of: showsAlbumCard, initial: true) { _, shows in
             Logger(subsystem: "com.silachev.bsides", category: "mac")
                 .notice("Album card: \(shows ? "open" : "closed", privacy: .public)")

@@ -196,8 +196,11 @@ struct MacAlbumList: View {
     /// The column the list is sorted by; `nil` for the shelf's order.
     @Binding var sort: AlbumListSort?
 
-    @State private var sorted: [AlbumRow] = []
     @FocusState private var focused: Bool
+
+    /// The rows in the column's order, kept with the shelf's arrangement: the table gets its rows
+    /// on its first frame, and the same array until they or the sort change (#149).
+    private var sorted: [AlbumRow] { ShelfCache.shared.rows(rows, sortedBy: sort) }
 
     var body: some View {
         ScrollViewReader { scroller in
@@ -251,12 +254,12 @@ struct MacAlbumList: View {
             .scrollContentBackground(.hidden)
             .focused($focused)
             .onAppear {
-                resort()
+                logOrder()
                 focused = true
                 if let selectedID { scroller.scrollTo(selectedID, anchor: .center) }
             }
-            .onChange(of: rows) { resort() }
-            .onChange(of: sort) { resort() }
+            .onChange(of: rows) { logOrder() }
+            .onChange(of: sort) { logOrder() }
             .onChange(of: selectedID) { _, id in
                 if let id { scroller.scrollTo(id) }
             }
@@ -264,8 +267,7 @@ struct MacAlbumList: View {
         .padding(.horizontal, ShelfLayout.macMargin - 8)
     }
 
-    private func resort() {
-        sorted = sort?.sorted(rows) ?? rows
+    private func logOrder() {
         #if DEBUG
         // The list's order, for checking a run without a screenshot (#108).
         Logger(subsystem: "com.silachev.bsides", category: "mac").notice(

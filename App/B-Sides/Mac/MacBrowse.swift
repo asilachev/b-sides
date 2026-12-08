@@ -108,16 +108,12 @@ struct MacBrowseView: View {
 
     // MARK: The shelf
 
-    /// The chosen part of the library, in the shelf's own order.
+    /// The chosen part of the library, in the library's order; the shelf sorts it. Found from the
+    /// grouping and kept, the same array on every run of the body, so the shelf finds its
+    /// arrangement ready (#149).
     private var albums: [Album] {
         guard let chosen else { return [] }
-        switch kind {
-        case .artists:
-            return LibraryBrowse.albums(library.albums, by: chosen)
-        case .tags:
-            guard let tag = (browse.genres + browse.styles).first(where: { $0.id == chosen }) else { return [] }
-            return LibraryBrowse.albums(library.albums, tagged: tag)
-        }
+        return ShelfCache.shared.albums(of: chosen, in: browse)
     }
 
     private var title: String {
@@ -138,9 +134,11 @@ struct MacBrowseView: View {
                 onPlay: playback.map { playback in
                     { album in Task { await playback.play(album: album.id, from: model) } }
                 },
-                selection: selection, title: title)
-            // A new choice is a new shelf, from its first album.
-            .id(chosen)
+                selection: selection, title: title,
+                // A new choice starts from its first album. The shelf keeps its views and goes
+                // back to the start: a new shelf for each choice took longer than the choice
+                // itself (#149).
+                part: chosen)
         }
     }
 
