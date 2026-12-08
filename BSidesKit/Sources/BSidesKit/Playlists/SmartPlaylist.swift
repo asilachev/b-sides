@@ -226,6 +226,13 @@ public struct SmartRule: Identifiable, Hashable, Codable, Sendable {
         case id, field, op, text, number, upper, period, date
     }
 
+    /// A rule's number as a whole number, held within ±1,000,000 so a huge or invalid value
+    /// typed into the editor can't trap a conversion (no field needs more: years, plays, days).
+    public static func whole(_ value: Double) -> Int {
+        guard value.isFinite else { return 0 }
+        return Int(min(max(value, -1_000_000), 1_000_000).rounded(.towardZero))
+    }
+
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()

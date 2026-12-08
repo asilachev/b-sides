@@ -203,13 +203,14 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   - **Fields:** artist, album, genre, style, mood, label, year, decade, date added, album plays,
     last played and album rating belong to the album, and are always known from the cached
     library; track rating, track plays and track length belong to tracks. Text compares without
-    case or accents; tags match when any of the album's does; unrated counts as no stars; never
-    played is "not in the last" anything. Play counts and dates are Plex's (`viewCount`,
+    case or accents; tags match when any of the album's does; an empty value matches everything;
+    half stars count as halves (3½ is not "at least 4") and unrated as no stars; never played is "not in the last" anything. Play counts and dates are Plex's (`viewCount`,
     `lastViewedAt`) until the app keeps its own history (#130).
   - **Rules on tracks** look at the tracks known: the library cache holds an album's tracks once
-    it was opened, so an album whose album rules don't settle it waits until its tracks are
+    it was opened (only tracks cached since the album last changed count: older ones may name
+    files the server no longer has), so an album whose album rules don't settle it waits until its tracks are
     listed. Opening or playing the playlist lists them, up to 300 albums at a time, and keeps
-    them for the session, so the playlist fills in as it's used; the editor counts "more to
+    them for the session (for that server only: rating keys belong to a server), so the playlist fills in as it's used; the editor counts "more to
     check" and the page notes albums it couldn't list (offline). Without a limit a playlist lists
     at most 2,000 tracks.
   - **Live:** a playlist is worked out again whenever the library changes (each refresh) or its
@@ -217,7 +218,9 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
     debug build (the test "10,000 albums and 100,000 cached tracks evaluate quickly").
   - **Kept on the device,** never on the server (AGENTS.md → read-only on the library), in
     `Application Support/Playlists/smart-playlists.json`, versioned like the cache and migrated,
-    never wiped; it is backed up, it isn't tied to a server, and sign-out leaves it. Plex's own
+    never wiped; it is backed up, it isn't tied to a server, and sign-out leaves it. When the
+    file can't be opened, or a newer build wrote it, the sidebar says playlists can't be saved
+    and New, Edit, Rename and Delete are off, so nothing the user makes is lost. Plex's own
     playlists, smart ones too, are read and played only (docs/research.md → Plex API →
     Playlists).
   - A debug run takes `-BSidesSection playlist -BSidesPlaylist <name>` to open a playlist,

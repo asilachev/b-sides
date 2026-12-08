@@ -46,7 +46,13 @@ struct MacPlaylistRows: View {
     let editing: PlaylistEditing
 
     var body: some View {
-        if playlists.smart.isEmpty && playlists.plex.isEmpty {
+        if !playlists.canSave {
+            Text("Smart playlists can't be saved on this Mac right now")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .selectionDisabled()
+                .help("The playlists file couldn't be opened, or a newer B-Sides wrote it. It's left as it is.")
+        } else if playlists.smart.isEmpty && playlists.plex.isEmpty {
             Button("New Smart Playlist…", systemImage: "plus") { editing.create() }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
@@ -57,10 +63,13 @@ struct MacPlaylistRows: View {
             row(playlist.name, systemImage: "gearshape", meta: "SMART")
                 .tag(SidebarItem.smart(playlist.id))
                 .contextMenu {
-                    Button("Edit Rules…") { editing.edit(playlist) }
-                    Button("Rename…") { editing.rename(playlist) }
-                    Divider()
-                    Button("Delete…", role: .destructive) { editing.deleting = playlist }
+                    Group {
+                        Button("Edit Rules…") { editing.edit(playlist) }
+                        Button("Rename…") { editing.rename(playlist) }
+                        Divider()
+                        Button("Delete…", role: .destructive) { editing.deleting = playlist }
+                    }
+                    .disabled(!playlists.canSave)
                 }
         }
         ForEach(playlists.plex) { playlist in
@@ -87,6 +96,7 @@ struct MacPlaylistRows: View {
 
 /// The section's header, with the button that makes a smart playlist.
 struct MacPlaylistsHeader: View {
+    let playlists: PlaylistLibrary
     let editing: PlaylistEditing
 
     var body: some View {
@@ -97,6 +107,7 @@ struct MacPlaylistsHeader: View {
                 .labelStyle(.iconOnly)
                 .buttonStyle(.plain)
                 .help("New Smart Playlist…")
+                .disabled(!playlists.canSave)
         }
     }
 }
@@ -227,6 +238,7 @@ struct MacPlaylistView: View {
                     .disabled(tracks?.rows.isEmpty ?? true)
                 if case .smart(let playlist) = source {
                     Button("Edit Rules…") { editing.edit(playlist) }
+                        .disabled(!playlists.canSave)
                 }
                 Spacer()
             }
@@ -404,16 +416,18 @@ enum SmartPlaylistSummary {
         switch rule.field.kind {
         case .text, .tags: return "“\(rule.text)”"
         case .number:
-            let low = Int(rule.number)
-            return rule.op == .between ? "\(low) and \(Int(rule.upper))" : "\(low)"
-        case .decade: return "the \(Int(rule.number))s"
-        case .stars: return count(Int(rule.number), "star")
+            let low = SmartRule.whole(rule.number)
+            return rule.op == .between ? "\(low) and \(SmartRule.whole(rule.upper))" : "\(low)"
+        case .decade: return "the \(SmartRule.whole(rule.number))s"
+        case .stars:
+            let stars = rule.number.isFinite ? rule.number : 0
+            return stars == stars.rounded() ? count(SmartRule.whole(stars), "star") : "\(stars.formatted()) stars"
         case .duration:
             return rule.op == .between
                 ? "\(clock(rule.number)) and \(clock(rule.upper))" : clock(rule.number)
         case .date:
             switch rule.op {
-            case .inTheLast, .notInTheLast: return "\(Int(rule.number)) \(rule.period.rawValue)"
+            case .inTheLast, .notInTheLast: return "\(SmartRule.whole(rule.number)) \(rule.period.rawValue)"
             default: return rule.date.formatted(date: .abbreviated, time: .omitted)
             }
         }
@@ -425,7 +439,7 @@ enum SmartPlaylistSummary {
 
     /// 4:05, or 1:02:05.
     static func clock(_ seconds: Double) -> String {
-        let total = Int(seconds.rounded())
+        let total = max(SmartRule.whole(seconds), 0)
         let (hours, minutes, rest) = (total / 3600, total / 60 % 60, total % 60)
         return hours > 0
             ? String(format: "%d:%02d:%02d", hours, minutes, rest)
@@ -434,7 +448,7 @@ enum SmartPlaylistSummary {
 
     /// 3 H 12 MIN, or 42 MIN.
     static func duration(_ seconds: Double) -> String {
-        let minutes = Int((seconds / 60).rounded())
+        let minutes = max(SmartRule.whole((seconds / 60).rounded()), 0)
         return minutes >= 60 ? "\(minutes / 60) H \(minutes % 60) MIN" : "\(minutes) MIN"
     }
 }

@@ -100,6 +100,57 @@ struct SmartPlaylistTests {
         #expect(Self.ids([SmartRule(field: .rating, op: .isNot, number: 0)]) == ["3", "1"])
     }
 
+    @Test("Half stars stay half: 3½ stars is not at least 4")
+    func halfStars() {
+        let album = Album(id: "h", title: "Half", rating: 7)
+        let library = SmartLibrary(albums: [album])
+        func matches(_ rule: SmartRule) -> Bool {
+            !SmartPlaylistEvaluator(SmartPlaylist(name: "S", rules: [rule])).evaluate(library).entries.isEmpty
+        }
+        #expect(!matches(SmartRule(field: .rating, op: .atLeast, number: 4)))
+        #expect(matches(SmartRule(field: .rating, op: .atLeast, number: 3)))
+        #expect(!matches(SmartRule(field: .rating, op: .is, number: 4)))
+    }
+
+    @Test("An empty value matches everything for contains and does not contain, tags as text")
+    func emptyText() {
+        for field in [SmartField.artist, .genre, .mood] {
+            #expect(Self.ids([SmartRule(field: field, op: .contains, text: "")]) == ["2", "3", "1", "4"])
+            #expect(Self.ids([SmartRule(field: field, op: .doesNotContain, text: "")]) == ["2", "3", "1", "4"])
+        }
+    }
+
+    @Test("A huge or invalid number in a rule doesn't crash")
+    func hugeNumbers() {
+        for number in [1e20, -1e20, .infinity, .nan] {
+            for field in SmartField.allCases {
+                for op in field.operators {
+                    _ = Self.ids([SmartRule(field: field, op: op, number: number, upper: number)])
+                }
+            }
+        }
+        #expect(SmartRule.whole(1e20) == 1_000_000)
+        #expect(SmartRule.whole(.nan) == 0)
+        #expect(SmartRule.whole(42.9) == 42)
+    }
+
+    @Test("Only tracks cached since their album last changed count for rules on tracks")
+    func freshCachedTracksOnly() async throws {
+        let folder = try Self.folder()
+        let store = try LibraryStore(directory: folder)
+        let old = Date(timeIntervalSince1970: 1_700_000_000)
+        await store.upsert(albums: [
+            Album(id: "fresh", title: "Fresh", updatedAt: old), Album(id: "stale", title: "Stale", updatedAt: old),
+        ])
+        try await store.storeTracks([Track(id: "f1", albumID: "fresh", title: "One")], album: "fresh")
+        try await store.storeTracks([Track(id: "s1", albumID: "stale", title: "One")], album: "stale")
+        await store.upsert(albums: [Album(id: "stale", title: "Stale", updatedAt: old + 60)])
+        try await store.save()
+
+        let reopened = try LibraryStore(directory: folder)
+        #expect(await reopened.allCachedTracks().keys.sorted() == ["fresh"])
+    }
+
     // MARK: Track rules
 
     @Test("Track rules keep only the matching tracks of albums whose tracks are known")

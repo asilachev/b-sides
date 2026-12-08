@@ -280,8 +280,8 @@ public struct SmartPlaylistEvaluator: Sendable {
         switch op {
         case .is: tags.contains(text)
         case .isNot: !tags.contains(text)
-        case .contains: tags.contains { $0.contains(text) }
-        case .doesNotContain: !tags.contains { $0.contains(text) }
+        case .contains: text.isEmpty || tags.contains { $0.contains(text) }
+        case .doesNotContain: text.isEmpty || !tags.contains { $0.contains(text) }
         default: false
         }
     }
@@ -300,17 +300,17 @@ public struct SmartPlaylistEvaluator: Sendable {
         }
     }
 
-    /// Stars: 0–5, from Plex's 0–10; unrated counts as 0, as in the Mac's Music app.
+    /// Stars: 0–5, from Plex's 0–10, half stars kept, so 3½ is not "at least 4"; unrated
+    /// counts as 0, as in the Mac's Music app.
     private func compare(stars rating: Double?, _ rule: SmartRule) -> Bool {
-        let stars = ((rating ?? 0) / 2).rounded()
-        return compare(stars, rule)
+        compare((rating ?? 0) / 2, rule)
     }
 
     /// Dates: a missing date ("never played") is "not in the last" anything, and nothing else.
     private func compare(_ date: Date?, _ rule: SmartRule) -> Bool {
         switch rule.op {
         case .inTheLast, .notInTheLast:
-            let start = rule.period.start(Int(rule.number), before: now)
+            let start = rule.period.start(SmartRule.whole(rule.number), before: now)
             let within = date.map { $0 >= start } ?? false
             return rule.op == .inTheLast ? within : !within
         case .before: return date.map { $0 < rule.date } ?? false

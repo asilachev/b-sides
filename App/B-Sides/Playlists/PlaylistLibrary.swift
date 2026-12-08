@@ -37,6 +37,8 @@ final class PlaylistLibrary {
 
     init(store: SmartPlaylistStore? = try? SmartPlaylistStore.standard()) {
         self.store = store
+        // Nowhere to save: say so, rather than lose what the user makes.
+        canSave = store != nil
         do {
             smart = try store?.load() ?? []
         } catch {
@@ -92,9 +94,12 @@ final class PlaylistLibrary {
     func follow(_ loaded: LoadedLibrary, model: ConnectModel) {
         preparing?.cancel()
         let albums = loaded.albums
-        let isSameLibrary = library != nil && loaded.title == lastTitle
-        if !isSameLibrary { listed = [:] }
-        lastTitle = loaded.title
+        // Rating keys belong to a server, so tracks listed on one never carry over to another.
+        let key = loaded.isDemo
+            ? "demo"
+            : (model.choice.map { $0.serverID + "/" + $0.sections.map(\.key).joined(separator: ",") } ?? "")
+        if key != libraryKey { listed = [:] }
+        libraryKey = key
         let listed = listed
         preparing = Task {
             let cached = await model.cachedTracksByAlbum()
@@ -111,7 +116,8 @@ final class PlaylistLibrary {
         }
     }
 
-    @ObservationIgnored private var lastTitle: String?
+    /// The server and sections the tracks in `listed` belong to.
+    @ObservationIgnored private var libraryKey: String?
 
     /// Keeps tracks listed for playing, so the rules on tracks see them from now on.
     func remember(_ tracks: [String: [Track]]) {
@@ -125,11 +131,17 @@ final class PlaylistLibrary {
 
     /// The server's playlists, asked once per library; none when it can't be reached.
     func loadPlex(model: ConnectModel) async {
-        guard plexGeneration != model.libraryGeneration, let server = model.library else { return }
-        plexGeneration = model.libraryGeneration
+        let generation = model.libraryGeneration
+        guard plexGeneration != generation, let server = model.library else { return }
         do {
-            plex = try await server.playlists()
+            let found = try await server.playlists()
+            // A newer library's answer wins over an older one that came back late.
+            guard model.libraryGeneration == generation else { return }
+            plex = found
+            plexGeneration = generation
         } catch {
+            // Not marked as loaded, so the next change (a refresh reaching the server) asks again.
+            guard model.libraryGeneration == generation else { return }
             plex = []
             Self.logger.error("Couldn't list Plex playlists: \(PlexToken.redacting("\(error)"), privacy: .public)")
         }

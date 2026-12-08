@@ -99,6 +99,9 @@ struct MacLibraryWindow: View {
         .onChange(of: playlists.smart.map(\.id)) { _, ids in
             if case .smart(let id) = section, !ids.contains(id) { section = .shelf }
         }
+        .onChange(of: playlists.plex.map(\.ratingKey)) { _, keys in
+            if case .plex(let key) = section, !keys.contains(key) { section = .shelf }
+        }
         // No toolbar: no title and no bar behind the window's buttons (#95).
         .toolbar(removing: .title)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
@@ -351,7 +354,7 @@ struct MacSidebar: View {
             Section {
                 MacPlaylistRows(playlists: playlists, editing: editing)
             } header: {
-                MacPlaylistsHeader(editing: editing)
+                MacPlaylistsHeader(playlists: playlists, editing: editing)
             }
         }
         .listStyle(.sidebar)

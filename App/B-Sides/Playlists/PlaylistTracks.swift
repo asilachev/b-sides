@@ -5,6 +5,7 @@ import Foundation
 /// worked out on the device, or a Plex playlist's, as the server sends them.
 struct PlaylistTracks: Sendable {
     struct Row: Identifiable, Hashable, Sendable {
+        /// The row's place and the track's rating key: a Plex playlist may hold a track twice.
         let id: String
         let title: String
         let artist: String
@@ -36,23 +37,29 @@ extension PlaylistLibrary {
         guard let library else { return nil }
         let server = model.library
         let evaluator = SmartPlaylistEvaluator(playlist)
-        let resolved = await Task.detached(priority: .userInitiated) {
+        let work = Task.detached(priority: .userInitiated) {
             let result = evaluator.evaluate(library)
             let tracks = await evaluator.tracks(of: result, known: library.tracks) { album in
                 guard let server else { throw PlexError.serverUnreachable }
                 return try await server.tracks(album: album.id).map(Track.init)
             }
             return (result, tracks)
-        }.value
+        }
+        // Leaving the page stops the listing: a detached task doesn't inherit cancellation.
+        let resolved = await withTaskCancellationHandler {
+            await work.value
+        } onCancel: {
+            work.cancel()
+        }
         guard !Task.isCancelled else { return nil }
         remember(resolved.1.listed)
         let albums = Dictionary(
             resolved.1.albums.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var output = PlaylistTracks()
-        output.rows = resolved.1.tracks.map { track in
+        output.rows = resolved.1.tracks.enumerated().map { index, track in
             let album = track.albumID.flatMap { albums[$0] }
             return PlaylistTracks.Row(
-                id: track.id, title: track.title,
+                id: "\(index)-\(track.id)", title: track.title,
                 artist: track.artistName ?? album?.artistName ?? "", album: album?.title ?? "",
                 albumID: track.albumID, duration: track.duration)
         }
@@ -69,9 +76,9 @@ extension PlaylistLibrary {
         guard let server = model.library else { throw PlexError.serverUnreachable }
         let tracks = try await server.tracks(playlist: playlist)
         var output = PlaylistTracks()
-        output.rows = tracks.map { track in
+        output.rows = tracks.enumerated().map { index, track in
             PlaylistTracks.Row(
-                id: track.ratingKey, title: track.title, artist: track.artist ?? "",
+                id: "\(index)-\(track.ratingKey)", title: track.title, artist: track.artist ?? "",
                 album: track.parentTitle ?? "", albumID: track.parentRatingKey,
                 duration: track.duration.map { Double($0) / 1000 })
         }
