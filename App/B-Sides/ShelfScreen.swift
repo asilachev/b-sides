@@ -85,6 +85,15 @@ struct ShelfScreen: View {
                 jump(toAlbum: match)
             }
         }
+        .onChange(of: selection?.rollTo, initial: true) {
+            // "Go to Current Song" (#86): rolls to the album with the A–Z bar's roll; the album
+            // in the middle is the selected one. Cleared once taken, so it rolls once.
+            guard let request = selection?.rollTo else { return }
+            selection?.rollTo = nil
+            if let target = ShelfPlaying.index(of: request.albumID, near: request.index, in: albums.map(\.id)) {
+                jump(toAlbum: target)
+            }
+        }
         #if DEBUG
         .task {
             // `-BSidesJumpLetter <letter>` in a debug build jumps two seconds after launch, as a
