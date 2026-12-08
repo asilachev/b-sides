@@ -53,7 +53,8 @@ struct MacSwitchBench: ViewModifier {
                 switch kind {
                 case "sort": order = even ? .year : .artist
                 case "place": section = even ? .artists : .shelf
-                case "tags": section = even ? .tags : .shelf                case "listen": section = [SidebarItem.listen, .shelf, .listen, .artists][turn % 4]
+                case "tags": section = even ? .tags : .shelf
+                case "listen": section = [SidebarItem.listen, .shelf, .listen, .artists][turn % 4]
                 case "artist": artist = artists[even ? 1 : artists.count / 2].id
                 case "list": viewMode = even ? .list : .shelf
                 default: viewMode = even ? .grid : .shelf
