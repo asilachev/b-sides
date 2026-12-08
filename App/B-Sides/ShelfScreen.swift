@@ -435,11 +435,6 @@ struct ShelfScreen: View {
                 .offset(y: h / 2 + 9.5)
         }
         .frame(width: width, height: height)
-        #if os(macOS)
-        .overlay(alignment: .topLeading) {
-            hoverTip(geometry: geometry, position: position, width: width, height: height)
-        }
-        #endif
         .contentShape(Rectangle())
         .gesture(
             DragGesture(minimumDistance: 0)
@@ -507,11 +502,33 @@ struct ShelfScreen: View {
         .accessibilityElement()
         .accessibilityLabel("Shelf")
         .accessibilityValue(accessibilityValue(at: position))
+        // For the Mac's UI tests (#71), which click, hover and scroll on it.
+        .accessibilityIdentifier("shelf")
         .accessibilityAdjustableAction { direction in
             let index = ShelfScroll.index(of: position, count: albums.count)
             let next = direction == .increment ? index + 1 : index - 1
             scroll.mode = .resting(Double(min(max(next, 0), max(albums.count - 1, 0))))
         }
+        #if os(macOS) && DEBUG
+        // The middle album as text the UI tests can read (#71): XCUITest sees the shelf's
+        // accessibility value as empty on the Mac. Only under `-BSidesUITesting YES`.
+        .overlay(alignment: .bottomLeading) {
+            if UserDefaults.standard.bool(forKey: "BSidesUITesting") {
+                Text(accessibilityValue(at: position))
+                    .font(.system(size: 1))
+                    .foregroundStyle(.clear)
+                    .accessibilityIdentifier("shelf.middle")
+                    .allowsHitTesting(false)
+            }
+        }
+        #endif
+        #if os(macOS)
+        // Outside the shelf's accessibility element, so the tip reads as its own text, for
+        // VoiceOver and the UI tests (#71); it takes no clicks either way.
+        .overlay(alignment: .topLeading) {
+            hoverTip(geometry: geometry, position: position, width: width, height: height)
+        }
+        #endif
     }
 
     #if os(macOS)
