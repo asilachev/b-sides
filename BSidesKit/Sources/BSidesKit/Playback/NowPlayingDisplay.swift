@@ -66,14 +66,15 @@ public struct PlaybackTimes: Hashable, Sendable {
     }
 }
 
-/// The queue as the Mac's Now Playing lists it (frame `Mac · Shelf` → Inspector Queue, #70, #98;
-/// docs/design.md → The queue): first what the user queued ("YOUR QUEUE"), in the order it will
-/// play, then the whole album or list the music comes from, every track in its order, with the
-/// ones already played, the current one and the ones to come told apart. The owner didn't like
-/// the played tracks disappearing: "Shall display full album" (#98).
-public struct QueueDisplay: Hashable, Sendable {
+/// The songs the Mac's Now Playing lists (frame `Mac · Shelf` → Inspector Queue, #70, #98, #193):
+/// the whole album or list the music comes from, every track in its order, with the ones already
+/// played, the current one and the ones to come told apart. The owner didn't like the played
+/// tracks disappearing: "Shall display full album" (#98). What the user queued isn't listed: "no
+/// queue, just songs of current album" (#193). The queue's up next still plays as before
+/// (`PlayQueue`); only its display went.
+public struct NowPlayingList: Hashable, Sendable {
     public struct Row: Identifiable, Hashable, Sendable {
-        /// Where a source row stands against the current track.
+        /// Where a row stands against the current track.
         public enum State: Hashable, Sendable {
             /// Already played, or skipped past: shown dimmed.
             case played
@@ -87,12 +88,11 @@ public struct QueueDisplay: Hashable, Sendable {
         public let id: UUID
         /// The track's rating key.
         public let item: String
-        /// Where the entry sits in the source, from 1; `nil` in up next.
-        public let position: Int?
-        /// Up next rows are always `upcoming`.
+        /// Where the entry sits in the source, from 1.
+        public let position: Int
         public let state: State
 
-        public init(id: UUID, item: String, position: Int?, state: State = .upcoming) {
+        public init(id: UUID, item: String, position: Int, state: State = .upcoming) {
             self.id = id
             self.item = item
             self.position = position
@@ -102,22 +102,18 @@ public struct QueueDisplay: Hashable, Sendable {
         /// The number the row shows, "03": the track's number on its album when the library
         /// knows it, else its place in the source.
         public func number(trackNumber: Int?) -> String {
-            guard let value = trackNumber ?? position else { return "" }
-            return String(format: "%02d", value)
+            String(format: "%02d", trackNumber ?? position)
         }
     }
 
-    /// What the user queued, in the order it plays.
-    public let upNext: [Row]
     /// Every entry of the source, in its order (#98). While a queued track plays, the source
     /// track that played before it counts as played, and none is current.
-    public let album: [Row]
+    public let rows: [Row]
 
     public init(_ queue: PlayQueue<String>) {
-        upNext = queue.upNext.map { Row(id: $0.id, item: $0.item, position: nil) }
         let current = queue.current?.id
         let playedUpTo = queue.sourceIndex
-        album = queue.source.enumerated().map { index, entry in
+        rows = queue.source.enumerated().map { index, entry in
             let state: Row.State =
                 if entry.id == current {
                     .current
@@ -130,18 +126,15 @@ public struct QueueDisplay: Hashable, Sendable {
         }
     }
 
-    /// The source's entries after the current one, in the order they play after up next.
-    public var rest: [Row] { album.filter { $0.state == .upcoming } }
+    /// The source's entries after the current one, in the order they play: the rows a drag can
+    /// reorder (#81).
+    public var rest: [Row] { rows.filter { $0.state == .upcoming } }
 
-    /// The current track's row in the album, to keep it in view; `nil` while a queued track
-    /// plays.
-    public var current: Row? { album.first { $0.state == .current } }
-
-    /// Nothing plays after the current track.
-    public var isEmpty: Bool { upNext.isEmpty && rest.isEmpty }
+    /// The current track's row, to keep it in view; `nil` while a queued track plays.
+    public var current: Row? { rows.first { $0.state == .current } }
 
     /// Every row's track, for loading their titles.
-    public var items: [String] { (upNext + album).map(\.item) }
+    public var items: [String] { rows.map(\.item) }
 }
 
 /// Which pane the Mac's inspector shows (frame `Mac · Shelf` → Inspector, #70): Now Playing

@@ -24,7 +24,7 @@ final class AppPlayback {
 
     private let nowPlaying: NowPlaying
     private let path = NWPathMonitor()
-    /// The tracks the app listed, so the Mac's Up Next can show their titles (#70).
+    /// The tracks the app listed, so the Mac's Now Playing list can show their titles (#70, #193).
     let catalog = TrackCatalog()
     /// Where the seekprint's levels come from: the demo's made-up ones, or the chosen server's
     /// loudness analysis, kept in Caches (#79). `nil` before a library opens.
