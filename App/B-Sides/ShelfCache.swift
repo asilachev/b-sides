@@ -59,6 +59,7 @@ final class ShelfCache {
     /// Arranges `albums` in the orders not arranged yet, off the main actor, so the first click
     /// on another sort finds it ready too (#149).
     func prepare(_ albums: [Album]) async {
+        open(albums)
         let missing = AlbumOrder.allCases.filter { order in
             !entries.contains { $0.order == order && Self.isSame($0.source, albums) }
         }
@@ -70,6 +71,19 @@ final class ShelfCache {
             add(Entry(source: albums, order: order, shelf: shelf), asOldest: true)
         }
     }
+
+    /// Notes the library on the shelf. A new one, such as the same library loaded again or
+    /// another server's, lets go of the last one's shelves and parts, which nothing shows any
+    /// more, so they don't hold on to its memory.
+    func open(_ library: [Album]) {
+        guard !Self.isSame(self.library, library) else { return }
+        self.library = library
+        entries.removeAll { !Self.isSame($0.source, library) }
+        parts = [:]
+        partsSource = []
+    }
+
+    private var library: [Album] = []
 
     @concurrent
     nonisolated private static func arrange(_ albums: [Album], in orders: [AlbumOrder]) async -> [Shelf] {
