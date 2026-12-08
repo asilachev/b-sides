@@ -33,6 +33,9 @@ final class ShelfSelection {
     /// A key from the menus for the shelf: roll a record either way, or play the middle album
     /// (#96). The shelf acts and clears it.
     var key: Key?
+    /// Whether the middle album's card is open over the shelf (#151): Space opens and closes it,
+    /// as Space does Quick Look in Finder, and it follows the shelf as ← and → roll it.
+    var showsCard = false
     /// Counts the requests to give the shelf the keyboard focus, as when the search field is
     /// done with: Return there hands the keys back to the shelf (#96).
     var focusRequests = 0

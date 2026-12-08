@@ -6,7 +6,8 @@ import SwiftUI
 /// display face, then the artist and year, and what the user can do with it, on the ink colour.
 struct ShelfHoverTip: View {
     let album: ShelfAlbum
-    /// The middle album plays with Space; another one comes to the middle with a click.
+    /// The middle album plays with Return and opens its card with Space (#151); another one
+    /// comes to the middle with a click.
     let isMiddle: Bool
 
     var body: some View {
@@ -31,7 +32,7 @@ struct ShelfHoverTip: View {
     private var meta: String {
         var parts = [album.artist.uppercased()]
         if let year = album.year { parts.append(String(year)) }
-        parts.append(isMiddle ? "SPACE TO PLAY" : "CLICK TO SELECT")
+        parts.append(isMiddle ? "RETURN TO PLAY" : "CLICK TO SELECT")
         return parts.joined(separator: " · ")
     }
 }

@@ -26,6 +26,14 @@ extension AppPlayback {
         }
     }
 
+    /// The album card's Shuffle (#151): shuffle on, then the album from one of `tracks` at
+    /// random, the rest in a shuffled order (`PlayQueue.play`). Shuffle stays on afterwards, as
+    /// the Music app's Shuffle button leaves it.
+    func shuffle(album id: String, tracks: [String], from model: ConnectModel) async {
+        await player.setShuffle(true)
+        await play(album: id, from: model, startingAt: tracks.randomElement())
+    }
+
     func next() async { await player.next() }
 
     // MARK: Volume (#70)

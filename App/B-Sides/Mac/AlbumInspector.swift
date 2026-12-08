@@ -34,15 +34,7 @@ private struct AlbumDetails: View {
     let covers: CoverStore
 
     @Environment(\.playback) private var playback
-    @State private var tracks: TrackList = .loading
-
-    enum TrackList: Equatable {
-        case loading
-        /// `offline`: the server couldn't be reached, so these are the library cache's (#69).
-        case loaded([Track], offline: Bool)
-        /// The server couldn't be reached and the cache has no tracks for the album yet.
-        case notCached
-    }
+    @State private var tracks: AlbumTrackList = .loading
 
     private let coverSize = 300.0
 
@@ -94,7 +86,7 @@ private struct AlbumDetails: View {
             // Rolling past albums shouldn't ask the server for each one's tracks.
             try? await Task.sleep(for: .milliseconds(200))
             guard !Task.isCancelled else { return }
-            await loadTracks()
+            await AlbumTrackList.load(album: album.id, model: model) { tracks = $0 }
         }
     }
 
@@ -157,22 +149,38 @@ private struct AlbumDetails: View {
         Task { await playback.play(album: album.id, from: model, startingAt: track) }
     }
 
+}
+
+/// An album's tracks as the inspector's Album pane and the album card list them (#22, #151).
+enum AlbumTrackList: Equatable {
+    case loading
+    /// `offline`: the server couldn't be reached, so these are the library cache's (#69).
+    case loaded([Track], offline: Bool)
+    /// The server couldn't be reached and the cache has no tracks for the album yet.
+    case notCached
+
+    var tracks: [Track] {
+        if case .loaded(let list, _) = self { list } else { [] }
+    }
+
     /// The cached tracks straight away, then the server's (#69). Offline, the cached ones stay,
-    /// marked as such.
-    private func loadTracks() async {
-        if let cached = await model.cachedTracks(album: album.id) {
-            tracks = .loaded(cached, offline: false)
+    /// marked as such. Stops when its task is cancelled, as when the album changes.
+    static func load(album: String, model: ConnectModel, update: (AlbumTrackList) -> Void) async {
+        var shown = AlbumTrackList.loading
+        if let cached = await model.cachedTracks(album: album) {
+            shown = .loaded(cached, offline: false)
+            update(shown)
         }
         do {
-            let listed = try await model.tracks(album: album.id)
+            let listed = try await model.tracks(album: album)
             guard !Task.isCancelled else { return }
-            tracks = .loaded(listed.tracks, offline: listed.isOffline)
+            update(.loaded(listed.tracks, offline: listed.isOffline))
         } catch {
             guard !Task.isCancelled else { return }
-            if case .loaded(let cached, _) = tracks {
-                tracks = .loaded(cached, offline: true)
+            if case .loaded(let cached, _) = shown {
+                update(.loaded(cached, offline: true))
             } else {
-                tracks = .notCached
+                update(.notCached)
             }
         }
     }

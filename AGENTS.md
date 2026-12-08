@@ -175,6 +175,8 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   build, with `-BSidesDemoCopies 84`, walks the window's switches and logs each one's time under
   category `bench` (`MacSwitchBench`); `-BSidesSwitchRepeat sort|place|listen|artist|list|view`
   repeats one, for a profile.
+  Space on the shelf opens `AlbumCard` over the main area (#151); `-BSidesAlbumCard YES` opens
+  it at launch and `-BSidesRenderAlbumCard <folder>` draws it offscreen into PNGs, then quits.
   `App/B-Sides/Statistics/` holds the Statistics screen (#130), drawn with Swift Charts,
   and `AppHistory`, which wires the recorder, the history and the sync; `App/B-Sides/LastFM/`
   holds `AppLastFM` with its Settings section (#129). `App/Config.xcconfig` is the target's
