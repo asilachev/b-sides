@@ -127,9 +127,10 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
     cover, title, artist, year, genre, label, a Play button and its tracks; a click on a track
     plays the album from it, and the playing track shows a speaker.
   - The caption and the Play button under the shelf hide while the inspector shows the album.
-  - Not built yet, though the frame draws them: the format badge, the rating, shuffle and
-    repeat, the seekprint (a waveform for a scrubber) and the Lyrics and About tabs; Up Next
-    shows without tabs until there's a second one.
+  - Not built yet, though the frame draws them: shuffle and repeat (#77), the format badge and
+    the rating (#78), the seekprint, a waveform for a scrubber (#79), and the Lyrics and About
+    tabs (#80); Up Next shows without tabs until there's a second one, and can't be dragged to
+    reorder yet (#81). The frame doesn't draw the Album pane or the switch (#82).
 - **The toolbar** has the small transport from #43 (what plays, back, play or pause, next) only
   while the inspector is hidden or shows the album, so the window always has one transport and
   never two (#70).

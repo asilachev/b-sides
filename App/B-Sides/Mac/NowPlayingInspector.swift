@@ -7,8 +7,9 @@ import os
 /// cover, the track and its artist, a scrubber with elapsed and remaining time that seeks, the
 /// transport, the volume, and Up Next (docs/design.md → The queue).
 ///
-/// The frame's format badge, rating, shuffle, repeat, the seekprint and the Lyrics and About
-/// tabs wait for their own issues; the queue shows without tabs until there's a second one.
+/// The frame's shuffle and repeat (#77), format badge and rating (#78), seekprint (#79) and the
+/// Lyrics and About tabs (#80) come with their own issues; the queue shows without tabs until
+/// there's a second one.
 struct NowPlayingInspector: View {
     let model: ConnectModel
     let playback: AppPlayback
