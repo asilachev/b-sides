@@ -9,7 +9,9 @@ import XCTest
 /// Mode, which GitHub's runner has and a personal Mac asks a password for; CI runs them in the
 /// `ui-tests` job.
 ///
-/// They read the shelf through its accessibility value, "title, artist" of the middle album.
+/// They find the shelf by its identifier `shelf` and read the middle album, "title, artist",
+/// from the text `shelf.middle` that a debug run shows under `-BSidesUITesting YES`: XCUITest
+/// reads the shelf's own accessibility value as empty on the Mac.
 final class MacInputUITests: XCTestCase {
     /// Long enough for a roll to land (`ShelfJump` takes at most 0.7 s) on a slow runner.
     private let timeout: TimeInterval = 10
@@ -23,12 +25,11 @@ final class MacInputUITests: XCTestCase {
     @MainActor
     func testArrowKeysRollTheShelfARecord() throws {
         let app = try launch()
-        let shelf = self.shelf(app)
-        let start = try middle(of: shelf)
+        let start = try middle(app)
         app.typeKey(.rightArrow, modifierFlags: [])
-        let next = try waitForChange(of: shelf, from: start)
+        let next = try waitForChange(app, from: start)
         app.typeKey(.leftArrow, modifierFlags: [])
-        try waitFor(shelf, toShow: start)
+        try waitFor(app, toShow: start)
         XCTAssertNotEqual(next, start)
     }
 
@@ -36,52 +37,61 @@ final class MacInputUITests: XCTestCase {
     func testTheWheelRollsTheShelf() throws {
         let app = try launch()
         let shelf = self.shelf(app)
-        let start = try middle(of: shelf)
+        // Off the first record, so the wheel can roll either way.
+        let first = try middle(app)
+        app.typeKey(.rightArrow, modifierFlags: [])
+        app.typeKey(.rightArrow, modifierFlags: [])
+        let start = try waitForChange(app, from: first)
+        try waitFor(app, toSettle: start)
+        let settled = try middle(app)
         shelf.scroll(byDeltaX: 0, deltaY: -3)
-        let rolled = try waitForChange(of: shelf, from: start)
+        let rolled = try waitForChange(app, from: settled)
+        try waitFor(app, toSettle: rolled)
+        let there = try middle(app)
         shelf.scroll(byDeltaX: 0, deltaY: 3)
-        _ = try waitForChange(of: shelf, from: rolled)
+        _ = try waitForChange(app, from: there)
     }
 
     @MainActor
     func testADragRollsTheShelf() throws {
         let app = try launch()
         let shelf = self.shelf(app)
-        let start = try middle(of: shelf)
+        let start = try middle(app)
         let from = shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5))
         let to = shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
         from.press(forDuration: 0.1, thenDragTo: to)
-        _ = try waitForChange(of: shelf, from: start)
+        _ = try waitForChange(app, from: start)
     }
 
     @MainActor
     func testAClickOnAnotherRecordRollsItToTheMiddle() throws {
         let app = try launch()
         let shelf = self.shelf(app)
-        let start = try middle(of: shelf)
+        let start = try middle(app)
         shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).click()
-        _ = try waitForChange(of: shelf, from: start)
+        _ = try waitForChange(app, from: start)
     }
 
     @MainActor
     func testHoverShowsTheAlbumInATip() throws {
         let app = try launch()
         let shelf = self.shelf(app)
-        let middleAlbum = try middle(of: shelf)
+        let middleAlbum = try middle(app)
         let tip = app.descendants(matching: .any)["shelf.hoverTip"]
 
         // The middle record: its title, and Space to play it.
         shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).hover()
         XCTAssertTrue(tip.waitForExistence(timeout: timeout), "No hover tip over the middle record")
         let title = String(middleAlbum.split(separator: ",").first ?? "")
-        XCTAssertTrue(tip.label.contains(title), "Tip “\(tip.label)” doesn't name “\(title)”")
-        XCTAssertTrue(tip.label.contains("SPACE TO PLAY"), "Tip: \(tip.label)")
+        XCTAssertTrue(
+            wait { text(of: tip).contains(title) && text(of: tip).contains("SPACE TO PLAY") },
+            "Tip “\(text(of: tip))” over the middle record doesn't name “\(title)” and Space")
 
         // Another record: a click selects it.
         shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).hover()
         XCTAssertTrue(
-            wait { tip.exists && tip.label.contains("CLICK TO SELECT") },
-            "Tip over another record: \(tip.exists ? tip.label : "none")")
+            wait { tip.exists && text(of: tip).contains("CLICK TO SELECT") },
+            "Tip over another record: \(tip.exists ? text(of: tip) : "none")")
     }
 
     // MARK: Playing
@@ -106,16 +116,16 @@ final class MacInputUITests: XCTestCase {
     func testCommandLGoesBackToTheCurrentSong() throws {
         let app = try launch()
         let shelf = self.shelf(app)
-        let playing = try middle(of: shelf)
+        let playing = try middle(app)
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(app.menuBars.menuItems["Pause"].waitForExistence(timeout: timeout))
         // Away from the playing album, then back with ⌘L.
         shelf.click()
         app.typeKey(.rightArrow, modifierFlags: [])
         app.typeKey(.rightArrow, modifierFlags: [])
-        _ = try waitForChange(of: shelf, from: playing)
+        _ = try waitForChange(app, from: playing)
         app.typeKey("l", modifierFlags: .command)
-        try waitFor(shelf, toShow: playing)
+        try waitFor(app, toShow: playing)
     }
 
     // MARK: Search
@@ -210,12 +220,16 @@ final class MacInputUITests: XCTestCase {
             "-BSidesIsolatedData", folder.path(percentEncoded: false),
             "-BSidesLaunch", "demo",
             "-ApplePersistenceIgnoreState", "YES",
-            // A known size, so the shelf shows several records either side of the middle.
-            "-BSidesWindowSize", "1280x800",
+            // Shows the middle album as text for `middle(_:)`.
+            "-BSidesUITesting", "YES",
+            // Inside the runner's 1024×768 screen, so the inspector is on it too.
+            "-BSidesWindowSize", "1000x680",
         ]
         app.launch()
         XCTAssertTrue(shelf(app).waitForExistence(timeout: 30), "The shelf never showed")
-        XCTAssertTrue(wait { (shelf(app).value as? String).map { $0 != "Empty" } ?? false }, "The demo never loaded")
+        XCTAssertTrue(
+            wait { (try? middle(app)).map { !$0.isEmpty && $0 != "Empty" } ?? false },
+            "The demo never loaded: \(app.debugDescription)")
         return app
     }
 
@@ -224,30 +238,58 @@ final class MacInputUITests: XCTestCase {
         app.descendants(matching: .any)["shelf"].firstMatch
     }
 
-    /// The middle album, "title, artist".
+    /// The middle album, "title, artist", from the text the shelf shows under `-BSidesUITesting`.
     @MainActor
-    private func middle(of shelf: XCUIElement) throws -> String {
-        try XCTUnwrap(shelf.value as? String)
+    private func middle(_ app: XCUIApplication) throws -> String {
+        let element = app.descendants(matching: .any)["shelf.middle"].firstMatch
+        guard element.exists else { throw MiddleUnknown() }
+        return text(of: element)
     }
+
+    private struct MiddleUnknown: Error {}
 
     @MainActor
     @discardableResult
-    private func waitForChange(of shelf: XCUIElement, from old: String) throws -> String {
-        XCTAssertTrue(wait { (shelf.value as? String) != old }, "The shelf stayed on \(old)")
-        return try middle(of: shelf)
+    private func waitForChange(_ app: XCUIApplication, from old: String) throws -> String {
+        XCTAssertTrue(wait { (try? middle(app)) != old }, "The shelf stayed on \(old)")
+        return try middle(app)
     }
 
     @MainActor
-    private func waitFor(_ shelf: XCUIElement, toShow album: String) throws {
+    private func waitFor(_ app: XCUIApplication, toShow album: String) throws {
         XCTAssertTrue(
-            wait { (shelf.value as? String) == album },
-            "The shelf shows \(shelf.value as? String ?? "nothing"), not \(album)")
+            wait { (try? middle(app)) == album },
+            "The shelf shows \((try? middle(app)) ?? "nothing"), not \(album)")
+    }
+
+    /// Waits until the middle album stops changing for a moment: a roll has landed.
+    @MainActor
+    private func waitFor(_ app: XCUIApplication, toSettle _: String) throws {
+        var last = try middle(app)
+        var steady = 0
+        XCTAssertTrue(
+            wait {
+                let now = (try? middle(app)) ?? ""
+                steady = now == last ? steady + 1 : 0
+                last = now
+                return steady >= 10
+            }, "The shelf never came to rest")
+    }
+
+    /// An element's words: its label and value, and its texts' when it holds some.
+    @MainActor
+    private func text(of element: XCUIElement) -> String {
+        var parts = [element.label, element.value as? String ?? ""]
+        for index in 0..<element.staticTexts.count {
+            let text = element.staticTexts.element(boundBy: index)
+            parts += [text.label, text.value as? String ?? ""]
+        }
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// Presses ⌘ and `key`, types `text`, and waits for the shelf to roll to an album by it.
     @MainActor
     private func search(_ app: XCUIApplication, with key: String, for text: String) throws {
-        let shelf = self.shelf(app)
         app.typeKey(key, modifierFlags: .command)
         let field = app.searchFields.firstMatch
         XCTAssertTrue(
@@ -255,8 +297,8 @@ final class MacInputUITests: XCTestCase {
             "⌘\(key.uppercased()) didn't focus the search field")
         app.typeText(text)
         XCTAssertTrue(
-            wait { (shelf.value as? String)?.lowercased().contains(text) ?? false },
-            "Searching “\(text)” left the shelf on \(shelf.value as? String ?? "nothing")")
+            wait { (try? middle(app))?.lowercased().contains(text) ?? false },
+            "Searching “\(text)” left the shelf on \((try? middle(app)) ?? "nothing")")
     }
 
     /// Polls `condition` until it holds or the timeout passes.

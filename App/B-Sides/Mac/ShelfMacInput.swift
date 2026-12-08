@@ -24,7 +24,7 @@ struct ShelfHoverTip: View {
         .padding(.vertical, 8)
         .background(Palette.ink, in: .rect(cornerRadius: 10))
         .shadow(color: .black.opacity(0.18), radius: 8, y: 6)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("shelf.hoverTip")
     }
 
