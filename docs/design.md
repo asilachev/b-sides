@@ -12,7 +12,7 @@ Design).
 | 00 · Research | The design research and the principles |
 | 01 · Look & feel | Palette, type, the shelf's anatomy (at rest and swipe; sorted by colour), Liquid Glass rules, components |
 | 02 · iPhone | 01 Listen, 02 Shelf, 03 Shelf · landscape, 04 Album, 05 Now Playing, 06 Up Next, 07 Lyrics · dark, 08 Artist, 09 Search · browse |
-| 03 · Mac | Mac · Shelf: sidebar, the shelf with a hover tip, the album grid, the inspector as Now Playing; Mac · Shelf · Album pane: the inspector's Album pane and the sidebar's now-playing strip; Mac · Mini Player playing, with nothing playing, and on hover with Go to Current Song |
+| 03 · Mac | Mac · Shelf: sidebar, the shelf with a hover tip, the album grid, the inspector as Now Playing; Mac · Shelf · Album pane: the inspector's Album pane and the sidebar's now-playing strip; Mac · Mini Player playing, with nothing playing, and on hover with Go to Current Song; Mac · Album card (#151): Space's card over the shelf |
 
 The frames aren't numbered `N.M · Title` yet, and some states aren't drawn: sign-in, offline,
 empty, loading and error states, settings and CarPlay (#4). Each changed frame's name cites its
@@ -317,20 +317,33 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   replaces the toolbar's transport (#43), so the window always has one transport and never two
   (#70).
 - **Hover:** the album under the pointer shows in a tip 18 pt right of and 14 pt below it, on the
-  ink colour: the title in the display face, then artist, year and "SPACE TO PLAY" for the
-  middle record, "CLICK TO SELECT" for the others. A record covers its spine and the part of its
+  ink colour: the title in the display face, then artist, year and "RETURN TO PLAY" for the
+  middle record (#151), "CLICK TO SELECT" for the others. A record covers its spine and the part of its
   cover that shows, all of it for the middle record; where two overlap, the one nearer the middle
   wins.
 - **A click** on a record that isn't in the middle rolls it there; a drag rolls the shelf as a
   finger does.
+- **The album card** (#151; frame `Mac · Album card (#151)`): Space on the focused shelf or grid
+  opens the middle album's card over the main area, as Space opens Quick Look in Finder. A white
+  card with an 18 pt corner and a soft shadow on a light scrim, as large as the area allows up to
+  820 × 520 pt: the cover as tall as the card's inside on the left; on the right a mono kicker
+  ("ALBUM · 2 DISCS · 14 TRACKS · 1 HR 12 MIN"), the title in the display face at 36 pt, the
+  artist in grey mono capitals, then year, genre, label and format ("1980 · ELECTRONIC ·
+  TIDEWATER SOUND · MP3 320 KBPS", `AlbumCardFacts`); Play (an ink capsule), Shuffle (a grey
+  capsule) and the download button; a heavy ink rule; then every track, by disc when there are
+  several, the playing one marked with a speaker in ink on a grey well. A click on a track plays
+  from it. Space or Esc closes it, as does the close button or a click on the scrim; ← and →
+  roll the shelf under it and the card follows; Return plays the album. It's content, so it's
+  solid, not Liquid Glass, and it closes when the sidebar goes elsewhere or ⌘K opens the search.
 - **Keys** (#96; `MacCommand` in `BSidesKit`): one scheme, modelled on the Mac's Music app and
   Apple's HIG (docs/research.md → Mac shortcuts), and every shortcut is in a menu:
 
   | Keys | Command | Menu |
   | --- | --- | --- |
   | ← → | Previous Album, Next Album: roll the shelf a record, with the A–Z bar's roll (`ShelfJump`); pressed again before it lands, one further | Controls |
-  | Return | Play Album: plays the middle album from its first track | Controls |
-  | Space | Play or Pause; with nothing loaded, plays the middle album | Controls |
+  | Return | Play Album: plays the middle album from its first track, wherever the focus is while a shelf shows (#151) | Controls |
+  | Space | On the focused shelf or grid, or with the card open: Show or Hide Album Card (#151) | Controls |
+  | Space | Elsewhere: Play or Pause; with nothing loaded, plays the middle album | Controls |
   | ⌘← ⌘→ | Previous, Next track | Controls |
   | ⌥⌘← ⌥⌘→ | Back 10 Seconds, Forward 10 Seconds | Controls |
   | ⌘↑ ⌘↓ | Volume Up, Volume Down, a tenth a step | Controls |
@@ -354,8 +367,14 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 
   The pattern: plain keys act on the shelf, ⌘ with an arrow controls playback, ⌘ with a letter
   goes somewhere, ⌘ with a digit picks the view, and ⌥⌘ with a letter opens and closes a pane.
-  In the grid, ←, → and Return act as on the shelf; in the list the table keeps its own arrows and
-  Return, so the menu's ←, → and Return stand aside there. The mini player keeps ⇧⌘M, the
+  In the grid, ←, → and Space act as on the shelf; in the list the table keeps its own arrows, so
+  the menu's ← and → stand aside there, and Return plays the selected row either way.
+
+  **Space is shared** (#151), as in Finder, where it opens Quick Look on the selection: the
+  focused shelf, or an open card, gives it to Show or Hide Album Card, and everywhere else it's
+  Play or Pause. Both stay in the Controls menu; the menu moves the Space shortcut to whichever
+  holds it (`MacCommand.shortcut(in:)`), so Play or Pause is still a click away with the shelf
+  focused, and no two items ever hold the same key at once. The mini player keeps ⇧⌘M, the
   Music app's other shortcut for it, because the HIG gives ⌥⌘M to Minimize All. No shortcut
   uses Control, which the HIG keeps for the system, so the system's ⌃⌘S and ⌃⌘I sidebar and
   inspector items are left out. The inspector's tabs (#80) have no keys yet: the Music app's
@@ -363,9 +382,12 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 
   **While the search field is typed in,** every plain key and every arrow shortcut stands aside
   (the menu item is disabled), so the keys type and move the caret; ⌘K, ⌘F, ⌘L and the panes still
-  work. Return in the field hands the keys back to the shelf. **←, → and Return act on the shelf
-  only while it has the focus,** so a focused seekprint keeps its arrows; a click or a drag on the
-  shelf gives it the focus, and so does the window opening.
+  work. Return in the field hands the keys back to the shelf. **← and → act on the shelf only
+  while it has the focus or its card is open,** so a focused seekprint keeps its arrows; a click
+  or a drag on the shelf gives it the focus, and so does the window opening. **Return plays the
+  middle album whenever a shelf shows** (the Shelf, an artist's or a genre's, as shelf, grid or
+  list), wherever the focus is: until #151 it needed the shelf focused too, so after a click in
+  the sidebar or an artist list it went nowhere, the likeliest reason the owner found it didn't play.
 - **Find:** ⌘K or ⌘F goes to the search field at the top of the sidebar, which rolls the shelf to the
   best match as you type (artist prefix, then title prefix, then a word, then anywhere; case and
   accents ignored), showing the shelf if the sidebar was elsewhere. The full search is #21.

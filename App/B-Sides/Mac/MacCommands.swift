@@ -37,6 +37,7 @@ struct MacCommands: Commands {
         CommandMenu("Controls") {
             item(.playPause)
             item(.playAlbum)
+            item(.albumCard)
             Divider()
             item(.nextAlbum)
             item(.previousAlbum)
@@ -71,10 +72,11 @@ struct MacCommands: Commands {
     }
 
     /// The command's menu item: its title, its shortcut, and enabled only when it may act, so
-    /// its key otherwise goes to whatever has focus, such as the search field.
+    /// its key otherwise goes to whatever has focus, such as the search field. Space moves
+    /// between Play/Pause and the album card with the focus (`MacCommand.shortcut(in:)`, #151).
     private func item(_ command: MacCommand) -> some View {
         Button(command.title(in: context)) { perform(command) }
-            .keyboardShortcut(command.shortcut.swiftUI)
+            .keyboardShortcut(command.shortcut(in: context)?.swiftUI)
             .disabled(!command.isEnabled(in: context))
     }
 
@@ -97,6 +99,8 @@ struct MacCommands: Commands {
             hasLibraryWindow: window != nil,
             isTyping: window?.isSearchFocused ?? false,
             isShelfFocused: window?.isShelfFocused ?? false,
+            showsShelf: window?.showsShelf ?? false,
+            showsAlbumCard: window?.showsAlbumCard ?? false,
             albumCount: window?.albumCount ?? 0,
             hasTrack: playback.hasTrack,
             isPlaying: playback.isPlaying,
@@ -121,6 +125,7 @@ struct MacCommands: Commands {
                 Task { await playback.player.togglePlayPause() }
             }
         case .playAlbum: window?.press(.play)
+        case .albumCard: window?.toggleAlbumCard()
         case .nextAlbum: window?.press(.roll(1))
         case .previousAlbum: window?.press(.roll(-1))
         case .nextTrack: Task { await playback.next() }

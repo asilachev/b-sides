@@ -4,8 +4,9 @@ import Foundation
 ///
 /// Modelled on the Mac's own Music app and Apple's Human Interface Guidelines (docs/research.md →
 /// Mac shortcuts):
-/// - plain keys act on the shelf: ← and → roll it, Return plays the middle album, Space plays or
-///   pauses;
+/// - plain keys act on the shelf: ← and → roll it, Return plays the middle album, Space opens
+///   the middle album's card, as Space opens Quick Look in Finder, and plays or pauses wherever
+///   else the focus is (#151);
 /// - ⌘ with an arrow controls playback: ⌘← and ⌘→ the track, ⌘↑ and ⌘↓ the volume, and ⌥⌘← and
 ///   ⌥⌘→ move within the track, as in Music;
 /// - ⌘ with a letter goes somewhere: ⌘K to the sidebar's search field, as the frame `Mac · Shelf`
@@ -21,7 +22,7 @@ import Foundation
 /// a command that stands aside leaves its key to whatever has focus, such as the search field.
 public enum MacCommand: String, CaseIterable, Sendable {
     // The shelf: plain keys.
-    case previousAlbum, nextAlbum, playAlbum, playPause
+    case previousAlbum, nextAlbum, playAlbum, albumCard, playPause
     // Playback: ⌘ with an arrow.
     case previousTrack, nextTrack, skipBack, skipForward, volumeUp, volumeDown
     // Going somewhere: ⌘ with a letter.
@@ -65,7 +66,7 @@ public enum MacCommand: String, CaseIterable, Sendable {
 
     public var family: Family {
         switch self {
-        case .previousAlbum, .nextAlbum, .playAlbum, .playPause: .shelf
+        case .previousAlbum, .nextAlbum, .playAlbum, .albumCard, .playPause: .shelf
         case .previousTrack, .nextTrack, .skipBack, .skipForward, .volumeUp, .volumeDown: .playback
         case .search, .find, .goToCurrentSong: .goTo
         case .toggleSidebar, .toggleInspector, .miniPlayer: .panes
@@ -78,6 +79,9 @@ public enum MacCommand: String, CaseIterable, Sendable {
         case .previousAlbum: MacShortcut(.left)
         case .nextAlbum: MacShortcut(.right)
         case .playAlbum: MacShortcut(.return)
+        // Space is the album card's on the focused shelf and Play/Pause's everywhere else:
+        // `shortcut(in:)` gives it to one of them at a time (#151).
+        case .albumCard: MacShortcut(.space)
         case .playPause: MacShortcut(.space)
         case .previousTrack: MacShortcut(.left, [.command])
         case .nextTrack: MacShortcut(.right, [.command])
@@ -97,6 +101,23 @@ public enum MacCommand: String, CaseIterable, Sendable {
         }
     }
 
+    /// The shortcut the command's menu item holds now, or `nil` while it leaves its key to
+    /// another command: Space opens the album card while the shelf has the focus or the card
+    /// shows, and plays or pauses otherwise (#151). Both stay in the Controls menu.
+    public func shortcut(in context: MacCommandContext) -> MacShortcut? {
+        switch self {
+        case .albumCard: Self.cardHoldsSpace(in: context) ? shortcut : nil
+        case .playPause: Self.cardHoldsSpace(in: context) ? nil : shortcut
+        default: shortcut
+        }
+    }
+
+    /// Whether Space goes to the album card: on the focused shelf, as Space opens Quick Look on
+    /// Finder's selection, and while the card shows, to close it.
+    static func cardHoldsSpace(in context: MacCommandContext) -> Bool {
+        !context.isTyping && (context.showsAlbumCard || (context.isShelfFocused && context.albumCount > 0))
+    }
+
     public var menu: Menu {
         switch self {
         case .search, .find: .edit
@@ -112,6 +133,7 @@ public enum MacCommand: String, CaseIterable, Sendable {
         case .previousAlbum: "Previous Album"
         case .nextAlbum: "Next Album"
         case .playAlbum: "Play Album"
+        case .albumCard: context.showsAlbumCard ? "Hide Album Card" : "Show Album Card"
         case .playPause: context.isPlaying ? "Pause" : "Play"
         case .previousTrack: "Previous"
         case .nextTrack: "Next"
@@ -137,15 +159,20 @@ public enum MacCommand: String, CaseIterable, Sendable {
     /// - Plain keys and arrows stand aside while the search field is typed in: there they type,
     ///   and move or select in the text (⌘← and ⌘→ to the line's ends, ⌘↑ and ⌘↓ to the
     ///   text's, ⌥⌘ with an arrow through it).
-    /// - ←, → and Return act on the shelf only while it has the keyboard focus, so a focused
-    ///   seekprint or list keeps its arrows.
+    /// - ← and → act on the shelf only while it has the keyboard focus or its album card shows,
+    ///   so a focused seekprint or list keeps its arrows.
+    /// - Return plays the middle album whenever a shelf, its grid or its list shows, wherever the
+    ///   focus is: a click in the sidebar or an artist list used to leave Return with nowhere to
+    ///   go (#151).
     public func isEnabled(in context: MacCommandContext) -> Bool {
         let typingSafe = !context.isTyping
         switch self {
         case .previousAlbum, .nextAlbum:
-            return typingSafe && context.isShelfFocused && context.albumCount > 1
+            return typingSafe && (context.isShelfFocused || context.showsAlbumCard) && context.albumCount > 1
         case .playAlbum:
-            return typingSafe && context.isShelfFocused && context.albumCount > 0
+            return typingSafe && context.showsShelf && context.albumCount > 0
+        case .albumCard:
+            return Self.cardHoldsSpace(in: context)
         case .playPause:
             return typingSafe && (context.hasTrack || (context.hasLibraryWindow && context.albumCount > 0))
         case .previousTrack, .nextTrack:
@@ -256,6 +283,11 @@ public struct MacCommandContext: Equatable, Sendable {
     public var isTyping = false
     /// The shelf has the keyboard focus.
     public var isShelfFocused = false
+    /// A shelf shows in the main area, as the shelf, the grid or the list: the Shelf, an artist's
+    /// or a genre's (#151).
+    public var showsShelf = false
+    /// The middle album's card is open over the shelf (#151).
+    public var showsAlbumCard = false
     /// How many albums the shelf has.
     public var albumCount = 0
     /// Something is queued to pause, resume or skip.
@@ -272,13 +304,15 @@ public struct MacCommandContext: Equatable, Sendable {
 
     public init(
         hasLibraryWindow: Bool = false, isTyping: Bool = false, isShelfFocused: Bool = false,
-        albumCount: Int = 0, hasTrack: Bool = false, isPlaying: Bool = false,
+        showsShelf: Bool = false, showsAlbumCard: Bool = false, albumCount: Int = 0, hasTrack: Bool = false, isPlaying: Bool = false,
         hasDuration: Bool = false, volume: Double = 1, canGoToCurrentSong: Bool = false,
         showsSidebar: Bool = true, showsInspector: Bool = true
     ) {
         self.hasLibraryWindow = hasLibraryWindow
         self.isTyping = isTyping
         self.isShelfFocused = isShelfFocused
+        self.showsShelf = showsShelf
+        self.showsAlbumCard = showsAlbumCard
         self.albumCount = albumCount
         self.hasTrack = hasTrack
         self.isPlaying = isPlaying
