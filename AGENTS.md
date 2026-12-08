@@ -29,7 +29,11 @@ it, so Claude Code, Codex and any other agent read the same rules.
 - **Only Plex and plex.tv.** The app talks to the user's Plex servers and to plex.tv for sign-in
   and the server list. No analytics, crash reporters, ads or backend of our own; adding any needs
   the owner's approval in an issue.
-- **The Plex token lives in the Keychain,** never in `UserDefaults`, files, logs or crash text.
+- **The Plex token lives in the Keychain on the iPhone and in one credentials file on the Mac,**
+  never in `UserDefaults`, other files, logs or crash text. The Mac's file is
+  `Application Support/B-Sides/credentials.json` in the app's sandbox container, 0600 and
+  excluded from backups, because the Mac's login keychain asked for the password after every
+  rebuild (#103, docs/decisions.md).
 - **Read-only on the library,** except what a Plex player is expected to write: play state
   (timeline, scrobble) and ratings the user sets.
 - **Demo data only in the repo.** Tests, fixtures, previews and screenshots use made-up artists and
@@ -64,8 +68,10 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
 
 - **Always isolate:** start every debug run you launch with `-BSidesIsolatedData <scratch
   folder>`. The run then keeps its library cache, queue, outbox, covers and demo audio in that
-  folder, its token under its own Keychain service, and its library choice, sort and volume in
-  its own defaults suite (both shared by every isolated run), and never sees the owner's. New
+  folder, on the Mac its token too (in its own credentials file, never looking in the Keychain,
+  #103), on the iPhone its token under its own Keychain service, and its library choice, sort and
+  volume in its own defaults suite (the service and the suite are shared by every isolated run),
+  and never sees the owner's. New
   settings go through `StorageLocation.defaults`, never `UserDefaults.standard` (#91).
 - **Add `-BSidesLaunch demo`** unless the owner asked you to sign in, and
   `-ApplePersistenceIgnoreState YES` on the Mac.
@@ -79,7 +85,9 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   its cache, playback and the queue, and the shelf's geometry. `swift test` runs it without Xcode.
   Every network call goes through `HTTPTransport`, so tests use a fake plex.tv and never the
   network; the token is a `PlexToken`, which prints as redacted, and lives behind
-  `CredentialsStore` (the Keychain in the app) (#5). `PlexServers` lists the servers,
+  `CredentialsStore` (#5): `KeychainCredentialsStore` on the iPhone, `FileCredentialsStore` on
+  the Mac (#103), which moves an earlier build's Keychain items over once through
+  `LegacyKeychainCredentials`, only if they read without a prompt. `PlexServers` lists the servers,
   `PlexServerConnection` picks and fails over between their connections, and `PlexLibraryChoice`
   keeps the user's server and sections, ids and names only (#6). `PlexReporter` follows the
   `Player` to send timelines, scrobbles and ratings, which wait in a saved outbox

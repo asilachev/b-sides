@@ -20,13 +20,14 @@ scripts/check
 
 To run it, open `App/B-Sides.xcodeproj` in Xcode and pick an iPhone simulator or My Mac. The
 first screen signs in with plex.tv, then lists your servers and their music libraries; "Try the
-Demo" opens a made-up library with no account. On the Mac, signing in needs a build signed with a
-development team, because the token lives in the Keychain (#61).
+Demo" opens a made-up library with no account.
 
 ## Privacy
 
 B-Sides talks only to your Plex servers and to plex.tv for sign-in. It has no analytics, no
-accounts of its own and no backend.
+accounts of its own and no backend. Your plex.tv sign-in stays on the device: in the Keychain on
+the iPhone, and on the Mac in a file only your user can read, inside the app's sandbox container
+and left out of backups (#103).
 
 ## Licence
 
