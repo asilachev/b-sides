@@ -194,7 +194,6 @@ struct MacLibraryWindow: View {
         case "tags": return .tags
         case "stations": return .stations
         case "listen": return .listen
-        case "playlist": return .shelf
         default: return .shelf
         }
         #else
@@ -278,11 +277,14 @@ struct MacLibraryWindow: View {
         case .smart(let id):
             if let playlist = playlists.playlist(id) {
                 MacPlaylistView(source: .smart(playlist), model: model, playlists: playlists, editing: editing)
+                    // Another playlist starts from an empty list, not the last one's tracks.
+                    .id(id)
                     .navigationTitle(playlist.name)
             }
         case .plex(let key):
             if let playlist = playlists.plex.first(where: { $0.ratingKey == key }) {
                 MacPlaylistView(source: .plex(playlist), model: model, playlists: playlists, editing: editing)
+                    .id(key)
                     .navigationTitle(playlist.title)
             }
         case .listen:
