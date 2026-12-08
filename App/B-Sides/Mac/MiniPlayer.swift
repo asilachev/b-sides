@@ -3,11 +3,13 @@ import BSidesKit
 import SwiftUI
 
 /// The mini player (#22): a small window with the playing album's cover, the track and artist,
-/// and the transport, with the seekprint under them (#79), opened from the Window menu. The
-/// design hasn't drawn it yet (#4), so it follows the inspector's look.
+/// and the transport, with the seekprint under them (#79), opened from the Window menu; a click
+/// on the cover or the title goes back to the album on the shelf (#86). The design hasn't drawn
+/// it yet (#4), so it follows the inspector's look.
 struct MiniPlayer: View {
     let model: ConnectModel
     @Environment(\.playback) private var playback
+    @Environment(\.goToPlaying) private var goToPlaying
     @State private var covers: CoverStore?
 
     var body: some View {
@@ -32,18 +34,22 @@ struct MiniPlayer: View {
 
     private var row: some View {
         HStack(spacing: 12) {
-            cover
-                .frame(width: 64, height: 64)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(playback?.track?.title ?? "Nothing Playing")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Palette.ink)
-                Text(subtitle)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Palette.accent)
+            goToAlbum {
+                HStack(spacing: 12) {
+                    cover
+                        .frame(width: 64, height: 64)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(playback?.track?.title ?? "Nothing Playing")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Palette.ink)
+                        Text(subtitle)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Palette.accent)
+                    }
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
-            .lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 14) {
                 Button("Previous", systemImage: "backward.fill") { Task { await playback?.previous() } }
                     .disabled(!hasTrack)
@@ -58,6 +64,25 @@ struct MiniPlayer: View {
             .labelStyle(.iconOnly)
             .buttonStyle(.plain)
             .foregroundStyle(Palette.ink)
+        }
+    }
+
+    /// A click on the cover or the title brings the library window forward with its shelf
+    /// rolled to the album that plays (#86), as ⌘L does.
+    @ViewBuilder
+    private func goToAlbum(@ViewBuilder _ label: () -> some View) -> some View {
+        if let goToPlaying, GoToPlaying.isAvailable(model: model, playback: playback) {
+            Button {
+                goToPlaying.request()
+            } label: {
+                label()
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .help("Go to the album on the shelf (⌘L)")
+            .accessibilityHint("Goes to the album on the shelf")
+        } else {
+            label()
         }
     }
 

@@ -15,6 +15,11 @@ struct MacLibraryWindow: View {
     let covers: CoverStore
 
     @Environment(\.playback) private var playback
+    @Environment(\.goToPlaying) private var goToPlaying
+    /// The shelf's order, as `SortedShelf` keeps it, to find the playing album in it (#86).
+    @AppStorage("ShelfOrder") private var order: AlbumOrder = .artist
+    /// This window, to bring it forward when the mini player asks for the playing album.
+    @State private var window = WindowHolder()
     @State private var section: SidebarItem? = .shelf
     @State private var selection = ShelfSelection()
     @State private var showsInspector = true
@@ -58,6 +63,24 @@ struct MacLibraryWindow: View {
                 .notice("Inspector: \(shown, privacy: .public), toolbar transport \(!showsNowPlaying)")
         }
         #endif
+        // "Go to Current Song" (#86), from the menu, the inspector or the mini player.
+        .onChange(of: goToPlaying?.requests) { rollToPlaying() }
+        .background(WindowReader(holder: window))
+        #if DEBUG
+        .task {
+            // `-BSidesGoToPlaying <seconds>` in a debug build asks for the playing album that
+            // long after launch, as ⌘L would: a run can't press keys from a script.
+            let delay = UserDefaults.standard.double(forKey: "BSidesGoToPlaying")
+            guard delay > 0 else { return }
+            try? await Task.sleep(for: .seconds(delay))
+            goToPlaying?.request()
+        }
+        .onChange(of: selection.album?.id) { _, id in
+            // The album in the middle, by rating key only, for checking a run's rolls.
+            Logger(subsystem: "com.silachev.bsides", category: "mac")
+                .notice("Shelf middle: album \(id ?? "none", privacy: .public)")
+        }
+        #endif
         // The album shows under the shelf too, unless the inspector shows it (#22).
         .onChange(of: showsInspector && shownPane == .album, initial: true) { _, inspectorShowsAlbum in
             selection.showsCaption = !inspectorShowsAlbum
@@ -75,6 +98,24 @@ struct MacLibraryWindow: View {
                     Task { await playback?.playPause(orPlay: selection.album?.id, from: model) }
                 }
             ))
+    }
+
+    /// Rolls the shelf to the album that plays and selects it, in the shelf's current order,
+    /// showing the shelf first if the sidebar was elsewhere (#86); the window comes forward when
+    /// the mini player asked.
+    private func rollToPlaying() {
+        guard let target = ShelfPlaying(playback?.track, in: library, order: order) else { return }
+        section = .shelf
+        selection.rollTo = ShelfSelection.RollTo(
+            albumID: target.albumID, index: target.index, serial: (selection.rollTo?.serial ?? 0) + 1)
+        if let window = window.window, !window.isKeyWindow {
+            window.makeKeyAndOrderFront(nil)
+            NSApplication.shared.activate()
+        }
+        #if DEBUG
+            Logger(subsystem: "com.silachev.bsides", category: "mac").notice(
+                "Go to Current Song: album \(target.albumID, privacy: .public) at \(target.index) of \(library.albums.count) by \(order.rawValue, privacy: .public)")
+        #endif
     }
 
     /// The inspector's pane: Now Playing while something is loaded, unless the user chose the

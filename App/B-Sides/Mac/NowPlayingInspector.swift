@@ -5,7 +5,8 @@ import os
 
 /// The inspector's Now Playing pane (frame `Mac · Shelf` → Inspector, #70): the playing album's
 /// cover, the track and its artist, the seekprint scrubber with elapsed and remaining time
-/// (#79), the transport, the volume, and Up Next (docs/design.md → The queue).
+/// (#79), the transport, the volume, and Up Next (docs/design.md → The queue). A click on the
+/// cover or the title goes back to the album on the shelf (#86).
 ///
 /// The frame's shuffle and repeat (#77), format badge and rating (#78) and the Lyrics and About
 /// tabs (#80) come with their own issues; the queue shows without tabs until there's a second
@@ -16,6 +17,8 @@ struct NowPlayingInspector: View {
     let library: LoadedLibrary
     let covers: CoverStore
 
+    @Environment(\.goToPlaying) private var goToPlaying
+
     private let coverSize = 300.0
 
     private var player: Player { playback.player }
@@ -23,8 +26,10 @@ struct NowPlayingInspector: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                InspectorCover(album: album, covers: covers, size: coverSize)
-                    .shadow(color: .black.opacity(0.18), radius: 14, y: 8)
+                goToAlbum {
+                    InspectorCover(album: album, covers: covers, size: coverSize)
+                        .shadow(color: .black.opacity(0.18), radius: 14, y: 8)
+                }
                 titleBlock
                 PlaybackScrubber(playback: playback)
                     .padding(.top, 4)
@@ -44,28 +49,52 @@ struct NowPlayingInspector: View {
         return library.album(id: track.albumID, title: track.album, artist: track.artist).map(ShelfAlbum.init)
     }
 
+    /// A click on the cover or the title rolls the shelf back to the album that plays and
+    /// selects it ("Go to Current Song", ⌘L, #86); nothing to click when it isn't on the shelf.
+    @ViewBuilder
+    private func goToAlbum(@ViewBuilder _ label: () -> some View) -> some View {
+        if let album, let goToPlaying {
+            Button {
+                goToPlaying.request()
+            } label: {
+                label()
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .help("Go to the album on the shelf (⌘L)")
+            .accessibilityHint("Goes to \(album.title) on the shelf")
+        } else {
+            label()
+        }
+    }
+
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(player.track?.title ?? (player.status == .loading ? "Loading…" : "Nothing Playing"))
-                .font(Typeface.display(30))
-                .tracking(-0.6)
-                .foregroundStyle(Palette.ink)
-                .lineLimit(2)
-            if let track = player.track {
-                Text([track.artist, track.album].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(Palette.accent)
-                    .lineLimit(1)
+            goToAlbum {
+                Text(player.track?.title ?? (player.status == .loading ? "Loading…" : "Nothing Playing"))
+                    .font(Typeface.display(30))
+                    .tracking(-0.6)
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
             }
-            if let error = player.error {
-                Text(error.description)
-                    .font(.callout)
-                    .foregroundStyle(Palette.ink2)
-                    .lineLimit(3)
-                    .padding(.top, 4)
+            Group {
+                if let track = player.track {
+                    Text([track.artist, track.album].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Palette.accent)
+                        .lineLimit(1)
+                }
+                if let error = player.error {
+                    Text(error.description)
+                        .font(.callout)
+                        .foregroundStyle(Palette.ink2)
+                        .lineLimit(3)
+                        .padding(.top, 4)
+                }
             }
+            .textSelection(.enabled)
         }
-        .textSelection(.enabled)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 

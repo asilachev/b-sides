@@ -1,11 +1,14 @@
 #if os(macOS)
+import BSidesKit
 import SwiftUI
 
 /// The Mac's menus (#22, #70): Find in the Edit menu, the mini player in the Window menu, and a
-/// Controls menu with the standard playback and volume shortcuts. Media keys go through Now
-/// Playing, which the `Player` sets up (`NowPlaying` in BSidesKit).
+/// Controls menu with the standard playback and volume shortcuts and Go to Current Song (#86).
+/// Media keys go through Now Playing, which the `Player` sets up (`NowPlaying` in BSidesKit).
 struct MacCommands: Commands {
+    let model: ConnectModel
     let playback: AppPlayback
+    let goToPlaying: GoToPlaying
     @FocusedValue(\.libraryWindow) private var window
     @Environment(\.openWindow) private var openWindow
 
@@ -48,6 +51,11 @@ struct MacCommands: Commands {
             Button("Volume Down") { playback.volumeDown() }
                 .keyboardShortcut(.downArrow, modifiers: .command)
                 .disabled(typing || playback.player.volume <= 0)
+            Divider()
+            // ⌘L, as in the Mac's Music app (#86): rolls the shelf back to the album that plays.
+            Button("Go to Current Song") { goToPlaying.request() }
+                .keyboardShortcut("l")
+                .disabled(!GoToPlaying.isAvailable(model: model, playback: playback))
         }
     }
 }

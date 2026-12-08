@@ -10,6 +10,10 @@ struct BSidesApp: App {
     @State private var model: ConnectModel
     /// One player for the app, following the library on the shelf (#43, #58).
     @State private var playback: AppPlayback
+    #if os(macOS)
+    /// "Go to Current Song" from the menu, the inspector or the mini player (#86).
+    @State private var goToPlaying = GoToPlaying()
+    #endif
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -35,6 +39,9 @@ struct BSidesApp: App {
         WindowGroup {
             ConnectView(model: model)
                 .environment(\.playback, playback)
+                #if os(macOS)
+                .environment(\.goToPlaying, goToPlaying)
+                #endif
                 .task {
                     #if DEBUG && os(iOS)
                     Self.applyLaunchOrientation()
@@ -76,7 +83,7 @@ struct BSidesApp: App {
         .commands {
             SidebarCommands()
             InspectorCommands()
-            MacCommands(playback: playback)
+            MacCommands(model: model, playback: playback, goToPlaying: goToPlaying)
         }
         #endif
 
@@ -90,6 +97,7 @@ struct BSidesApp: App {
         Window("Mini Player", id: "mini-player") {
             MiniPlayer(model: model)
                 .environment(\.playback, playback)
+                .environment(\.goToPlaying, goToPlaying)
         }
         .windowResizability(.contentSize)
         .defaultPosition(.topTrailing)
