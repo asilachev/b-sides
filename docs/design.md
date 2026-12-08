@@ -393,8 +393,10 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   while it has the focus or its card is open,** so a focused seekprint keeps its arrows; a click
   or a drag on the shelf gives it the focus, and so does the window opening. **Return plays the
   middle album whenever a shelf shows** (the Shelf, an artist's or a genre's, as shelf, grid or
-  list), wherever the focus is: until #151 it needed the shelf focused too, so after a click in
-  the sidebar or an artist list it went nowhere, the likeliest reason the owner found it didn't play.
+  list), wherever the focus is. Until #151 it also needed the shelf to hold the focus, so
+  wherever something else held it, Return went nowhere; the owner found it didn't play, by
+  steps not yet known. A click in the sidebar leaves the shelf its focus, so Space there still
+  opens the card; the list's table, the search field and the inspector's seekprint take it.
 - **Find:** ⌘K or ⌘F goes to the search field at the top of the sidebar, which rolls the shelf to the
   best match as you type (artist prefix, then title prefix, then a word, then anywhere; case and
   accents ignored), showing the shelf if the sidebar was elsewhere. The full search is #21.
