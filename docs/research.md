@@ -188,7 +188,8 @@ Checked 2026-12-08 for #96, by reading Apple's pages; confidence high for what t
   support.apple.com/guide/music/mus1019): Space plays or pauses; Return plays the selected song
   from its start; ⌘L shows the current song; ⌘↑ and ⌘↓ change the volume; ⌥⌘← and ⌥⌘→ move
   within a song; ⌘F selects the search field; ⌥⌘M or ⇧⌘M opens the MiniPlayer; ⌥⌘U shows the
-  queue. Its Controls menu lists Next and Previous as ⌘→ and ⌘←, while the page names plain →
+  queue. Checked again 2026-12-08 for #77: the page names no shortcut for shuffle or repeat
+  (only ⌥Space, Genius Shuffle), nor for lyrics or ratings. Its Controls menu lists Next and Previous as ⌘→ and ⌘←, while the page names plain →
   and ←, which in a list move the selection. It names no shortcut for the sidebar or lyrics.
 - **Apple's Human Interface Guidelines → Keyboards**
   (developer.apple.com/design/human-interface-guidelines/keyboards): ⌘F opens find, ⌥⌘F jumps to
