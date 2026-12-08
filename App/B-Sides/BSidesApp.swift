@@ -111,8 +111,9 @@ struct BSidesApp: App {
                 }
                 #endif
                 #if os(macOS)
-                // The sidebar, the shelf from 232 pt with its A–Z bar, and the inspector (#22, #95).
-                .frame(minWidth: 900, minHeight: 600)
+                // The sidebar, the shelf from 232 pt with its A–Z bar and a row of the grid, and
+                // the inspector (#22, #95, #201).
+                .frame(minWidth: MacWindowSize.minWidth, minHeight: MacWindowSize.minHeight)
                 #endif
         }
         #if os(macOS)
@@ -121,6 +122,10 @@ struct BSidesApp: App {
             // The sidebar and the inspector open and close from `MacCommands`, with ⌥⌘S and ⌥⌘I
             // (#96), so the system's `SidebarCommands` and `InspectorCommands` stay out.
             MacCommands(model: model, playback: playback, goToPlaying: goToPlaying)
+            // The system's "B-Sides Help" only said that help isn't available (HIG → The menu
+            // bar → Help menu, #201). The Help menu stays, with its search of the menus, until
+            // #197 writes the help.
+            CommandGroup(replacing: .help) {}
         }
         #endif
 
@@ -147,10 +152,19 @@ struct BSidesApp: App {
         #endif
     }
 
+    #if DEBUG
+    /// The debug launch has run.
+    @MainActor private static var hasLaunched = false
+    #endif
+
     /// `-BSidesLaunch demo` opens the demo and `-BSidesLaunch signIn` starts signing in, in a debug
     /// build, for screenshots: the simulator can't be tapped from a script.
     private static func debugLaunch(_ model: ConnectModel) async {
         #if DEBUG
+        // Once per launch, as `start()` restores once: a second window mustn't open the demo
+        // again (#201).
+        guard !hasLaunched else { return }
+        hasLaunched = true
         switch UserDefaults.standard.string(forKey: "BSidesLaunch") {
         case "demo": await model.tryDemo()
         case "signIn": await model.signIn()

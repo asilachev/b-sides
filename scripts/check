@@ -44,3 +44,13 @@ for resources in "$products/Debug-iphonesimulator/B-Sides.app" "$products/Debug/
   done
 done
 echo "Fonts and their licences are in both app bundles"
+
+# The About window shows the copyright and the licence (#201; Apple's HIG → The menu bar → App
+# menu: About "includes copyright and version information"; the GPL's legal notices).
+for plist in "$products/Debug-iphonesimulator/B-Sides.app/Info.plist" "$products/Debug/B-Sides.app/Contents/Info.plist"; do
+  if ! plutil -extract NSHumanReadableCopyright raw "$plist" 2>/dev/null | grep -q "GNU GPL"; then
+    echo "No copyright line for the About window in $plist" >&2
+    exit 1
+  fi
+done
+echo "Both apps name their copyright and licence"

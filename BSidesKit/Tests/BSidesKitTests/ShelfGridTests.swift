@@ -49,6 +49,27 @@ struct ShelfGridTests {
         #expect(ShelfGrid(width: 796, height: 100).rows == 0)
     }
 
+    @Test("The Mac window at its smallest still shows a row of the grid (#201)")
+    func smallestWindowShowsARow() {
+        let grid = MacWindowSize.smallestGrid
+        #expect(grid.rows >= 1)
+        #expect(grid.capacity >= 2)
+        // The 900 × 600 window allowed before left no room for a card.
+        let before = ShelfGrid(width: 416 - 2 * MacWindowSize.margin, height: 600 - MacWindowSize.shelfChromeHeight)
+        #expect(before.rows == 0)
+    }
+
+    @Test("The Mac's header keeps the chips beside the title when there's room, else under it (#201)")
+    func headerStacksWhenNarrow() {
+        // The window as it opens, 1,360 pt: the main area is about 847 pt.
+        #expect(!MacWindowSize.headerStacks(mainAreaWidth: 847))
+        // At the window's smallest the chips go under the title, and fit there.
+        #expect(MacWindowSize.headerStacks(mainAreaWidth: MacWindowSize.narrowestMainArea))
+        #expect(MacWindowSize.narrowestMainArea - 2 * MacWindowSize.margin >= MacWindowSize.sortControlWidth)
+        // With the sidebar and the inspector, the smallest window fits CI's 1,024 pt screen.
+        #expect(MacWindowSize.minWidth <= 1_024)
+    }
+
     @Test("A taller window shows more rows, so nothing below the shelf stays empty")
     func rowsGrowWithTheHeight() {
         let short = ShelfGrid(width: 796, height: 200)

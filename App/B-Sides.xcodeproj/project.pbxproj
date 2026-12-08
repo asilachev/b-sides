@@ -286,6 +286,7 @@
 				"INFOPLIST_FILE[sdk=macosx*]" = "Mac-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "B-Sides";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Alex Silachev. Free software under the GNU GPL v3.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
@@ -324,6 +325,7 @@
 				"INFOPLIST_FILE[sdk=macosx*]" = "Mac-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "B-Sides";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Alex Silachev. Free software under the GNU GPL v3.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;

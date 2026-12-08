@@ -126,6 +126,8 @@ public final class OfflineAudio {
     @ObservationIgnored private let log: @Sendable (String) -> Void
     @ObservationIgnored private var server: String?
     @ObservationIgnored private var store: AudioStore?
+    /// What `follow` last heard, for the source of a library that opens later.
+    @ObservationIgnored private var near: (playing: String?, upcoming: [String])?
 
     /// - Parameters:
     ///   - root: where every server's store lives (`AudioStore.defaultRoot()`); `nil` keeps
@@ -155,6 +157,7 @@ public final class OfflineAudio {
         source = nil
         if self.server != server {
             store = nil
+            near = nil
             self.server = server
         }
         guard let root else { return nil }
@@ -175,6 +178,10 @@ public final class OfflineAudio {
         self.source = source
         availability.isOffline = upstream == nil
         await source.resumeDownloads()
+        if let near {
+            // Not awaited: it may ask the server, and the library shouldn't wait to open.
+            Task { await source.follow(playing: near.playing, upcoming: near.upcoming) }
+        }
         await refresh()
         return source
     }
@@ -185,6 +192,7 @@ public final class OfflineAudio {
         source = nil
         store = nil
         server = nil
+        near = nil
         usage = 0
         cacheUsage = 0
         downloadUsage = 0
@@ -192,9 +200,11 @@ public final class OfflineAudio {
         availability = OfflineAvailability()
     }
 
-    /// Fetches the tracks queued next, so they play from disk.
-    public func prefetch(_ items: [String]) async {
-        await source?.prefetch(items)
+    /// Follows the queue: keeps the playing track and fetches the ones queued next, so they
+    /// play from disk, and stops fetching tracks the listener moved past (#186).
+    public func follow(playing: String?, upcoming: [String]) async {
+        near = (playing, upcoming)
+        await source?.follow(playing: playing, upcoming: upcoming)
     }
 
     /// The tracks of an album on disk, in its order, for playing it offline.

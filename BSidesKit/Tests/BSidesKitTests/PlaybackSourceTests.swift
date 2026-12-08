@@ -39,7 +39,12 @@ struct PlaybackSourceTests {
         let components = try #require(URLComponents(url: track.streamURL, resolvingAgainstBaseURL: false))
         #expect(components.host == "192-168-1-20.demo.plex.direct")
         #expect(components.path == "/library/parts/901/1700000000/file.flac")
-        #expect(components.queryItems == [URLQueryItem(name: "X-Plex-Token", value: DemoServer.serverToken)])
+        // The token goes in the header, never in the URL (#187).
+        #expect(components.queryItems == nil)
+        #expect(!track.streamURL.absoluteString.contains(DemoServer.serverToken))
+        #expect(track.streamHeaders.fields["X-Plex-Token"] == DemoServer.serverToken)
+        #expect(track.streamRequest.value(forHTTPHeaderField: "X-Plex-Token") == DemoServer.serverToken)
+        #expect(!"\(track)".contains(DemoServer.serverToken))
     }
 
     @Test("A Plex track in a format the player can't open streams from the transcoder")
@@ -56,6 +61,7 @@ struct PlaybackSourceTests {
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         #expect(query.contains(URLQueryItem(name: "path", value: "/library/metadata/501")))
         #expect(query.contains(URLQueryItem(name: "X-Plex-Client-Identifier", value: Demo.identity.clientIdentifier)))
+        #expect(!url.absoluteString.contains(DemoServer.serverToken))
     }
 
     @Test("A track the app already listed starts without asking the server for its details")

@@ -21,6 +21,9 @@ struct MacInspector: View {
     @Environment(\.playback) private var playback
     @Environment(\.openWindow) private var openWindow
 
+    /// The inspector's coordinate space, from the top of its head.
+    nonisolated static let space = "inspector"
+
     var body: some View {
         VStack(spacing: 0) {
             head
@@ -37,6 +40,8 @@ struct MacInspector: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // Now Playing measures its list against the whole inspector in a debug run (#193).
+        .coordinateSpace(.named(Self.space))
         .background {
             if pane == .nowPlaying {
                 // The frame's wash, in a neutral grey (#102), fading to white halfway down.

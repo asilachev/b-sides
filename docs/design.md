@@ -142,6 +142,16 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   (Look, #102). The frame's Artists, Genres & styles and Stations rows are built (#107) but still
   hidden in the frame, which has no frames for their views yet; so are its playlist rows, now
   built (#127), while the frame shows "No playlists yet".
+- **The window's smallest** (`MacWindowSize`, #201; Apple's HIG → Windows): 960 × 680 pt. At
+  the 900 × 600 it had before, the sort chips were squeezed into a blank pill and the album grid
+  had no room for a card. The chips and the view switch keep their width; when the main area
+  can't hold them beside the title with 120 pt to spare, they go under it (`headerStacks`), and
+  the grid still shows a row. A floor the split view can't meet beside the inspector on a 1,024
+  pt screen sent AppKit's layout into a loop that aborted the app, so the floor is the window's
+  own, not the main area's.
+  A second window (File → New Window, or the Dock bringing a closed one back) opens on the same
+  library: the app restores its session once per launch, where each window used to start it
+  again and leave the demo (#201).
 - **The views** (frame `Mac · Shelf` → Mac Views, #108; `ShelfViewMode`, `AlbumGridLayout`,
   `AlbumGridSection` and `AlbumListSort` in `BSidesKit`): the view switch sits right of the sort
   chips, styled like them: a white well with a hairline, an icon per view (the shelf, a grid, a
@@ -254,35 +264,44 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 - **The inspector** has two panes, switched by "NOW PLAYING" and "ALBUM" in its head, next to
   AirPlay, the mini player and Hide (`MacInspectorPane`, #70):
   - **Now Playing** shows while something is loaded, on the frame's wash (a neutral grey,
-    fading to white halfway down, #102): the playing album's cover; under it the format badge
+    fading to white halfway down, #102). It's compact (#193): the controls sit in a fixed band at
+    the top and the album's songs fill the rest of the inspector, scrolling on their own, so they
+    get over two thirds of its height at the default window size (570 of 828 pt in a 1360 × 860
+    window). The band, top to bottom: the playing album's cover, 88 pt, beside the title in the
+    display face at 22 pt (two lines at most), artist · album in grey (a click on the cover or
+    the title goes to the album, #86), and under them on one row the format badge
     and the rating (#78, `TrackDetails`): "● FLAC 16/44.1 · DIRECT" in grey mono capitals, lossy
     files by bitrate ("MP3 320 KBPS"), the dot filled for direct play and hollow for transcoded
-    (the frame's green dot, grey since #102), and five stars on the right, ink for the rating and
-    grey for the rest, halves shown when Plex holds one. A click on a star rates the track with
+    (the frame's green dot, grey since #102), and five small stars on the right, ink for the rating and
+    grey for the rest, halves shown when Plex holds one; a badge too long for the row puts the
+    stars under it. A click on a star rates the track with
     that many, a click on its own rating clears it; the server hears it through the reporter, the
-    demo keeps it until it quits. Then the title, artist · album, the seekprint (#79) with
-    elapsed and "−remaining", shuffle, previous, play or pause in a black circle, next and repeat
-    (#77; ink with a dot under it when on, a quiet grey when off; repeat one shows its "1"), the
-    volume, then the tabs (#80): UP NEXT · LYRICS · ABOUT in mono capitals in a white
-    well with a hairline, the chosen one filled in ink, as the shelf's sort chips; Up Next at
+    demo keeps it until it quits. Then the seekprint (#79) on one line with elapsed on its left
+    and "−remaining" on its right, 26 pt high. Then one slim transport row, 32 pt high: shuffle,
+    previous, play or pause in a 32 pt black circle, next and repeat (#77; ink with a dot under
+    it when on, a quiet grey when off; repeat one shows its "1"), and the volume, a mini slider
+    between a quiet and a loud speaker, in the rest of the row. Then the tabs (#80): TRACKS ·
+    LYRICS · ABOUT in mono capitals in a white
+    well with a hairline, the chosen one filled in ink, as the shelf's sort chips; Tracks at
     each launch. **Lyrics** shows the track's lyrics from Plex: synced ones in a box 340 pt high
     whose edges fade, the current line in ink semibold and the rest grey, the box scrolling to keep
     the current line in its middle and a click on a line seeking there; a pause between verses
     shows as a grey ♪. Plain lyrics show as text in ink, selectable; without lyrics, "No Lyrics"
     and "Plex has no lyrics for this track." **About** shows ALBUM, its title in the display face,
     year · label · genres in mono capitals and Plex's summary, then ARTIST with its name and
-    summary; "Plex has no notes about this album" (or artist) when there's none. **Up Next**:
-    "YOUR QUEUE · n" with Clear, then "FROM · album" with the
-    whole album, every track in its order with its number (#98, `QueueDisplay`): the played ones
+    summary; "Plex has no notes about this album" (or artist) when there's none. **Tracks**: the
+    whole album, every track in its order with its number (#98, `NowPlayingList`), with no header,
+    since the title above names the album: the played ones
     at 45% opacity, the current one with a speaker in the accent instead of its number and its
-    title in the accent, the rest as before. While a queued track plays, none is marked. A click
+    title in the accent, the rest as before. Under the last song a total row over a hairline,
+    "11 SONGS" on its left and "49 MIN" on its right in grey mono capitals (`NowPlayingList.total`,
+    #193). What the user queued isn't listed, and there's no
+    Clear (#193: "no queue, just songs of current album"); the queue's up next still plays first
+    (The queue), and while a queued track plays, none is marked. A click
     on any row plays it, a played one too; the menu of a track still to come removes it or moves
-    it up or down. A track still to come drags onto another of its tier (your queue, or the
-    album's tracks still to come) to take its place, after it going down and before it going up,
-    the row under the drag shaded grey; the current track, the played ones and a drag between the
-    tiers stay put (#81, `PlayQueue.move`). Queued tracks from other albums get their titles after
-    a relaunch: the ones the playing album doesn't name are asked for by key in one request
-    (`TrackCatalog`, `/library/metadata/{key,key,…}`). When the
+    it up or down. A track still to come drags onto another still to come to take its place,
+    after it going down and before it going up, the row under the drag shaded grey; the current
+    track and the played ones stay put (#81, `PlayQueue.move`). When the
     current track changes, the list scrolls just enough to show it. Playing something new brings Now Playing up; otherwise the
     user's choice holds, and rolling the shelf doesn't take it away.
   - **Album** shows the album in the middle of the shelf, and always when nothing is loaded: its
@@ -337,7 +356,8 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 - **The album card** (#151; frame `Mac · Album card (#151)`): Space on the focused shelf or grid
   opens the middle album's card over the main area, as Space opens Quick Look in Finder. A white
   card with an 18 pt corner and a soft shadow on a light scrim, as large as the area allows up to
-  820 × 520 pt: the cover as tall as the card's inside on the left; on the right a mono kicker
+  520 pt tall (`AlbumCardSize`), and in a narrow main area smaller, down to a 100 pt cover and a
+  200 pt column, so it and its close button stay inside the area (#201): the cover as tall as the card's inside on the left; on the right a mono kicker
   ("ALBUM · 2 DISCS · 14 TRACKS · 1 HR 12 MIN"), the title in the display face at 36 pt, the
   artist in grey mono capitals, then year, genre, label and format ("1980 · ELECTRONIC ·
   TIDEWATER SOUND · MP3 320 KBPS", `AlbumCardFacts`); Play (an ink capsule), Shuffle (a grey
@@ -415,7 +435,10 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   sidebar was elsewhere, and from the mini player the library window comes to the front. With
   nothing playing, or an album that isn't on the shelf, the menu item is disabled and the cover
   and title aren't buttons.
-- **Menus:** the shortcuts above, in Edit, View, Controls and Window. The volume is the player's
+- **Menus:** the shortcuts above, in Edit, View, Controls and Window. The Help menu has only
+  the system's search of the menus until #197 writes the help: its "B-Sides Help" item only said
+  help isn't available (#201). About B-Sides shows the copyright and the licence
+  (`NSHumanReadableCopyright`, checked by `scripts/check`). The volume is the player's
   own, in steps of a tenth, kept between launches (#70); the settings are in the Settings window
   (⌘,); the mini player (⇧⌘M) is a small window with the cover, track, artist and transport, shuffle
   and repeat at its ends (#77), and the seekprint under them. The connect
@@ -801,8 +824,13 @@ The owner's visual feedback, so later screens don't repeat a mistake.
   a Finder-like column browser (⌘4), and a journey board for every flow (pages 04 and 05, #191).
 - 2026-12-08: "controls are taking way too many space and overall songs liks takes 2/5 of the
   height. LEt's start simple - no queue, just songs of current album." Now Playing went compact:
-  a small cover beside the title, one transport row with the volume on it, and the playing
-  album's songs filling most of the inspector; no queue in it for now (#193).
+  a small cover beside the title, the times on the seekprint's line, one slim transport row with
+  the volume in it, and the album's songs in the rest, two thirds of the height; the queue's
+  section and its Clear left the inspector (#193).
+- 2026-12-08: "flac, direct, starts could be moved up, below album title. WDYT?", "from Dummy?
+  Why?" and "[11 songs · 49 min] shall be below songs, like total row." The format badge and the
+  stars share a row under the title and artist, the list lost its "FROM · album" header, and the
+  count and length close the list as a total row (#193).
 - 2026-12-08: "floating in a wierd way button to open side panel looks strange. Place it in the
   same row as other buttons / flac, direct, starts could be moved up, below album title. WDYT? /
   from Dummy? Why? / [11 songs · 49 min] shall be below songs, like total row. Here and on

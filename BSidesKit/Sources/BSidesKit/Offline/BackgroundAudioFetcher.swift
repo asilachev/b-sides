@@ -9,7 +9,8 @@ import Synchronization
 /// file still moves to where it was asked to go, the task's `taskDescription`, which is the
 /// store's inbox (`AudioStore.inboxFolder`), and the store adopts it when it next opens.
 ///
-/// The URL carries the Plex token: errors from here are redacted before they're logged.
+/// The token rides in the request's header, not the URL (#187); a background session keeps a
+/// request's headers. Errors from here are still redacted before they're logged.
 public final class BackgroundAudioFetcher: NSObject, AudioFetcher, URLSessionDownloadDelegate,
     Sendable
 {
@@ -47,9 +48,9 @@ public final class BackgroundAudioFetcher: NSObject, AudioFetcher, URLSessionDow
         state.withLock { $0.eventsFinished = completion }
     }
 
-    public func fetch(_ url: URL, to destination: URL) async throws {
+    public func fetch(_ request: URLRequest, to destination: URL) async throws {
         guard let session else { return }
-        let task = session.downloadTask(with: url)
+        let task = session.downloadTask(with: request)
         task.taskDescription = destination.path(percentEncoded: false)
         let id = task.taskIdentifier
         try await withTaskCancellationHandler {

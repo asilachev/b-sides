@@ -298,6 +298,27 @@ network and play when the server can't be reached.
 the resource loader would save the second fetch: #131, to try once the cache has run against a
 real server. Transcoded tracks aren't kept yet (#132).
 
+**Fetches are serial** (#186, 2026-12-08). Against the owner's server, a lossless library
+(40–220 MB a file) failed to play: the server answered `HTTP 503` and reset the player's own
+stream (`-1005`, a strict content length check that got 2.6 MB of 213 MB). Each un-cached play
+had started three whole-file fetches beside the stream, the playing track's and the next two, on
+`URLSession.shared`, and nothing stopped the fetches of tracks the listener skipped past, so a few
+skips piled up more. Plex Media Server doesn't document a per-client limit; the 503s are what it
+did, so this is high confidence on the cause, low on the server's exact rule. Now:
+
+- `CachingTrackSource` fetches one file at a time, on its own session
+  (`URLSessionAudioFetcher.audioCache`, one connection per host, no `URLCache`), so the cache adds
+  at most one request beside the player's and never queues ahead of the library's.
+- The app follows the queue (`follow(playing:upcoming:)`): the playing track's copy comes first,
+  the next `prefetchCount` tracks after it, and a fetch for any other track is cancelled when the
+  queue moves.
+- A failed fetch waits 15 s, doubling to at most ten minutes, before the next try, four tries in
+  all; a 503, a 429 or a lost connection logs at notice level, not as an error.
+- Downloads (#23) keep their own fetcher, one track at a time across albums, and a skip never
+  stops them.
+
+Playing from the copy as it downloads, one request instead of two, is #131.
+
 **Downloads** (#23) use the same store and a background `URLSession` on the iPhone
 (`URLSessionConfiguration.background(withIdentifier:)`, Apple's "Downloading files in the
 background"): the system carries the transfer on while the app is suspended and wakes the app
@@ -305,3 +326,33 @@ through `application(_:handleEventsForBackgroundURLSession:completionHandler:)`.
 sessions take delegate callbacks only, not the async `download(from:)`, and the finished file must
 be moved before the delegate method returns. High confidence; from Apple's documentation as
 remembered, not re-read for this change. Not yet tried on a device.
+
+## Token in a header
+
+For #187, 2026-12-08: the Plex token rode in the stream URL's query (`?X-Plex-Token=…`), and
+when a stream or a fetch failed, Apple's networking logged the URL in its own lines
+(`NSErrorFailingURLStringKey`), which `PlexToken.redacting` can't reach.
+
+- **Fetches and downloads** (`URLSessionAudioFetcher`, `BackgroundAudioFetcher`) take a
+  `URLRequest` with the `X-Plex-Token` header, as every library request does
+  (`PlexClientIdentity`). A background session keeps a request's headers (Apple's
+  `URLSession.downloadTask(with:)` takes a `URLRequest`). High confidence.
+- **The player** opens an `AVURLAsset` with the option `"AVURLAssetHTTPHeaderFieldsKey"`, a
+  dictionary of header fields. The key isn't in Apple's public headers or documentation; apps
+  and open-source players have used it since iOS 8 (Stack Overflow, "Send headers with
+  AVPlayer request", and many players on GitHub), and it still works. Medium confidence: it's
+  folklore, not a contract. **The risk:** Apple could stop honouring it in a release, or App
+  Review could object to a private key; streams would then answer 401 and fail loudly, not
+  quietly leak. The documented way out is an `AVAssetResourceLoaderDelegate` with a custom
+  scheme that makes the requests itself (see Audio cache, #131), which would carry the header
+  too.
+- **HLS from the transcoder** sends the token in the header too, with none in the URL. Reports
+  online differ on whether AVFoundation sends the asset's header fields after the first
+  playlist, so it was tried: a local server that logs headers, a master playlist, a variant
+  playlist and 198 two-second segments made with ffmpeg, played by `AVPlayer` with the option
+  on macOS 27.2. Every request, the master, the variant playlist and each segment, carried
+  `X-Plex-Token`. High confidence for that macOS; the iPhone runs the same AVFoundation but
+  wasn't tried, and the Plex transcoder itself hasn't been tried against a real server yet (#9).
+  If a server ever refuses the segments, the fix is the token back in `transcodeURL`'s query.
+- Files on disk (downloads and the cache) play from file URLs with no headers, so what was
+  saved before keeps playing.
