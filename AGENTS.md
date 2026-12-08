@@ -147,11 +147,11 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   record the screen. The Mac's shortcuts are `MacCommand` in `BSidesKit`, one scheme with its
   tests (#96); the album grid under the Mac's shelf sizes itself with `ShelfGrid` (#104).
   `App/B-Sides/Statistics/` holds the Statistics screen (#130), drawn with Swift Charts,
-  `AppHistory`, which wires the recorder, the history and the sync, and `AppLastFM` with its
-  Settings section (#129). `App/Config.xcconfig` is the target's base configuration; it includes
-  the gitignored `App/Secrets.xcconfig` that `scripts/secrets` writes from `.env`. `-BSidesDemoHistory YES`
-  swaps in the made-up history (memory only), `-BSidesSection statistics` opens the screen, and
-  `-BSidesRenderStatistics <folder>` renders it offscreen to PNGs with `ImageRenderer`, then quits.
+  and `AppHistory`, which wires the recorder, the history and the sync; `App/B-Sides/LastFM/`
+  holds `AppLastFM` with its Settings section (#129). `App/Config.xcconfig` is the target's
+  base configuration; it includes the gitignored `App/Secrets.xcconfig` that `scripts/secrets`
+  writes from `.env`. `-BSidesDemoHistory YES` swaps in the made-up history (memory only),
+  `-BSidesSection statistics` opens the screen, and `-BSidesRenderStatistics <folder>` renders it offscreen to PNGs with `ImageRenderer`, then quits.
   `App/B-Sides/Fonts/` holds the bundled faces with
   their licences and sources; `AppFonts` registers them at launch and `Typeface` uses them (#51).
 - `docs/`: design, plan, decisions and research.
