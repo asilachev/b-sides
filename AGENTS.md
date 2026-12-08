@@ -96,7 +96,9 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
     actor) holds the `ConnectPhase`, signs in, lists servers and sections, loads the choice through
     `PlexServerLibrary` and `LibrarySync`, opens the shelf from the cache at relaunch, and signs
     out leaving no token, choice or cache. `ConnectProblem` turns errors into words with one
-    recovery. Its tests drive the whole flow against fakes.
+    recovery. Its tests drive the whole flow against fakes. `follow(_:)` calls a step after
+    every change of the phase or the library, one step at a time; the app's playback follows the
+    model through it, not through a view's task (#90).
   - `BSidesDemo`, a second library in the package: the made-up library as Plex JSON and a
     `DemoPlexLibrary` that serves it, with covers drawn by `DemoCover`, for tests, previews and
     screenshots (#3). `scripts/demo-library.py` writes the JSON; change the script, not the JSON.
