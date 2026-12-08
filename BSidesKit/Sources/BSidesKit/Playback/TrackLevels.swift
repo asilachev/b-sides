@@ -10,7 +10,7 @@ public protocol TrackLevelsSource: Sendable {
 }
 
 /// How many levels B-Sides asks a server for per track: Plexamp's own count, enough for the
-/// inspector's 50 bars and a wider window's more (docs/research.md → Plex API → Loudness levels).
+/// inspector's 86 bars and a wider window's more (docs/research.md → Plex API → Loudness levels).
 public let trackLevelsSamples = 128
 
 /// A server's loudness levels (#79), kept on disk once fetched, so a track asks the server once.
