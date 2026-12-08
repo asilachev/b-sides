@@ -85,6 +85,10 @@ public struct DemoPlexLibrary: PlexLibrary {
     }
 
     /// One track by its rating key, as `/library/metadata/{key}` answers (#43).
+    public func tracks(ratingKeys: [String]) async throws -> [PlexTrack] {
+        ratingKeys.compactMap { fixtures.tracksByKey[$0] }
+    }
+
     public func track(ratingKey: String) async throws -> PlexTrack {
         guard let track = fixtures.tracksByKey[ratingKey] else {
             throw PlexError.notFound("/library/metadata/\(ratingKey)")
