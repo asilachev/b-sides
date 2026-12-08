@@ -53,6 +53,36 @@ only a client does.
 - **Playback (#9, #11):** direct play is `Part.key` plus the token; the universal transcoder is only
   for formats the system can't play. `/:/timeline` every 10 s and on every change, `/:/scrobble`
   when a track ends, `/:/rate` with 0–10. Remote music playback needs no Plex Pass.
+- **Loudness levels (#79),** for the seekprint. Checked 2026-12-08 by reading, not against a real
+  server. Plex's own docs say little, so most of this comes from clients and from people who
+  probed real servers:
+  - **Request** (high confidence): `GET /library/streams/{id}/levels?subsample=N`, where `id` is
+    the audio `Stream`'s (`streamType` 2) under the track's `Media` → `Part`. `subsample` is how
+    many points come back; without it, one per 100 ms. Sources: python-plexapi
+    `AudioStream.levels()` (`plexapi/media.py`, whose test expects 32 back for `subSample=32`);
+    the plexjs SDK generated from Plex's spec (`getStreamLevels`, "Subsample result down to
+    return only the provided number of samples"); the Ensemble and Hibiki clients.
+  - **Answer** (high confidence on the shape): `{"MediaContainer":{"size":128,
+    "totalSamples":"1935","Level":[{"v":-20.1},…]}}`, `v` in dB ("the level in db", plexjs;
+    Hibiki also takes it as a string, so `PlexServerLibrary` does too). Medium confidence on the
+    units: one reverse-engineered write-up (github.com/milescoviello/music, `docs/SONIC.md`)
+    measured BS.1770 momentary loudness every 100 ms with a floor near −40, and Plexamp asking
+    for 128 points. `Seekprint` scales each track between its loudest moment and 30 dB below it.
+  - **A track without analysis** (medium-high confidence): **404**. A server reimplementation's
+    tests (debridmediamanager/rex, `tests/test_music_loudness.py`) and the Ensemble client treat
+    it so; an empty container is handled the same way, though no source shows one. The audio
+    `Stream` of an analysed track carries `loudness`, `gain`, `peak` and `lra`; B-Sides asks
+    anyway and takes the 404, so a server that leaves those out still gets a seekprint.
+  - **What decides it** (medium confidence, Plex forum threads): the library's "Analyze audio
+    tracks for loudness" setting, not Sonic Analysis (which needs Plex Pass); the analysis runs
+    in the server's maintenance window, so new tracks often have none yet. No source says
+    loudness analysis needs Plex Pass, nor gives a minimum server version or a limit on
+    `subsample`.
+  - **What B-Sides does:** two requests per track the first time (the track, for its stream's id,
+    since an album's track list doesn't always carry streams; then the levels with
+    `subsample=128`), kept in `Caches/B-Sides/Levels/<server>` (`TrackLevelsCache`) and removed
+    at sign-out. A 404 is remembered until the app quits, so the next launch asks again; without
+    levels, the plain scrubber shows.
 - **Terms:** no developer key or registration. Plex's trademark rules allow "B-Sides" (even "for
   Plex" after it) but not "Plex" in the app's name or its icons.
 - **To check on a real server:** whether album lists include `UltraBlurColors`, which field holds

@@ -39,6 +39,16 @@ public struct PlaybackTimes: Hashable, Sendable {
         return min(max(fraction, 0), 1) * duration
     }
 
+    /// How far the arrow keys and VoiceOver's swipes move the seekprint, in seconds (#79).
+    public static let step: Double = 10
+
+    /// The second `step` seconds on (or back, for a negative count) from `elapsed`, kept inside
+    /// the track; `nil` while the length is unknown.
+    public func seconds(steppedBy steps: Int) -> Double? {
+        guard let duration, duration > 0 else { return nil }
+        return min(max(elapsed + Double(steps) * Self.step, 0), duration)
+    }
+
     /// The same times with the scrubber dragged to `fraction`, for the labels while it moves.
     public func scrubbed(to fraction: Double) -> PlaybackTimes {
         PlaybackTimes(elapsed: seconds(atFraction: fraction) ?? elapsed, duration: duration)
