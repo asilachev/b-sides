@@ -148,6 +148,9 @@ public struct PlexAlbum: Decodable, Hashable, Sendable {
     public let addedAt: Int?
     public let updatedAt: Int?
     public let genres: [PlexTag]
+    /// Plex's styles, which narrow a genre ("Trip hop" under "Electronic"); a list may send only
+    /// the first few (docs/research.md → Plex API → Genres and styles, #107).
+    public let styles: [PlexTag]
     public let ultraBlurColors: PlexUltraBlurColors?
 
     enum CodingKeys: String, CodingKey {
@@ -155,6 +158,7 @@ public struct PlexAlbum: Decodable, Hashable, Sendable {
         case originallyAvailableAt, studio, thumb, leafCount, viewCount, lastViewedAt
         case userRating, addedAt, updatedAt
         case genres = "Genre"
+        case styles = "Style"
         case ultraBlurColors = "UltraBlurColors"
     }
 
@@ -165,7 +169,7 @@ public struct PlexAlbum: Decodable, Hashable, Sendable {
         originallyAvailableAt: String? = nil, studio: String? = nil, thumb: String? = nil,
         leafCount: Int? = nil, viewCount: Int? = nil, lastViewedAt: Int? = nil,
         userRating: Double? = nil, addedAt: Int? = nil, updatedAt: Int? = nil,
-        genres: [PlexTag] = [], ultraBlurColors: PlexUltraBlurColors? = nil
+        genres: [PlexTag] = [], styles: [PlexTag] = [], ultraBlurColors: PlexUltraBlurColors? = nil
     ) {
         self.ratingKey = ratingKey
         self.title = title
@@ -183,6 +187,7 @@ public struct PlexAlbum: Decodable, Hashable, Sendable {
         self.addedAt = addedAt
         self.updatedAt = updatedAt
         self.genres = genres
+        self.styles = styles
         self.ultraBlurColors = ultraBlurColors
     }
 
@@ -205,6 +210,7 @@ public struct PlexAlbum: Decodable, Hashable, Sendable {
         addedAt = try container.decodeIfPresent(Int.self, forKey: .addedAt)
         updatedAt = try container.decodeIfPresent(Int.self, forKey: .updatedAt)
         genres = try container.decodeIfPresent([PlexTag].self, forKey: .genres) ?? []
+        styles = try container.decodeIfPresent([PlexTag].self, forKey: .styles) ?? []
         ultraBlurColors = try container.decodeIfPresent(
             PlexUltraBlurColors.self, forKey: .ultraBlurColors)
     }
@@ -322,9 +328,31 @@ public struct PlexMediaStream: Decodable, Hashable, Sendable {
 
     public let id: Int
     public let streamType: Int?
+    /// The audio's codec, such as `flac` (#78).
+    public let codec: String?
+    /// Bits per sample, such as 16 or 24; Plex sends it for lossless audio.
+    public let bitDepth: Int?
+    /// Samples a second, such as 44100.
+    public let samplingRate: Int?
+    /// In kbps.
+    public let bitrate: Int?
+    public let channels: Int?
 
     enum CodingKeys: String, CodingKey {
-        case id, streamType
+        case id, streamType, codec, bitDepth, samplingRate, bitrate, channels
+    }
+
+    public init(
+        id: Int, streamType: Int?, codec: String? = nil, bitDepth: Int? = nil,
+        samplingRate: Int? = nil, bitrate: Int? = nil, channels: Int? = nil
+    ) {
+        self.id = id
+        self.streamType = streamType
+        self.codec = codec
+        self.bitDepth = bitDepth
+        self.samplingRate = samplingRate
+        self.bitrate = bitrate
+        self.channels = channels
     }
 
     public init(from decoder: any Decoder) throws {
@@ -332,6 +360,12 @@ public struct PlexMediaStream: Decodable, Hashable, Sendable {
         guard let id = try Self.lenientInt(values, .id) else { throw PlexError.invalidResponse }
         self.id = id
         streamType = try Self.lenientInt(values, .streamType)
+        // The format's details are extras: one that doesn't read is left out, not the stream.
+        codec = try? values.decodeIfPresent(String.self, forKey: .codec)
+        bitDepth = (try? Self.lenientInt(values, .bitDepth)) ?? nil
+        samplingRate = (try? Self.lenientInt(values, .samplingRate)) ?? nil
+        bitrate = (try? Self.lenientInt(values, .bitrate)) ?? nil
+        channels = (try? Self.lenientInt(values, .channels)) ?? nil
     }
 
     /// Plex sends ids as numbers, but some servers and proxies send strings; both decode.

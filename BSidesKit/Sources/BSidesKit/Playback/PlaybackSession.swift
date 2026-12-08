@@ -150,8 +150,19 @@ public final class PlaybackSession {
         let tracks = try await library.tracks(album: album)
         guard !tracks.isEmpty else { return }
         await catalog.remember(tracks.map(TrackInfo.init))
-        let index = track.flatMap { key in tracks.firstIndex { $0.ratingKey == key } } ?? 0
+        // Shuffled, playing the album starts from any of its tracks, as in the Music app (#77).
+        let index =
+            track.flatMap { key in tracks.firstIndex { $0.ratingKey == key } }
+            ?? (player.queue.isShuffled ? Int.random(in: tracks.indices) : 0)
         await player.play(tracks.map(\.ratingKey), startingAt: index)
+    }
+
+    /// Plays `tracks` in their order, such as a radio station's (#107); the catalog keeps them so
+    /// each starts without another request.
+    public func play(tracks: [PlexTrack]) async {
+        guard !tracks.isEmpty else { return }
+        await catalog.remember(tracks.map(TrackInfo.init))
+        await player.play(tracks.map(\.ratingKey))
     }
 
     /// Sends the reports that waited, such as when the network or the app comes back.
@@ -167,7 +178,7 @@ public final class PlaybackSession {
     // MARK: Helpers
 
     private func clearQueue() async {
-        await player.editQueue { $0 = PlayQueue() }
+        await player.editQueue { $0.clear() }
     }
 
     private func dropReporter() {

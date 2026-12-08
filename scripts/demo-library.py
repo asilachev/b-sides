@@ -55,6 +55,25 @@ TRACK_WORDS = [
     "Long Way Home", "Daybreak", "Sleepwalker", "Echo Park", "Satellites", "Outro",
 ]
 GENRES = ["Indie", "Electronic", "Jazz", "Folk", "Ambient", "Soul", "Rock", "Pop"]
+# Plex's styles narrow a genre (docs/research.md → Plex API → Genres and styles, #107). Generic
+# style names, a few per genre; an album gets up to two of its genre's.
+STYLES = {
+    "Indie": ["Dream pop", "Slowcore", "Jangle pop"],
+    "Electronic": ["Downtempo", "Trip hop", "House", "IDM"],
+    "Jazz": ["Cool jazz", "Hard bop", "Modal"],
+    "Folk": ["Chamber folk", "Folk rock"],
+    "Ambient": ["Drone", "Downtempo", "Field recordings"],
+    "Soul": ["Neo-soul", "Northern soul"],
+    "Rock": ["Post-rock", "Shoegaze", "Folk rock"],
+    "Pop": ["Synth-pop", "Chamber pop", "Dream pop"],
+}
+# The music section's stations, as `/hubs/sections/{id}?includeStations=1` lists them in the
+# hub `music.stations` (docs/research.md → Plex API → Stations, #107): the four Plex makes for
+# every music library. The demo's server plays them from the made-up tracks (`DemoPlexLibrary`).
+STATIONS = [
+    ("1", "Library Radio"), ("2", "Deep Cuts Radio"), ("3", "Time Travel Radio"),
+    ("4", "Random Album Radio"),
+]
 LABELS = ["Lantern Records", "Small Hours", "Tidewater Sound", "Copperline", "Field Notes Music"]
 CODECS = [("flac", "flac", 1011), ("alac", "m4a", 980), ("aac", "m4a", 256), ("mp3", "mp3", 320)]
 
@@ -162,6 +181,8 @@ def main():
     plan[30] = (plan[31][0], plan[31][1] + " (Deluxe Edition)", False)
 
     albums, tracks = [], []
+    # Styles draw from their own generator, so adding them left every other value as it was.
+    style_rng = random.Random(20261208)
     for index, (artist, album_title, compilation) in enumerate(plan):
         album_key = key()
         added = EPOCH + index * 86_400 * 3 + rng.randrange(86_400)
@@ -186,6 +207,10 @@ def main():
         # Not every server sends cover colours in album lists (docs/research.md → Plex API), and
         # some albums have no cover: a few demo albums lack each, so the shelf's fallbacks show
         # (#8): the cover's dominant colour, and a sleeve drawn for a missing cover.
+        genre = album["Genre"][0]["tag"]
+        styles = style_rng.sample(STYLES[genre], style_rng.choice([0, 1, 1, 2]))
+        if styles:
+            album["Style"] = [{"tag": style} for style in styles]
         if index % 10 == 6:
             del album["UltraBlurColors"]
         if index % 40 == 13:
@@ -203,11 +228,25 @@ def main():
         per_disc = rng.randrange(4, 12)
         album["leafCount"] = discs * per_disc
         codec, container_name, bitrate = rng.choice(CODECS)
+        # The audio stream's details for the format badge (#78), from the album's own generator
+        # so the shared one, and every name and number drawn after it, stays as it was.
+        album_rng = random.Random(int(album_key))
+        if codec in ("flac", "alac"):
+            bit_depth, sampling_rate = album_rng.choice(
+                [(16, 44100), (16, 44100), (24, 96000), (24, 48000), (16, 48000)])
+        else:
+            bit_depth, sampling_rate = None, 44100
         for disc in range(1, discs + 1):
             for number in range(1, per_disc + 1):
                 track_key = key()
                 part_id = int(track_key) + 500_000
                 duration = rng.randrange(95, 420) * 1000 + rng.randrange(1000)
+                stream = {
+                    "id": part_id + 500_000, "streamType": 2, "codec": codec, "channels": 2,
+                    "bitrate": bitrate, "samplingRate": sampling_rate,
+                }
+                if bit_depth is not None:
+                    stream["bitDepth"] = bit_depth
                 track = {
                     "ratingKey": track_key,
                     "key": f"/library/metadata/{track_key}",
@@ -232,9 +271,14 @@ def main():
                             "id": part_id,
                             "key": f"/library/parts/{part_id}/{added}/file.{container_name}",
                             "duration": duration, "container": container_name,
+                            "Stream": [stream],
                         }],
                     }],
                 }
+                # The user's rating on some tracks (#78), from the track's own generator.
+                track_rng = random.Random(int(track_key))
+                if track_rng.random() < 0.15:
+                    track["userRating"] = float(track_rng.randrange(1, 6) * 2)
                 if compilation:
                     track["originalTitle"] = rng.choice(artists[:-1])["title"]
                 if track["parentThumb"] is None:
@@ -251,7 +295,19 @@ def main():
     meta = {"librarySectionID": int(SECTION), "librarySectionTitle": "Demo Music",
             "identifier": "com.plexapp.plugins.library"}
 
+    # The section's hubs with its stations; another hub first, as a server lists several.
+    hubs = {"MediaContainer": {"size": 2, "librarySectionID": int(SECTION), "Hub": [
+        {"hubIdentifier": "music.recent.added", "context": "hub.music.recent.added",
+         "title": "Recently Added", "type": "album", "size": 0, "Metadata": []},
+        {"hubIdentifier": "music.stations", "context": "hub.music.stations", "title": "Stations",
+         "type": "playlist", "size": len(STATIONS), "Metadata": [
+             {"key": f"/library/sections/{SECTION}/stations/{number}", "type": "playlist",
+              "playlistType": "audio", "radio": True, "title": name}
+             for number, name in STATIONS]},
+    ]}}
+
     OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "hubs.json").write_text(json.dumps(hubs, ensure_ascii=False, indent=1) + "\n")
     for name, body in {
         "sections.json": sections,
         "artists.json": container("Metadata", artists, viewGroup="artist", **meta),
