@@ -154,4 +154,20 @@ struct NowPlayingTests {
         #expect(NowPlaying.needsUpdate(from: playing, to: paused))
         #expect(NowPlaying.needsUpdate(from: nil, to: playing))
     }
+
+    @Test("The system's controls show and set shuffle and repeat (#77)")
+    func shuffleAndRepeatForTheSystem() {
+        #expect(NowPlaying.shuffleType(true) == .items)
+        #expect(NowPlaying.shuffleType(false) == .off)
+        for mode in PlayQueue<String>.RepeatMode.allCases {
+            #expect(NowPlaying.repeatMode(NowPlaying.repeatType(mode)) == mode)
+        }
+        let playing = NowPlaying.Snapshot(track: track, status: .playing, elapsed: 10, duration: 200)
+        var shuffled = playing
+        shuffled.isShuffled = true
+        var repeating = playing
+        repeating.repeatMode = .one
+        #expect(NowPlaying.needsUpdate(from: playing, to: shuffled))
+        #expect(NowPlaying.needsUpdate(from: playing, to: repeating))
+    }
 }

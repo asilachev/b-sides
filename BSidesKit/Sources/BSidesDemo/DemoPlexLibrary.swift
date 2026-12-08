@@ -14,9 +14,13 @@ public struct DemoPlexLibrary: PlexLibrary {
 
     /// Loads the fixtures from the bundle. They ship with the package, so a failure is a bug in
     /// the package, not a runtime condition.
-    public init() {
+    ///
+    /// - Parameter copies: how many times the albums repeat, for trying a big library (#108):
+    ///   84 copies of the 120 albums make 10,080. A copy's rating key ends in `~n` and shares the
+    ///   original's tracks and cover.
+    public init(copies: Int = 1) {
         do {
-            fixtures = try Fixtures.load()
+            fixtures = try Fixtures.load().repeated(max(copies, 1))
         } catch {
             preconditionFailure("The demo library's fixtures don't decode: \(error)")
         }
@@ -63,7 +67,7 @@ public struct DemoPlexLibrary: PlexLibrary {
     }
 
     public func tracks(album ratingKey: String) async throws -> [PlexTrack] {
-        guard let tracks = fixtures.tracksByAlbum[ratingKey] else {
+        guard let tracks = fixtures.tracksByAlbum[Fixtures.original(ratingKey)] else {
             throw PlexError.notFound("/library/metadata/\(ratingKey)/children")
         }
         return tracks
@@ -75,6 +79,38 @@ public struct DemoPlexLibrary: PlexLibrary {
             throw PlexError.notFound("/library/metadata/\(ratingKey)")
         }
         return track
+    }
+
+    // MARK: Stations (#107)
+
+    /// The four stations Plex makes for a music section, from `hubs.json`.
+    public func stations(section: String) async throws -> [PlexStation] {
+        guard section == Self.musicSection else {
+            throw PlexError.notFound("/hubs/sections/\(section)")
+        }
+        return fixtures.stations
+    }
+
+    /// A station's tracks, made the way its name says from the made-up library, the same on
+    /// every run so tests can rely on them: Library Radio shuffles everything, Deep Cuts Radio
+    /// plays the albums nobody played, Time Travel Radio one decade, Random Album Radio one album.
+    public func tracks(station: PlexStation, count: Int) async throws -> [PlexTrack] {
+        guard let number = fixtures.stations.firstIndex(of: station) else {
+            throw PlexError.notFound(station.key)
+        }
+        var random = StationRandom(seed: UInt64(number + 1) &* 0x9E37_79B9_7F4A_7C15)
+        let albums = fixtures.albums
+        let chosen: [PlexAlbum]
+        switch number {
+        case 1: chosen = albums.filter { ($0.viewCount ?? 0) == 0 }
+        case 2: chosen = albums.filter { ($0.year ?? 0) >= 1990 && ($0.year ?? 0) < 2000 }
+        case 3: chosen = albums.isEmpty ? [] : [albums[Int(random.next() % UInt64(albums.count))]]
+        default: chosen = albums
+        }
+        let tracks = chosen.flatMap { fixtures.tracksByAlbum[Fixtures.original($0.ratingKey)] ?? [] }
+        // One album plays in its order; a radio shuffles.
+        let ordered = number == 3 ? tracks : tracks.shuffled(using: &random)
+        return Array(ordered.prefix(max(count, 0)))
     }
 
     public func cover(_ thumb: String, size: Int) async throws -> Data {
@@ -104,6 +140,32 @@ private struct Fixtures: Sendable {
     let tracksByAlbum: [String: [PlexTrack]]
     let tracksByKey: [String: PlexTrack]
     let albumsByThumb: [String: PlexAlbum]
+    let stations: [PlexStation]
+
+    /// The albums `copies` times over, the copies' rating keys ending in `~n`.
+    func repeated(_ copies: Int) -> Fixtures {
+        guard copies > 1 else { return self }
+        let more = (1..<copies).flatMap { copy in
+            albums.map { album in
+                PlexAlbum(
+                    ratingKey: "\(album.ratingKey)~\(copy)", title: album.title, titleSort: album.titleSort,
+                    parentRatingKey: album.parentRatingKey, parentTitle: album.parentTitle, year: album.year,
+                    originallyAvailableAt: album.originallyAvailableAt, studio: album.studio,
+                    thumb: album.thumb, leafCount: album.leafCount, viewCount: album.viewCount,
+                    lastViewedAt: album.lastViewedAt, userRating: album.userRating, addedAt: album.addedAt,
+                    updatedAt: album.updatedAt, genres: album.genres, styles: album.styles,
+                    ultraBlurColors: album.ultraBlurColors)
+            }
+        }
+        return Fixtures(
+            sections: sections, artists: artists, albums: albums + more, tracksByAlbum: tracksByAlbum,
+            tracksByKey: tracksByKey, albumsByThumb: albumsByThumb, stations: stations)
+    }
+
+    /// A copy's original rating key.
+    static func original(_ ratingKey: String) -> String {
+        ratingKey.split(separator: "~").first.map(String.init) ?? ratingKey
+    }
 
     static func load() throws -> Fixtures {
         let albums: [PlexAlbum] = try decode("albums")
@@ -119,8 +181,20 @@ private struct Fixtures: Sendable {
             albumsByThumb: Dictionary(
                 albums.compactMap { album in album.thumb.map { ($0, album) } },
                 uniquingKeysWith: { first, _ in first }
-            )
+            ),
+            stations: try decodeContainer(PlexHubs.self, "hubs").stations
         )
+    }
+
+    private static func decodeContainer<Container: Decodable & Sendable>(
+        _ type: Container.Type, _ name: String
+    ) throws -> Container {
+        guard
+            let url = Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "DemoLibrary")
+        else {
+            throw PlexError.notFound("DemoLibrary/\(name).json")
+        }
+        return try JSONDecoder().decode(PlexResponse<Container>.self, from: Data(contentsOf: url)).mediaContainer
     }
 
     private static func decode<Item: Decodable & Sendable>(_ name: String) throws -> [Item] {
@@ -133,5 +207,22 @@ private struct Fixtures: Sendable {
         let data = try Data(contentsOf: url)
         return try JSONDecoder().decode(PlexResponse<PlexPage<Item>>.self, from: data)
             .mediaContainer.items
+    }
+}
+
+/// A small seeded generator (SplitMix64), so the demo's stations shuffle the same way every run.
+struct StationRandom: RandomNumberGenerator {
+    private var state: UInt64
+
+    init(seed: UInt64) {
+        state = seed
+    }
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var value = state
+        value = (value ^ (value >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        value = (value ^ (value >> 27)) &* 0x94D0_49BB_1331_11EB
+        return value ^ (value >> 31)
     }
 }

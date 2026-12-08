@@ -42,6 +42,9 @@ public final class Player {
     /// How loud the player plays, from 0 (silent) to 1 (full), apart from the system's output
     /// volume (#70). Change it with `setVolume(_:)`; the app keeps it between launches.
     public private(set) var volume: Double = 1
+    /// Counts the tracks shown from the queue, so a track that plays again with repeat one,
+    /// the same queue entry, reads as a new play for the reports (#77).
+    public private(set) var trackStarts = 0
 
     @ObservationIgnored private let engine: any AudioEngine
     @ObservationIgnored private let source: any TrackSource
@@ -201,6 +204,29 @@ public final class Player {
     /// Steps counted as whole numbers and divided at the end, so three steps up is exactly 0.3.
     private static var stepsPerFullVolume: Double { (1 / volumeStep).rounded() }
 
+    // MARK: Shuffle and repeat (#77)
+
+    /// Shuffles the rest of the source, or puts it back in order (`PlayQueue.setShuffle`); the
+    /// track after the current one is loaded ahead again.
+    public func setShuffle(_ on: Bool) async {
+        await editQueue { $0.setShuffle(on) }
+    }
+
+    public func toggleShuffle() async {
+        await setShuffle(!queue.isShuffled)
+    }
+
+    /// Sets what happens at a track's end; the next track loaded ahead follows it, so repeat one
+    /// loads the current track again and repeat all the source's first after its last.
+    public func setRepeatMode(_ mode: PlayQueue<String>.RepeatMode) async {
+        await editQueue { $0.repeatMode = mode }
+    }
+
+    /// The repeat button: off, all, one, then off again.
+    public func cycleRepeatMode() async {
+        await setRepeatMode(queue.repeatMode.next)
+    }
+
     /// Changes the queue, such as "Play next" or a reorder, and keeps the engine in step: a new
     /// current entry starts, a new next entry is loaded ahead.
     public func editQueue(_ edit: (inout PlayQueue<String>) -> Void) async {
@@ -242,10 +268,10 @@ public final class Player {
         case .advanced(let id):
             guard let preloaded, preloaded.entry.id == id else {
                 // The engine moved to something we no longer expect: start over from the queue.
-                if queue.advance() == nil { stop() } else { await startCurrent(at: 0, playing: true) }
+                if queue.advanceAfterEnd() == nil { stop() } else { await startCurrent(at: 0, playing: true) }
                 return
             }
-            queue.advance()
+            queue.advanceAfterEnd()
             self.preloaded = nil
             generation += 1
             show(preloaded.track)
@@ -253,7 +279,7 @@ public final class Player {
             await preloadNext()
 
         case .ended:
-            if queue.advance() == nil {
+            if queue.advanceAfterEnd() == nil {
                 stop()
             } else {
                 // The next track wasn't loaded ahead in time: start it now, with a gap.
@@ -330,7 +356,7 @@ public final class Player {
     private func preloadNext() async {
         let generation = generation
         var peek = queue
-        guard queue.current != nil, let entry = peek.advance() else {
+        guard queue.current != nil, let entry = peek.advanceAfterEnd() else {
             if preloaded != nil {
                 preloaded = nil
                 engine.setNext(nil)
@@ -342,7 +368,7 @@ public final class Player {
             let next = try await source.track(for: entry.item)
             // Drop it if the current track or the queue changed while it loaded.
             var again = queue
-            guard generation == self.generation, again.advance()?.id == entry.id else { return }
+            guard generation == self.generation, again.advanceAfterEnd()?.id == entry.id else { return }
             preloaded = (entry, next)
             engine.setNext(AudioEngineItem(id: entry.id, url: next.streamURL))
         } catch {
@@ -352,6 +378,7 @@ public final class Player {
     }
 
     private func show(_ track: PlayableTrack) {
+        trackStarts += 1
         self.track = track
         duration = track.duration
         elapsed = 0

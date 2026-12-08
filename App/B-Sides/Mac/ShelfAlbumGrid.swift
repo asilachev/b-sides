@@ -83,16 +83,31 @@ struct ShelfAlbumGrid: View {
 
     private func card(_ index: Int, width: Double) -> some View {
         let album = albums[index]
-        let isMiddle = index == middle
-        return VStack(alignment: .leading, spacing: 8) {
+        return MacAlbumCard(album: album, covers: covers, width: width, isSelected: index == middle)
+            .onTapGesture(count: 2) { play?(album) }
+            .onTapGesture { select(index) }
+            .accessibilityHint("Selects the album on the shelf; a double click plays it")
+    }
+}
+
+/// An album's card (frame `Mac · Shelf` → Mac Card, #104): the cover, then the title and the
+/// artist under it. The selected album's card is marked in ink: the interface is grayscale
+/// (#102), where the frame draws it in blue. The grid under the shelf and the grid view (#108)
+/// share it.
+struct MacAlbumCard: View {
+    let album: ShelfAlbum
+    let covers: CoverStore
+    let width: Double
+    let isSelected: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
             InspectorCover(album: album, covers: covers, size: width)
                 .frame(width: width, height: width)
                 .clipShape(.rect(cornerRadius: 5))
                 .overlay {
-                    // The middle album's card is marked, in ink: the interface is grayscale
-                    // (#102), where the frame draws it in blue.
                     RoundedRectangle(cornerRadius: 5)
-                        .strokeBorder(isMiddle ? Palette.ink : .black.opacity(0.08), lineWidth: isMiddle ? 2 : 0.5)
+                        .strokeBorder(isSelected ? Palette.ink : .black.opacity(0.08), lineWidth: isSelected ? 2 : 0.5)
                 }
             VStack(alignment: .leading, spacing: 8) {
                 Text(album.title)
@@ -106,12 +121,9 @@ struct ShelfAlbumGrid: View {
         }
         .frame(width: width, alignment: .leading)
         .contentShape(.rect)
-        .onTapGesture(count: 2) { play?(album) }
-        .onTapGesture { select(index) }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAddTraits(isMiddle ? .isSelected : [])
-        .accessibilityHint("Selects the album on the shelf; a double click plays it")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 #endif

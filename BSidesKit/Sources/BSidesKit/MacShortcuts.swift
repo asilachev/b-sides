@@ -10,7 +10,9 @@ import Foundation
 ///   ⌥⌘→ move within the track, as in Music;
 /// - ⌘ with a letter goes somewhere: ⌘K to the sidebar's search field, as the frame `Mac · Shelf`
 ///   shows it (#104), with ⌘F, the Mac's standard Find, doing the same; ⌘L to the current song;
-/// - ⌥⌘ with a letter opens and closes the window's panes: ⌥⌘S the sidebar, ⌥⌘I the inspector.
+/// - ⌥⌘ with a letter opens and closes the window's panes: ⌥⌘S the sidebar, ⌥⌘I the inspector;
+/// - ⌘ with a digit picks the main area's view, as Finder's ⌘1 to ⌘4 pick its views: ⌘1 the
+///   shelf, ⌘2 the grid, ⌘3 the list (#108).
 ///
 /// The mini player keeps ⇧⌘M, Music's other shortcut for it: the HIG's standard shortcuts give
 /// ⌥⌘M to minimizing all of an app's windows, so it isn't ours to take.
@@ -26,6 +28,8 @@ public enum MacCommand: String, CaseIterable, Sendable {
     case search, find, goToCurrentSong
     // The window's panes and windows: ⌥⌘ with a letter.
     case toggleSidebar, toggleInspector, miniPlayer
+    // The main area's view: ⌘ with a digit.
+    case viewShelf, viewGrid, viewList
 
     /// The menu the command sits in; its title in the app.
     public enum Menu: String, Sendable {
@@ -33,6 +37,16 @@ public enum MacCommand: String, CaseIterable, Sendable {
         case view = "View"
         case controls = "Controls"
         case window = "Window"
+    }
+
+    /// The view a `.views` command picks.
+    public var viewMode: ShelfViewMode? {
+        switch self {
+        case .viewShelf: .shelf
+        case .viewGrid: .grid
+        case .viewList: .list
+        default: nil
+        }
     }
 
     /// Which part of the scheme the command belongs to.
@@ -45,6 +59,8 @@ public enum MacCommand: String, CaseIterable, Sendable {
         case goTo
         /// ⌥⌘ with a letter, or Music's ⇧⌘M: the panes and windows.
         case panes
+        /// ⌘ with a digit: the shelf, the grid or the list.
+        case views
     }
 
     public var family: Family {
@@ -53,6 +69,7 @@ public enum MacCommand: String, CaseIterable, Sendable {
         case .previousTrack, .nextTrack, .skipBack, .skipForward, .volumeUp, .volumeDown: .playback
         case .search, .find, .goToCurrentSong: .goTo
         case .toggleSidebar, .toggleInspector, .miniPlayer: .panes
+        case .viewShelf, .viewGrid, .viewList: .views
         }
     }
 
@@ -74,13 +91,16 @@ public enum MacCommand: String, CaseIterable, Sendable {
         case .toggleSidebar: MacShortcut("s", [.option, .command])
         case .toggleInspector: MacShortcut("i", [.option, .command])
         case .miniPlayer: MacShortcut("m", [.shift, .command])
+        case .viewShelf: MacShortcut("1", [.command])
+        case .viewGrid: MacShortcut("2", [.command])
+        case .viewList: MacShortcut("3", [.command])
         }
     }
 
     public var menu: Menu {
         switch self {
         case .search, .find: .edit
-        case .toggleSidebar, .toggleInspector: .view
+        case .toggleSidebar, .toggleInspector, .viewShelf, .viewGrid, .viewList: .view
         case .miniPlayer: .window
         default: .controls
         }
@@ -105,6 +125,10 @@ public enum MacCommand: String, CaseIterable, Sendable {
         case .toggleSidebar: context.showsSidebar ? "Hide Sidebar" : "Show Sidebar"
         case .toggleInspector: context.showsInspector ? "Hide Inspector" : "Show Inspector"
         case .miniPlayer: "Mini Player"
+        // As Finder names its views: "as Icons", "as List".
+        case .viewShelf: "as Shelf"
+        case .viewGrid: "as Grid"
+        case .viewList: "as List"
         }
     }
 
@@ -132,7 +156,7 @@ public enum MacCommand: String, CaseIterable, Sendable {
             return typingSafe && context.volume < 1
         case .volumeDown:
             return typingSafe && context.volume > 0
-        case .search, .find, .toggleSidebar, .toggleInspector:
+        case .search, .find, .toggleSidebar, .toggleInspector, .viewShelf, .viewGrid, .viewList:
             return context.hasLibraryWindow
         case .goToCurrentSong:
             return context.canGoToCurrentSong

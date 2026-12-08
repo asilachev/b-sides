@@ -130,14 +130,57 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 `ShelfGeometry.record(atX:y:…)` in `BSidesKit`):
 
 - **The window** follows the frame `Mac · Shelf` (#104): the system's sidebar (the search
-  field, "Search" with ⌘K, then Listen, Shelf with its count, Offline, then Playlists, with the
-  server and library at its foot, which open the settings); in the main area the kicker
+  field, "Search" with ⌘K, then Listen, Shelf with its count, Artists with its count, Genres &
+  styles, Stations, Offline, then Playlists, with the server and library at its foot, which open
+  the settings); in the main area the kicker
   ("120 ALBUMS · A–Z BY ARTIST"), the "Shelf" title and the sort chips (white well, mono
   capitals, the chosen one filled in ink), the shelf, the A–Z rail and the album grid; the
   inspector on the right. The frame draws the facing middle cover (#85) and the grayscale look
-  (Look, #102). Not built yet, so left out of the app and hidden in the frame (#87): the sidebar's
-  Artists, Genres & styles and Stations (#107), the view switch beside the chips (#108), and
-  playlists, which show "No playlists yet".
+  (Look, #102). Not built yet, so left out of the app and hidden in the frame (#87): playlists,
+  which show "No playlists yet". The frame's Artists, Genres & styles and Stations rows are built
+  (#107) but still hidden in the frame, which has no frames for their views yet.
+- **The views** (frame `Mac · Shelf` → Mac Views, #108; `ShelfViewMode`, `AlbumGridLayout`,
+  `AlbumGridSection` and `AlbumListSort` in `BSidesKit`): the view switch sits right of the sort
+  chips, styled like them: a white well with a hairline, an icon per view (the shelf, a grid, a
+  list), the chosen one on a grey well (#E7E9EC) in ink, the others in ink 3. ⌘1, ⌘2 and ⌘3 in
+  the View menu do the same, ticked like Finder's. The choice is saved (`StorageLocation.defaults`,
+  so an isolated run keeps its own). All three share one selection, the shelf's middle album, which
+  the inspector shows: switching views keeps it selected and in view.
+  - **Shelf:** the shelf, the A–Z rail and the album grid under it (below).
+  - **Grid:** every album as a card of the grid's style (cover, title, artist; the selected one
+    marked in ink), in the current sort, cards near the frame's 146 pt filling the width. On an
+    A–Z shelf a head per initial, the letter large in the display face and "12 ALBUMS" in mono,
+    pinned while its cards scroll by; in the other sorts no heads. A click selects, a double click
+    or Return plays; ← and → step a card, ↑ and ↓ a row in the same column. Only the rows on screen
+    are built.
+  - **List:** the Mac's own table: Title, Artist, Year, Genre, Tracks, Added and Plays, the
+    numbers in the mono face. It follows the sort chips until a click on a column's head sorts by
+    that column (a second click turns it round; names start A to Z, the date added and plays
+    newest and most first), and the header's line reads it ("BY PLAYS ↓"); no chip is filled
+    then, and a click on one goes back to the chips' order. Ties keep the chips' order and empty
+    values go last. A click selects, a double click, Return or the row's menu plays; the arrows
+    move as in any Mac table. The column sort is saved too.
+  - **Big libraries:** both are lazy (`LazyVStack`, the table), and `BSidesKit` shapes the data:
+    10,000 albums become rows, sections and seven column sorts in about 0.25 s in a debug build
+    (the test "10,000 albums become rows, sections and a sorted list quickly"). A debug run takes
+    `-BSidesDemoCopies 84` for a 10,080-album demo, and `-BSidesView`, `-BSidesListSort` and
+    `-BSidesSelect` to open a view, a column sort and a selection without a click.
+- **Artists and Genres & styles** (#107; `LibraryBrowse` in BSidesKit): a list 240 pt wide
+  beside a shelf of what's chosen, under its name in the display face, with the usual sort chips,
+  A–Z rail, grid and inspector. Artists go A–Z as the shelf sorts names, with their album count in
+  the mono face; Genres & styles lists the genres, then the styles, each with its album count, a
+  tag counted once per album whatever its case or accents. Both come from the cached albums, so
+  they open offline and send nothing; the first entry is chosen until the user picks one, and the
+  choice stays while the sidebar is elsewhere. The shelf's keys and the view switch work there as on the Shelf: the
+  chosen view is the same everywhere, so ⌘2 shows an artist's albums as a grid too.
+- **Stations** (#107): shown only when the server makes some, as Plex does for a music section
+  (Library, Deep Cuts, Time Travel and Random Album Radio). Tiles in the style of `01 Listen`: 112
+  pt high, radius 14, four covers from the library side by side (the same four every time, picked
+  by the station's key, since Plex sends no art) under an ink shade from 25 % to 94 %, the name in
+  white at 15 pt semibold and a line in mono capitals at 70 % white. A click asks the server for
+  the station's tracks, up to 200, and plays them in place of the queue; the line says "ASKING THE
+  SERVER…" meanwhile and "COULDN'T START: TRY AGAIN" if it fails. Artist, genre and mood radio
+  are left out (docs/research.md → Plex API → Stations).
 - **No toolbar** (#95): the content runs under a transparent title bar that holds only the
   window's buttons; there's no title, no sidebar button and no bar. The owner asked "Do we need a
   top navbar?": everything it held has a better place. The search field sits at the top of the
@@ -169,9 +212,10 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
     (the frame's green dot, grey since #102), and five stars on the right, ink for the rating and
     grey for the rest, halves shown when Plex holds one. A click on a star rates the track with
     that many, a click on its own rating clears it; the server hears it through the reporter, the
-    demo keeps it until it quits. Then the title, artist · album, the
-    seekprint (#79) with elapsed and "−remaining", previous, play or pause in a black circle and
-    next, the volume, and Up Next: "YOUR QUEUE · n" with Clear, then "FROM · album" with the
+    demo keeps it until it quits. Then the title, artist · album, the seekprint (#79) with
+    elapsed and "−remaining", shuffle, previous, play or pause in a black circle, next and repeat
+    (#77; ink with a dot under it when on, a quiet grey when off; repeat one shows its "1"), the
+    volume, and Up Next: "YOUR QUEUE · n" with Clear, then "FROM · album" with the
     whole album, every track in its order with its number (#98, `QueueDisplay`): the played ones
     at 45% opacity, the current one with a speaker in the accent instead of its number and its
     title in the accent, the rest as before. While a queued track plays, none is marked. A click
@@ -181,7 +225,7 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   - **Album** shows the album in the middle of the shelf, and always when nothing is loaded: its
     cover, title, artist, year, genre, label, a Play button and its tracks; a click on a track
     plays the album from it, and the playing track shows a speaker.
-  - Not built yet, and hidden in the frame (#87): shuffle and repeat (#77), and the Lyrics and About
+  - Not built yet, and hidden in the frame (#87): the Lyrics and About
     tabs (#80); Up Next shows without tabs until there's a second one, and can't be dragged to
     reorder yet (#81). The frame `Mac · Shelf · Album pane (#82)` draws the Album pane, and both
     frames the switch.
@@ -233,10 +277,23 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   | ⌘F | Find Album: the same, the Mac's standard Find | Edit |
   | ⌥⌘S | Show or Hide Sidebar | View |
   | ⌥⌘I | Show or Hide Inspector | View |
+  | ⌘1 ⌘2 ⌘3 | as Shelf, as Grid, as List: the main area's view, as Finder's ⌘1 to ⌘4 pick its views (#108) | View |
+  | ↑ ↓ | In the grid, the card a row up or down; in the list, the row (the table's own) | none: the grid's and the table's arrows |
   | ⇧⌘M | Mini Player | Window |
 
+  **Shuffle and Repeat** (#77) sit in Controls without a shortcut: a check mark for Shuffle, and
+  Off, All and One under Repeat. The Music app gives them none either (docs/research.md → Mac
+  shortcuts), ⌘S and ⌘R as some players use them would break the scheme's "⌘ with a letter goes
+  somewhere" (and ⌘S is the HIG's Save), and the buttons are one click away in Now Playing and
+  the mini player.
+
+  Artists, Genres & styles and Stations add no keys (#107): their lists take ↑ ↓ as any list
+  does, and their shelves the shelf's keys above.
+
   The pattern: plain keys act on the shelf, ⌘ with an arrow controls playback, ⌘ with a letter
-  goes somewhere, and ⌥⌘ with a letter opens and closes a pane. The mini player keeps ⇧⌘M, the
+  goes somewhere, ⌘ with a digit picks the view, and ⌥⌘ with a letter opens and closes a pane.
+  In the grid, ←, → and Return act as on the shelf; in the list the table keeps its own arrows and
+  Return, so the menu's ←, → and Return stand aside there. The mini player keeps ⇧⌘M, the
   Music app's other shortcut for it, because the HIG gives ⌥⌘M to Minimize All. No shortcut
   uses Control, which the HIG keeps for the system, so the system's ⌃⌘S and ⌃⌘I sidebar and
   inspector items are left out.
@@ -261,8 +318,8 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   and title aren't buttons.
 - **Menus:** the shortcuts above, in Edit, View, Controls and Window. The volume is the player's
   own, in steps of a tenth, kept between launches (#70); the settings are in the Settings window
-  (⌘,); the mini player (⇧⌘M) is a small window with the cover, track, artist and transport, and the seekprint
-  under them. The connect
+  (⌘,); the mini player (⇧⌘M) is a small window with the cover, track, artist and transport, shuffle
+  and repeat at its ends (#77), and the seekprint under them. The connect
   screens are cards of 520 pt in the middle of the window, with their buttons in them.
 
 ## The queue
@@ -281,11 +338,22 @@ What plays next, in two tiers (`PlayQueue` in `BSidesKit`, #10); the Up Next scr
   included and dimmed, so any of them can be played again (#98).
 - Both tiers can be reordered and edited; the current track and what already played can't. The
   queue, and how far into the track playback is, survive a relaunch.
+- **Shuffle** (#77) reorders the rest of the source at random; the current track keeps playing,
+  what already played keeps its place, and up next keeps the order the user gave it. Turning it
+  off puts what's left of the source back in its own order. While shuffled, playing an album
+  starts from a random track (from the chosen one, for a click on a track) and the others follow
+  shuffled, so the whole album plays, as in the Music app.
+- **Repeat** (#77) cycles off → all → one, as in the Music app. All: once up next and the source
+  are done, the source starts again from its top (in the same order, shuffled or not), and Back
+  on its first track goes round to its last. One: a track that ends plays again, gapless, and
+  counts as a new play for Plex; Next and Back still move on.
+- Shuffle and repeat are saved with the queue, and stay as they are when the queue empties or
+  another library opens; a queue saved before them loads with both off.
 - **Playing** (#9): `Player` in `BSidesKit` drives the queue through an `AudioEngine`
   (`AVQueuePlayer`), keeping the next track loaded so an album plays gapless. FLAC, ALAC, AAC and
   MP3 play as stored; anything else streams from the server's transcoder as HLS with AAC, which
   isn't gapless. The queue stops at its end. The lock screen, Control Center, the Mac's Now
-  Playing and headphone buttons control it (`NowPlaying`); AirPlay comes from the system picker.
+  Playing and headphone buttons control it, shuffle and repeat included (`NowPlaying`, #77); AirPlay comes from the system picker.
 - **One player per app** (#43): `PlaybackSession` points it at the library on the shelf. The saved
   queue comes back at launch only into the library it was saved from; opening another library
   empties it, since rating keys belong to one server. The demo plays made-up audio, quiet ticks
