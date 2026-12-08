@@ -49,6 +49,14 @@ enum MacDebugReport {
             for line in shortcuts(in: menu, path: []) {
                 log.notice("Menu shortcut: \(line, privacy: .public)")
             }
+            // Every item of Controls with its check mark, shortcut or not, such as Shuffle and
+            // Repeat (#77).
+            if let controls = menu.items.first(where: { $0.title == "Controls" })?.submenu {
+                // As if it were opening, so its items show what they would.
+                controls.delegate?.menuNeedsUpdate?(controls)
+                controls.update()
+                log.notice("Menu Controls: \(outline(of: controls), privacy: .public)")
+            }
         }
     }
 
@@ -77,6 +85,15 @@ enum MacDebugReport {
             }
         }
         return lines
+    }
+
+    /// "Play, Shuffle ✓, Repeat [Off ✓, All, One]": a menu's items, separators left out.
+    private static func outline(of menu: NSMenu) -> String {
+        menu.items.filter { !$0.isSeparatorItem }.map { item in
+            let check = item.state == .on ? " ✓" : ""
+            let sub = item.submenu.map { " [\(outline(of: $0))]" } ?? ""
+            return item.title + check + sub
+        }.joined(separator: ", ")
     }
 
     private static func name(of key: String) -> String {
