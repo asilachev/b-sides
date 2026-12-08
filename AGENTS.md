@@ -61,10 +61,12 @@ it, so Claude Code, Codex and any other agent read the same rules.
 | `build` | none yet (#24 adds the signed archive for TestFlight); `check` builds the app unsigned |
 | `shots` | none yet (#27 scripts them from demo data) |
 | `live` | none yet (#25 checks that TestFlight has the build) |
+| `ui-tests` | `scripts/ui-tests`: the Mac window's UI tests (`App/B-SidesUITests`, #71) on the demo library. They need the Mac's Automation Mode, which asks a password on a personal Mac, so they run on CI; `scripts/ui-tests build` only compiles them |
 
 **CI:** `.github/workflows/check.yml` runs `scripts/check` on every pull request and on `master`,
 on GitHub's `xcode-27` runner (macOS 27, arm64) with Xcode 27.2 pinned through `DEVELOPER_DIR`
-(#2). Moving to a newer Xcode is a change to that one line; check that the runner image still
+(#2), and `scripts/ui-tests` beside it in the `ui-tests` job, after turning on Automation Mode
+(#71). Moving to a newer Xcode is a change to those lines; check that the runner image still
 lists it.
 
 ## Running the app
@@ -173,6 +175,12 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   it offscreen to PNGs with `ImageRenderer`, then quits.
   `App/B-Sides/Fonts/` holds the bundled faces with
   their licences and sources; `AppFonts` registers them at launch and `Typeface` uses them (#51).
+- `App/B-SidesUITests/`: the Mac's XCUITest target (#71), macOS only, in the scheme's test action
+  (so `check`'s builds skip it). It reads the shelf by its accessibility identifier `shelf`, whose
+  value is the middle album, and the hover tip by `shelf.hoverTip`. `scripts/ui-tests` builds the
+  app ad-hoc signed, without the sandbox, as `com.silachev.bsides.uitesting`
+  (`BSIDES_BUNDLE_ID_SUFFIX`), because XCUITest quits a running copy of the app it launches: never
+  the owner's. Each test launches its own isolated demo run.
 - `docs/`: design, plan, decisions and research.
 
 <!-- layer core 1.0.1 · from agent-app-boilerplate; change it there and run adopt -->
