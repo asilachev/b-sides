@@ -7,7 +7,7 @@ import os
 ///
 /// - `-BSidesWindowSize <width>x<height>` sizes the window, to check the shelf at other sizes.
 /// - The report says whether the window has a toolbar or a title, where the search field sits,
-///   and every menu item with a shortcut.
+///   and every menu item with a shortcut, once per launch (#188).
 enum MacDebugReport {
     private static let log = Logger(subsystem: "com.silachev.bsides", category: "mac")
 
@@ -18,7 +18,13 @@ enum MacDebugReport {
         window.setContentSize(NSSize(width: parts[0], height: parts[1]))
     }
 
+    /// Whether this launch has logged its report: once per launch, not every time a library
+    /// opens, since the menus don't change between libraries (#188).
+    private static var hasReported = false
+
     static func window(_ window: NSWindow?) {
+        guard !hasReported else { return }
+        hasReported = true
         guard let window else {
             log.notice("Window report: no window")
             return
