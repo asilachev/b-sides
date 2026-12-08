@@ -395,8 +395,9 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   middle album whenever a shelf shows** (the Shelf, an artist's or a genre's, as shelf, grid or
   list), wherever the focus is. Until #151 it also needed the shelf to hold the focus, so
   wherever something else held it, Return went nowhere; the owner found it didn't play, by
-  steps not yet known. A click in the sidebar leaves the shelf its focus, so Space there still
-  opens the card; the list's table, the search field and the inspector's seekprint take it.
+  steps not yet known. Space reaches Play or Pause where nothing focused takes the key itself,
+  such as the mini player; a focused list or table (the sidebar, the list view) keeps Space, as
+  it does on every Mac, and the Controls menu's Play or Pause is a click away (UI tests, #151).
 - **Find:** ⌘K or ⌘F goes to the search field at the top of the sidebar, which rolls the shelf to the
   best match as you type (artist prefix, then title prefix, then a word, then anywhere; case and
   accents ignored), showing the shelf if the sidebar was elsewhere. The full search is #21.
