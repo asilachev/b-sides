@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Plays a track from disk when the store has it, and else streams it and keeps a copy (#128).
 ///
@@ -19,6 +20,8 @@ public actor CachingTrackSource: TrackSource {
     /// Called after a file lands in the store, so Settings and the shelf show it.
     private let onStored: @Sendable () -> Void
     private var fetching: [String: Task<Void, Never>] = [:]
+
+    private static let logger = Logger(subsystem: "com.silachev.bsides", category: "playback")
 
     /// How many tracks after the current one `prefetch` fetches.
     public static let prefetchCount = 2
@@ -108,7 +111,10 @@ public actor CachingTrackSource: TrackSource {
             try await fetcher.fetch(track.streamURL, to: partial)
             try Task.checkCancellation()
             let entry = try await store.add(stored, from: partial, fileExtension: ext)
-            log("Kept track \(track.item) on disk, \(entry.bytes) bytes; \(await store.usage) in all")
+            // Not a problem, so at debug level, not through `log`, which reports at error level.
+            let usage = await store.usage
+            Self.logger.debug(
+                "Kept track \(track.item, privacy: .public) on disk, \(entry.bytes) bytes; \(usage) in all")
             onStored()
         } catch {
             try? FileManager.default.removeItem(at: partial)
