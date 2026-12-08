@@ -131,4 +131,29 @@ struct KeychainCredentialsStoreTests {
         #expect(try store.token() == nil)
         #expect(try store.clientIdentifier() == identifier)
     }
+
+    #if os(macOS)
+        @Test(
+            "The Mac moves Keychain items it can read without a prompt into the file, then deletes them",
+            .enabled(
+                if: keychainAvailable,
+                "The data protection keychain refuses unsigned test runs (errSecMissingEntitlement)"
+            )
+        )
+        func legacyKeychainMigration() throws {
+            // The test run saved these items itself, so the Keychain lets it read them silently.
+            let store = Self.store
+            defer { try? store.removeAll() }
+            try store.setToken(PlexToken(Demo.token))
+            try store.setClientIdentifier("demo-client-0001")
+            let folder = FileCredentialsStoreTests.Folder()
+
+            let file = FileCredentialsStore(
+                file: folder.file, legacy: LegacyKeychainCredentials(service: store.service))
+            #expect(try file.token() == PlexToken(Demo.token))
+            #expect(try file.clientIdentifier() == "demo-client-0001")
+            #expect(try store.token() == nil, "The Keychain item is deleted once it's in the file")
+            #expect(try store.storedClientIdentifier() == nil)
+        }
+    #endif
 }

@@ -37,6 +37,10 @@ public struct ConnectProblem: Hashable, Sendable {
             self.init(
                 message: "A newer version of B-Sides saved this library. Update B-Sides to open it.",
                 recovery: .retry)
+        case CredentialsFileError.newerSchema:
+            self.init(
+                message: "A newer version of B-Sides saved your sign-in. Update B-Sides to use it.",
+                recovery: .retry)
         default:
             self.init(
                 message: "Something went wrong: \(error.localizedDescription)", recovery: .retry)

@@ -7,12 +7,12 @@ import Foundation
 #endif
 
 extension ConnectModel.Environment {
-    /// The app's own: the token in the Keychain, the choice in `UserDefaults`, the cache in
-    /// Application Support (AGENTS.md → Ground rules), and each server's music over HTTP
-    /// (`PlexServerLibrary`, #47).
+    /// The app's own: the token in the Keychain on the iPhone and in a file on the Mac (#103),
+    /// the choice in `UserDefaults`, the cache in Application Support (AGENTS.md → Ground rules),
+    /// and each server's music over HTTP (`PlexServerLibrary`, #47).
     static var app: Self {
         Self(
-            credentials: KeychainCredentialsStore(),
+            credentials: credentials,
             choices: UserDefaultsLibraryChoiceStore(),
             cacheRoot: try? LibraryStore.defaultRoot(),
             // Caches/Covers: the servers' cover art, and Caches/B-Sides/Levels: their tracks'
@@ -24,6 +24,27 @@ extension ConnectModel.Environment {
             .compactMap { $0 },
             demoLibrary: { DemoPlexLibrary() }
         )
+    }
+}
+
+extension ConnectModel.Environment {
+    /// Where the token and the client identifier live. The Mac's login keychain asks for the
+    /// password after every rebuild, so the Mac keeps them in a file in its container, moving over
+    /// once what an earlier build left in the Keychain if it reads without a prompt (#103). An
+    /// isolated run (#74) never looks in the Keychain.
+    private static var credentials: any CredentialsStore {
+        #if os(macOS)
+            guard let file = try? FileCredentialsStore.defaultFile() else {
+                // Application Support is always there on the Mac; with nowhere to save, the
+                // sign-in lasts until quit rather than reaching for the Keychain.
+                return InMemoryCredentialsStore()
+            }
+            return FileCredentialsStore(
+                file: file,
+                legacy: StorageLocation.isIsolated ? nil : LegacyKeychainCredentials())
+        #else
+            return KeychainCredentialsStore()
+        #endif
     }
 }
 
