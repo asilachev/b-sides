@@ -91,27 +91,8 @@ struct AlbumCard: View {
     /// `ImageRenderer` draws no scroll view's content.
     var scrolls = true
 
-    /// The card's size for the room it has: as large as fits, up to 820 × 520 pt, with the cover
-    /// as tall as the card's inside and the column beside it at least 330 pt wide.
-    struct Size: Equatable {
-        static let padding = 28.0
-        static let gap = 28.0
-        static let column = (min: 330.0, max: 400.0)
-
-        let width: Double
-        let height: Double
-        let cover: Double
-
-        init(room: CGSize) {
-            let height = min(max(room.height - 64, 360), 520)
-            let widthRoom = max(room.width - 64, 560)
-            let cover = max(min(height - 2 * Self.padding, widthRoom - 2 * Self.padding - Self.gap - Self.column.min), 200)
-            let column = min(max(widthRoom - 2 * Self.padding - Self.gap - cover, Self.column.min), Self.column.max)
-            self.cover = cover
-            self.height = height
-            width = 2 * Self.padding + cover + Self.gap + column
-        }
-    }
+    /// The card's size for the room it has (`AlbumCardSize` in BSidesKit, #201).
+    typealias Size = AlbumCardSize
 
     var body: some View {
         HStack(alignment: .top, spacing: Size.gap) {

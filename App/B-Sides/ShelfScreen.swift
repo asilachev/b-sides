@@ -353,6 +353,9 @@ struct ShelfScreen: View {
             ShelfMacSortChips(order: sortBinding, isActive: viewMode != .list || listSortValue.isEmpty)
             ShelfMacViewSwitch(mode: $viewMode)
         }
+        // The chips keep their labels in a narrow window; the title and kicker give way instead
+        // (#201: at 900 pt the chips were squeezed into a blank black pill).
+        .fixedSize()
         .padding(.bottom, 6)
         #else
         ShelfSortButton(order: sortBinding)
@@ -536,6 +539,12 @@ struct ShelfScreen: View {
         .accessibilityElement()
         .accessibilityLabel("Shelf")
         .accessibilityValue(accessibilityValue(at: position))
+        #if os(macOS)
+        // VoiceOver's actions on the shelf: Return's Play Album, which it couldn't reach before
+        // (HIG → Accessibility: custom views offer their actions, #201). The iPhone's shelf has
+        // its own Play button under it.
+        .accessibilityAction(named: "Play Album") { playMiddle() }
+        #endif
         // For the Mac's UI tests (#71), which click, hover and scroll on it.
         .accessibilityIdentifier("shelf")
         .accessibilityAdjustableAction { direction in

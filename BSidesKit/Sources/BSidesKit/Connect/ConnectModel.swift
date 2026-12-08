@@ -112,6 +112,8 @@ public final class ConnectModel {
     /// The step that failed last, for Retry.
     @ObservationIgnored private var retryStep: (@MainActor () async -> Void)?
     @ObservationIgnored private var isSignOutWired = false
+    /// `start()` has run: it restores the session once per launch.
+    @ObservationIgnored private var hasStarted = false
 
     public init(environment: Environment, device: Device) {
         self.environment = environment
@@ -123,7 +125,13 @@ public final class ConnectModel {
 
     /// Restores the last session: sign-in for a new install, the server list when no library was
     /// chosen, else the chosen library, from the cache when it has albums.
+    ///
+    /// Only the first call restores: every window the Mac opens (File → New Window, or the Dock
+    /// bringing a closed window back) starts the model too, and a second launch would leave the
+    /// demo and reload the library under the window already open (#201).
     public func start() async {
+        guard !hasStarted else { return }
+        hasStarted = true
         await wireSignOut()
         await perform { await self.launch() }
     }

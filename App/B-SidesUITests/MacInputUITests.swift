@@ -334,6 +334,34 @@ final class MacInputUITests: XCTestCase {
         }
     }
 
+    // MARK: Apple's HIG (#201)
+
+    /// File → New Window used to start the app over: the demo closed and both windows went
+    /// back to sign-in.
+    @MainActor
+    func testANewWindowKeepsTheDemoOpen() throws {
+        let app = try launch()
+        let windows = app.windows.count
+        app.typeKey("n", modifierFlags: .command)
+        XCTAssertTrue(wait { app.windows.count > windows }, "⌘N opened no window")
+        XCTAssertTrue(
+            wait { app.descendants(matching: .any).matching(identifier: "shelf").count >= 2 },
+            "The new window has no shelf")
+        XCTAssertFalse(app.buttons["Try the Demo"].exists, "A new window left the demo")
+    }
+
+    /// The system's "B-Sides Help" only said help isn't available; the Help menu keeps its
+    /// search until #197 writes the help.
+    @MainActor
+    func testTheHelpMenuHasNoDeadHelpItem() throws {
+        let app = try launch()
+        let help = app.menuBars.menuBarItems["Help"]
+        XCTAssertTrue(help.exists, "No Help menu")
+        help.click()
+        XCTAssertFalse(help.menuItems["B-Sides Help"].waitForExistence(timeout: 1), "The dead help item is back")
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
     // MARK: Helpers
 
     /// Launches the demo in a fresh isolated folder, removed after the test.
@@ -352,8 +380,9 @@ final class MacInputUITests: XCTestCase {
             // On the shelf: the view is a setting every isolated run shares, so a test that
             // switched to the list mustn't leave the next one there.
             "-BSidesView", "shelf",
-            // Inside the runner's 1024×768 screen, so the inspector is on it too.
-            "-BSidesWindowSize", "1000x680",
+            // Inside the runner's 1024×768 screen, so the inspector is on it too, and no
+            // narrower than the window's floor with every pane showing (`MacWindowSize`, #201).
+            "-BSidesWindowSize", "1020x680",
         ]
         app.launch()
         XCTAssertTrue(shelf(app).waitForExistence(timeout: 30), "The shelf never showed")

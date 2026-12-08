@@ -330,6 +330,36 @@ struct ConnectModelTests {
         #expect(model.phase == .signedOut)
     }
 
+    @Test("Starting again, as a second Mac window does, keeps the open demo (#201)")
+    func secondStartKeepsTheDemo() async throws {
+        let world = World()
+        let model = world.model()
+        await model.start()
+        await model.tryDemo()
+        await model.start()
+        guard case .ready(let loaded) = model.phase else {
+            Issue.record("Expected the demo shelf, got \(model.phase)")
+            return
+        }
+        #expect(loaded.isDemo)
+    }
+
+    @Test("Starting again keeps a signed-in library open without loading it again (#201)")
+    func secondStartKeepsTheLibrary() async throws {
+        let world = World()
+        let model = world.model()
+        await model.start()
+        try await signInAndOpenTapes(model)
+        let generation = model.libraryGeneration
+        await model.start()
+        guard case .ready(let loaded) = model.phase else {
+            Issue.record("Expected the shelf, got \(model.phase)")
+            return
+        }
+        #expect(!loaded.isDemo)
+        #expect(model.libraryGeneration == generation)
+    }
+
     @Test("Opening the demo while the saved library refreshes keeps the demo (#68)")
     func demoOutlastsRefresh() async throws {
         let world = World()

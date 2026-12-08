@@ -60,6 +60,9 @@ struct MacLibraryWindow: View {
             // One container for every place, so a change of place swaps what's in it, not the
             // split view's detail item (#156).
             ZStack { detail }
+                // Wide enough for the header's chips and view switch; the sidebar's and the
+                // inspector's minimums add to it while they show (`MacWindowSize`, #201).
+                .frame(minWidth: MacWindowSize.mainAreaMinWidth)
                 // While the inspector is hidden, a floating button brings it back (#152); the
                 // album card's scrim covers it.
                 .overlay(alignment: .topTrailing) {

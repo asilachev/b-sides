@@ -167,7 +167,7 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   `-BSidesGoToPlaying <seconds>` presses ⌘L (Go to Current Song, #86) that long after launch.
   On the Mac, `-BSidesWindowSize <w>x<h>` sizes the window, `-BSidesHideInspector YES` hides
   the inspector and `-BSidesInspectorTab lyrics|about` opens Now Playing on that tab (#80); a debug run logs the shelf's layout and the album grid's, the window's chrome
-  (toolbar, title bar, where the search field sits) and every menu shortcut under
+  (toolbar, title bar, where the search field sits) and every menu with its items and shortcuts under
   `com.silachev.bsides`, category `mac` (`MacDebugReport`, #95), since the agents' shell can't
   record the screen. The Mac's shortcuts are `MacCommand` in `BSidesKit`, one scheme with its
   tests (#96); the album grid under the Mac's shelf sizes itself with `ShelfGrid` (#104).
