@@ -32,6 +32,7 @@ final class AppPlayback {
     /// The library the session plays from, so a refresh that keeps it changes nothing.
     private var followed: ObjectIdentifier?
     private var autoplayed = false
+    private var following: Task<Void, Never>?
 
     init() {
         session = PlaybackSession(
@@ -54,13 +55,24 @@ final class AppPlayback {
 
     isolated deinit {
         path.cancel()
+        following?.cancel()
     }
 
     // MARK: Following the library
 
+    /// Follows `model` for as long as the app runs: the player points at what the shelf shows
+    /// after every change. Not a view's `.task(id:)`, which on the Mac sometimes never ran again
+    /// once the phase turned `.ready`, leaving no library open (#90).
+    func follow(_ model: ConnectModel) {
+        following?.cancel()
+        following = Task { [weak self] in
+            await model.follow { _ in await self?.update(to: model) }
+        }
+    }
+
     /// Points the player at what `model` shows: the demo, the chosen server once it answers, or
     /// nothing after leaving the demo or signing out.
-    func follow(_ model: ConnectModel) async {
+    private func update(to model: ConnectModel) async {
         switch model.phase {
         case .ready(let loaded):
             await open(model, isDemo: loaded.isDemo)

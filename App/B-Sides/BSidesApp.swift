@@ -17,8 +17,11 @@ struct BSidesApp: App {
         Self.isolateDataIfAsked()
         // Before the first view asks for the design's faces (#51).
         AppFonts.register()
-        _model = State(initialValue: ConnectModel(environment: .app, device: .current))
-        _playback = State(initialValue: AppPlayback())
+        let model = ConnectModel(environment: .app, device: .current)
+        let playback = AppPlayback()
+        playback.follow(model)
+        _model = State(initialValue: model)
+        _playback = State(initialValue: playback)
     }
 
     /// `-BSidesIsolatedData <folder>` keeps the token, the defaults, the caches and the queue of a
@@ -41,9 +44,6 @@ struct BSidesApp: App {
                     #endif
                     await model.start()
                     await Self.debugLaunch(model)
-                }
-                .task(id: PlaybackFollow(phase: model.phase, generation: model.libraryGeneration)) {
-                    await playback.follow(model)
                 }
                 .onChange(of: scenePhase) { _, phase in
                     // Saved on the way out, so a relaunch resumes there; the reports that waited
@@ -96,13 +96,6 @@ struct BSidesApp: App {
         // The Window menu's item is `MacCommands`', which has a shortcut; the scene's own has none.
         .commandsRemoved()
         #endif
-    }
-
-    /// What playback follows: the library on the shelf changes with the phase, or when the server
-    /// answers behind a shelf opened from the cache.
-    private struct PlaybackFollow: Hashable {
-        let phase: ConnectPhase
-        let generation: Int
     }
 
     /// `-BSidesLaunch demo` opens the demo and `-BSidesLaunch signIn` starts signing in, in a debug
