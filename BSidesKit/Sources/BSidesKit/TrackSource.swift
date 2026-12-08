@@ -18,10 +18,12 @@ public struct PlayableTrack: Hashable, Sendable {
     /// Carries the Plex token in its query (AGENTS.md → Ground rules): never log or show it as
     /// is; `PlexToken.redacting(_:)` hides it.
     public let streamURL: URL
+    /// The album's rating key, when the library knows it, for the cover (#70).
+    public let albumID: String?
 
     public init(
         item: String, title: String, artist: String, album: String, duration: Double?,
-        streamURL: URL
+        streamURL: URL, albumID: String? = nil
     ) {
         self.item = item
         self.title = title
@@ -29,6 +31,7 @@ public struct PlayableTrack: Hashable, Sendable {
         self.album = album
         self.duration = duration
         self.streamURL = streamURL
+        self.albumID = albumID
     }
 }
 

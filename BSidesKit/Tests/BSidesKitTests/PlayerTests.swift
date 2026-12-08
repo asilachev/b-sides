@@ -22,6 +22,7 @@ struct PlayerTests {
         private(set) var isPlaying = false
         private(set) var seeks: [Double] = []
         private(set) var stops = 0
+        private(set) var volume: Float = 1
 
         func load(_ item: AudioEngineItem, startingAt seconds: Double, next: AudioEngineItem?) {
             current = item
@@ -33,6 +34,7 @@ struct PlayerTests {
         func play() { isPlaying = true }
         func pause() { isPlaying = false }
         func seek(to seconds: Double) { seeks.append(seconds) }
+        func setVolume(_ volume: Float) { self.volume = volume }
 
         func stop() {
             current = nil
@@ -257,6 +259,83 @@ struct PlayerTests {
         player.seek(to: 500)
         #expect(engine.seeks == [200])
         #expect(player.elapsed == 200)
+    }
+
+    @Test("Seeking before anything is loaded does nothing")
+    func seekWithoutTrack() {
+        let player = makePlayer()
+        player.seek(to: 30)
+        #expect(engine.seeks.isEmpty)
+        #expect(player.elapsed == 0)
+    }
+
+    @Test("Seeking below zero lands at the start of the track")
+    func seekClampsAtStart() async {
+        let player = makePlayer()
+        await playAlbum(player)
+        player.seek(to: -5)
+        #expect(engine.seeks == [0])
+    }
+
+    // MARK: Volume (#70)
+
+    @Test("The volume starts full and reaches the engine when set")
+    func volumeReachesEngine() {
+        let player = makePlayer()
+        #expect(player.volume == 1)
+        player.setVolume(0.4)
+        #expect(player.volume == 0.4)
+        #expect(engine.volume == 0.4)
+    }
+
+    @Test("The volume stays between silent and full")
+    func volumeClamps() {
+        let player = makePlayer()
+        player.setVolume(1.7)
+        #expect(player.volume == 1)
+        player.setVolume(-0.2)
+        #expect(player.volume == 0)
+        #expect(engine.volume == 0)
+        player.setVolume(.nan)
+        #expect(player.volume == 0)
+    }
+
+    @Test("Volume up and down move a whole step and stop at the ends")
+    func volumeSteps() {
+        let player = makePlayer()
+        player.volumeUp()
+        #expect(player.volume == 1)
+        player.volumeDown()
+        player.volumeDown()
+        player.volumeDown()
+        #expect(player.volume == 0.7)
+        for _ in 0..<12 { player.volumeDown() }
+        #expect(player.volume == 0)
+        player.volumeUp()
+        player.volumeUp()
+        player.volumeUp()
+        #expect(player.volume == 0.3)
+    }
+
+    @Test("Volume steps from a slider's in-between value land on the next whole step")
+    func volumeStepsSnap() {
+        let player = makePlayer()
+        player.setVolume(0.47)
+        player.volumeUp()
+        #expect(player.volume == 0.5)
+        player.setVolume(0.47)
+        player.volumeDown()
+        #expect(player.volume == 0.4)
+    }
+
+    @Test("The volume holds across tracks")
+    func volumeHoldsAcrossTracks() async {
+        let player = makePlayer()
+        player.setVolume(0.3)
+        await playAlbum(player)
+        await player.next()
+        #expect(player.volume == 0.3)
+        #expect(engine.volume == 0.3)
     }
 
     // MARK: The token

@@ -24,7 +24,8 @@ final class AppPlayback {
 
     private let nowPlaying: NowPlaying
     private let path = NWPathMonitor()
-    private let catalog = TrackCatalog()
+    /// The tracks the app listed, so the Mac's Up Next can show their titles (#70).
+    let catalog = TrackCatalog()
     /// The library the session plays from, so a refresh that keeps it changes nothing.
     private var followed: ObjectIdentifier?
     private var autoplayed = false
@@ -37,6 +38,10 @@ final class AppPlayback {
             outboxes: .files,
             catalog: catalog)
         nowPlaying = NowPlaying(player: session.player)
+        // The volume the user left, apart from the system's (#70).
+        if let volume = StorageLocation.defaults.object(forKey: Self.volumeKey) as? Double {
+            session.player.setVolume(volume)
+        }
         path.pathUpdateHandler = { [weak self] path in
             guard path.status == .satisfied else { return }
             Task { @MainActor in self?.session.flush() }
@@ -92,7 +97,7 @@ final class AppPlayback {
         await session.open(library)
         #if DEBUG
             Self.logger.notice(
-                "Opened \(self.session.libraryKey ?? "nothing", privacy: .public): \(String(describing: self.player.status), privacy: .public) at \(Int(self.player.elapsed)) s, reporter \(self.session.reporter != nil)")
+                "Opened \(self.session.libraryKey ?? "nothing", privacy: .public): \(String(describing: self.player.status), privacy: .public) at \(Int(self.player.elapsed)) s, reporter \(self.session.reporter != nil), volume \(self.player.volume)")
         #endif
     }
 

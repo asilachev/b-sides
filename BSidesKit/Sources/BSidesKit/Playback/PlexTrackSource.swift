@@ -30,7 +30,7 @@ public struct PlexTrackSource: TrackSource {
             ratingKey: item, part: part, server: try await connection.streamServer())
         return PlayableTrack(
             item: item, title: info.title, artist: info.artist, album: info.album,
-            duration: info.duration, streamURL: stream.url)
+            duration: info.duration, streamURL: stream.url, albumID: info.albumID)
     }
 }
 

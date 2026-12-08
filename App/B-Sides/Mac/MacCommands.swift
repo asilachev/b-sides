@@ -1,9 +1,9 @@
 #if os(macOS)
 import SwiftUI
 
-/// The Mac's menus (#22): Find in the Edit menu, the mini player in the Window menu, and a
-/// Controls menu with the standard playback shortcuts. Media keys go through Now Playing, which the
-/// `Player` sets up (`NowPlaying` in BSidesKit).
+/// The Mac's menus (#22, #70): Find in the Edit menu, the mini player in the Window menu, and a
+/// Controls menu with the standard playback and volume shortcuts. Media keys go through Now
+/// Playing, which the `Player` sets up (`NowPlaying` in BSidesKit).
 struct MacCommands: Commands {
     let playback: AppPlayback
     @FocusedValue(\.libraryWindow) private var window
@@ -39,6 +39,15 @@ struct MacCommands: Commands {
             Button("Previous") { Task { await playback.previous() } }
                 .keyboardShortcut(.leftArrow, modifiers: .command)
                 .disabled(!playback.hasTrack || typing)
+            Divider()
+            // ⌘↑ and ⌘↓, as in the Mac's Music app (#70). A text field moves its caret to the
+            // start or the end with them, so they stand aside while the search field is typed in.
+            Button("Volume Up") { playback.volumeUp() }
+                .keyboardShortcut(.upArrow, modifiers: .command)
+                .disabled(typing || playback.player.volume >= 1)
+            Button("Volume Down") { playback.volumeDown() }
+                .keyboardShortcut(.downArrow, modifiers: .command)
+                .disabled(typing || playback.player.volume <= 0)
         }
     }
 }
