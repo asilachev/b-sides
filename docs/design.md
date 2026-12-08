@@ -144,15 +144,25 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
     tabs (#80); Up Next shows without tabs until there's a second one, and can't be dragged to
     reorder yet (#81). The frame doesn't draw the Album pane or the switch (#82).
 - **The seekprint** (frame → Inspector Seekprint, #79) is the scrubber drawn from the track's
-  loudness: bars about 4 pt wide and 2 pt apart, as many as fit (50 in the inspector), 30 pt
-  high, centred and rounded, the played ones in the accent and the rest light grey (#D5D8DD). A
-  bar counts as played once playback reaches its middle. Heights run from the track's loudest
-  moment down to 30 dB below it, the shortest bar about a sixth of the full height
-  (`Seekprint`). A click seeks there; a drag shows where it lands and seeks when let go; ← and →
-  move ten seconds once it has focus, and VoiceOver adjusts it the same way. Without levels (a
-  track the server hasn't analysed, docs/research.md → Plex API) it is the plain slider. The demo
-  draws made-up levels from each track's key. The mini player shows it too, 22 pt high, under its
-  row.
+  loudness, refined in #97: fine bars 2 pt wide and 1.5 pt apart with round ends, as many as fit
+  (86 in the inspector), 30 pt high and mirrored about the row's middle, so the track reads as one
+  soft envelope rather than a row of blocks. Centred rather than standing on a baseline: mirrored,
+  the quiet parts shrink to dots on the midline and the shape stays balanced under the title. The
+  played part is in the accent and the rest a quiet grey (#D9DCE1); the bar under the playhead
+  fills partway, so the accent glides instead of jumping a bar at a time (`SeekprintLayout`).
+  Every track's levels, the server's and the demo's, are spread over the bars, smoothed with a
+  Gaussian about a bar wide (wider for wider rows, so the shape holds at any width), and eased
+  into heights from the track's loudest moment down to 30 dB below it, raised to the power 1.6 so
+  verses and choruses differ in height instead of all reaching the top; the shortest bar is a
+  tenth of the height (`Seekprint`). A click seeks there; a drag shows where it lands and seeks
+  when let go; ← and → move ten seconds once it has focus, and VoiceOver adjusts it the same way.
+  Without levels (a track the server hasn't analysed, docs/research.md → Plex API) it is the
+  plain slider. The demo makes up levels shaped like a song from each track's key
+  (`DemoTrackLevels`): intro, verses, choruses, maybe a pre-chorus, an instrumental break, a
+  bridge or breakdown, and an outro, with lengths and loudness drawn per track, slow swells at
+  unrelated rates, a random walk, grain, the odd accent or drop, and a fade in and out, so no two
+  tracks look alike and none repeats a pattern. The mini player shows it too, 22 pt high, under
+  its row.
 - **The toolbar** has the small transport from #43 (what plays, back, play or pause, next) only
   while the inspector is hidden or shows the album, so the window always has one transport and
   never two (#70).
@@ -250,3 +260,6 @@ The owner's visual feedback, so later screens don't repeat a mistake.
 - 2026-12-08: "album in center should be visible in full and nicely turning away on scrolling."
   The middle record faces you with its whole cover, and turns away toward its side as the shelf
   rolls, instead of standing spine-on (#85).
+- 2026-12-08: "Track wave pattern shall be more elegant and less repetative." The seekprint's
+  bars became fine and smoothed into an envelope, and the demo's levels shaped like songs that
+  never repeat (#97).
