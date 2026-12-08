@@ -29,10 +29,13 @@ public protocol AudioEngine: AnyObject {
 public struct AudioEngineItem: Hashable, Sendable {
     public let id: UUID
     public let url: URL
+    /// What the request for `url` sends, such as the Plex token (#187).
+    public let headers: StreamHeaders
 
-    public init(id: UUID, url: URL) {
+    public init(id: UUID, url: URL, headers: StreamHeaders = .none) {
         self.id = id
         self.url = url
+        self.headers = headers
     }
 }
 

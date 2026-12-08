@@ -118,7 +118,7 @@ public final class QueuePlayerEngine: AudioEngine {
     // MARK: Observing
 
     private func makeLoaded(_ item: AudioEngineItem) -> Loaded {
-        let playerItem = AVPlayerItem(url: item.url)
+        let playerItem = AVPlayerItem(asset: Self.asset(for: item))
         let id = item.id
         let observation = playerItem.observe(\.status) { [weak self] playerItem, _ in
             let status = playerItem.status
@@ -127,6 +127,23 @@ public final class QueuePlayerEngine: AudioEngine {
         }
         return Loaded(id: item.id, item: playerItem, statusObservation: observation)
     }
+
+    /// The asset for `item`, its headers sent with every request (#187).
+    ///
+    /// `AVURLAssetHTTPHeaderFieldsKey` isn't in Apple's public headers: it's the option apps
+    /// have used since iOS 8 to send headers with an `AVURLAsset`'s requests, and the only one
+    /// that doesn't route the stream through an `AVAssetResourceLoaderDelegate` (which takes
+    /// custom schemes only, and would fetch the file itself). The risk: Apple may stop honouring
+    /// it, or review may object; then direct streams answer 401 and fail loudly, and the fix is
+    /// the resource loader (docs/research.md → Token in a header). A file on disk takes no
+    /// headers.
+    static func asset(for item: AudioEngineItem) -> AVURLAsset {
+        guard !item.headers.isEmpty, !item.url.isFileURL else { return AVURLAsset(url: item.url) }
+        return AVURLAsset(url: item.url, options: [headerFieldsKey: item.headers.fields])
+    }
+
+    /// The key's name as AVFoundation spells it.
+    static let headerFieldsKey = "AVURLAssetHTTPHeaderFieldsKey"
 
     private func itemStatusChanged(_ id: UUID, status: AVPlayerItem.Status, message: String) {
         switch status {

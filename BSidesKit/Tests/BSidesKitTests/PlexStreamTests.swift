@@ -48,13 +48,34 @@ struct PlexStreamTests {
         }
     }
 
-    @Test("Direct play is the part's path on the server with the token in the query")
+    @Test("Direct play is the part's path on the server, with no token in the URL")
     func directURL() {
         let url = stream(container: "flac", codec: "flac").url
         #expect(
             url.absoluteString
-                == "https://192-0-2-1.demo.plex.direct:32400/library/parts/301/1681152176/file?X-Plex-Token=demo-token-5f2c"
+                == "https://192-0-2-1.demo.plex.direct:32400/library/parts/301/1681152176/file"
         )
+    }
+
+    @Test("The stream's token goes in the X-Plex-Token header, which prints no value")
+    func tokenInHeader() {
+        let headers = PlexStream.headers(server: server)
+        #expect(headers.fields == ["X-Plex-Token": "demo-token-5f2c"])
+        let request = headers.request(for: stream(container: "flac", codec: "flac").url)
+        #expect(request.value(forHTTPHeaderField: "X-Plex-Token") == "demo-token-5f2c")
+        #expect(request.url?.absoluteString.contains("demo-token-5f2c") == false)
+        #expect(!"\(headers)".contains("demo-token-5f2c"))
+        #expect(!String(reflecting: headers).contains("demo-token-5f2c"))
+        var dumped = ""
+        dump(headers, to: &dumped)
+        #expect(!dumped.contains("demo-token-5f2c"))
+    }
+
+    @Test("A file on disk is asked for with no headers")
+    func fileTakesNoHeaders() {
+        let file = URL(filePath: "/tmp/bsides-demo/1.flac")
+        let request = PlexStream.headers(server: server).request(for: file)
+        #expect(request.allHTTPHeaderFields?.isEmpty ?? true)
     }
 
     @Test("A server behind a proxy path keeps its path")
@@ -66,10 +87,10 @@ struct PlexStreamTests {
             part: .init(key: "/library/parts/1/2/file.mp3", container: "mp3", audioCodec: "mp3"),
             server: proxied
         )
-        #expect(url.absoluteString == "https://demo.example/plex/library/parts/1/2/file.mp3?X-Plex-Token=t")
+        #expect(url.absoluteString == "https://demo.example/plex/library/parts/1/2/file.mp3")
     }
 
-    @Test("The transcode URL asks for HLS with AAC for the track, with the token")
+    @Test("The transcode URL asks for HLS with AAC for the track, with no token in it")
     func transcodeURL() throws {
         let session = UUID()
         let url = PlexStream.transcodeURL(ratingKey: "301", server: server, sessionID: session)
@@ -80,7 +101,8 @@ struct PlexStreamTests {
         #expect(query["protocol"] == "hls")
         #expect(query["transcodeSessionId"] == session.uuidString)
         #expect(query["X-Plex-Client-Identifier"] == "demo-client")
-        #expect(query["X-Plex-Token"] == "demo-token-5f2c")
+        #expect(query["X-Plex-Token"] == nil)
+        #expect(!url.absoluteString.contains("demo-token-5f2c"))
         // The profile's own `&` and `=` must stay inside its value.
         #expect(query["X-Plex-Client-Profile-Extra"]?.contains("audioCodec=aac") == true)
         #expect(query["context"] == nil)

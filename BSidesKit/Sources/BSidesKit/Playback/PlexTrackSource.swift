@@ -26,11 +26,12 @@ public struct PlexTrackSource: TrackSource {
             // A track Plex lists with no file, such as one whose file was deleted.
             throw PlexError.notFound("/library/metadata/\(item)")
         }
-        let stream = PlexStream.make(
-            ratingKey: item, part: part, server: try await connection.streamServer())
+        let server = try await connection.streamServer()
+        let stream = PlexStream.make(ratingKey: item, part: part, server: server)
         return PlayableTrack(
             item: item, title: info.title, artist: info.artist, album: info.album,
-            duration: info.duration, streamURL: stream.url, albumID: info.albumID)
+            duration: info.duration, streamURL: stream.url,
+            streamHeaders: PlexStream.headers(server: server), albumID: info.albumID)
     }
 }
 

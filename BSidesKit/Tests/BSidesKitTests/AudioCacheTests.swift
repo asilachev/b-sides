@@ -20,8 +20,12 @@ struct AudioCacheTests {
             self.failing = failing
         }
 
-        func fetch(_ url: URL, to destination: URL) async throws {
+        let requests = Mutex<[URLRequest]>([])
+
+        func fetch(_ request: URLRequest, to destination: URL) async throws {
+            let url = try #require(request.url)
             fetched.withLock { $0.append(url) }
+            requests.withLock { $0.append(request) }
             if failing { throw AudioFetchError.status(500) }
             try Data(repeating: 7, count: size).write(to: destination)
         }
@@ -42,10 +46,11 @@ struct AudioCacheTests {
             calls.withLock { $0.append(item) }
             let path = transcoded.contains(item)
                 ? "/music/:/transcode/universal/start.m3u8" : "/library/parts/\(item)/1/file.flac"
-            let url = URL(string: "https://192-0-2-1.demo.plex.direct:32400\(path)?X-Plex-Token=demo-token-not-real")!
+            let url = URL(string: "https://192-0-2-1.demo.plex.direct:32400\(path)")!
             return PlayableTrack(
                 item: item, title: "Track \(item)", artist: "The Paper Lanterns",
-                album: "Night Ferry", duration: 200, streamURL: url, albumID: "album-1")
+                album: "Night Ferry", duration: 200, streamURL: url,
+                streamHeaders: StreamHeaders(token: PlexToken("demo-token-not-real")), albumID: "album-1")
         }
 
         var count: Int { calls.withLock { $0.count } }
@@ -238,6 +243,35 @@ struct AudioCacheTests {
         #expect(again.albumID == "album-1")
         #expect(server.count == 1)
         #expect(fetcher.count == 1)
+    }
+
+    @Test("A cache fetch and a download send the token in the header, never in the URL")
+    func fetchSendsTokenInHeader() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let fetcher = FakeFetcher()
+        let downloads = FakeFetcher()
+        let store = try makeStore()
+        let source = CachingTrackSource(
+            store: store, upstream: CountingSource(), fetcher: fetcher, downloadFetcher: downloads,
+            catalog: TrackCatalog(), log: { _ in })
+        _ = try await source.track(for: "101")
+        try await source.download(
+            DownloadedAlbum(
+                albumID: "album-2", title: "Night Ferry", artist: "The Paper Lanterns",
+                tracks: [track("102", album: "album-2")], added: Date()))
+        await source.finishFetching()
+
+        let requests = fetcher.requests.withLock { $0 } + downloads.requests.withLock { $0 }
+        #expect(requests.count == 2)
+        for request in requests {
+            #expect(request.url?.absoluteString.contains("demo-token-not-real") == false)
+            #expect(request.url?.query() == nil)
+            #expect(request.value(forHTTPHeaderField: "X-Plex-Token") == "demo-token-not-real")
+        }
+        // Played from disk, the track needs no header.
+        let again = try await source.track(for: "101")
+        #expect(again.streamURL.isFileURL)
+        #expect(again.streamHeaders.isEmpty)
     }
 
     @Test("Offline, tracks on disk play and the others can't")
