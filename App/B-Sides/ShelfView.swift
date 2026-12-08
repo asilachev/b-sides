@@ -26,11 +26,12 @@ struct ShelfView: View {
             ZStack {
                 ForEach(indices, id: \.self) { index in
                     ShelfRecord(
-                        album: covers.dressed(albums[index]),
+                        album: albums[index],
                         placement: geometry.record(at: Double(index) - position),
                         recordHeight: geometry.recordHeight,
                         spineWidth: geometry.recordHeight * geometry.spineShare,
-                        cover: covers.image(albums[index], pixels: pixels)
+                        covers: covers,
+                        pixels: pixels
                     )
                     .dimmedWhenOffline(albums[index].id)
                     .task(id: CoverStore.Key(albums[index], pixels: pixels)) {
@@ -56,9 +57,14 @@ private struct ShelfRecord: View {
     /// drawn at.
     let recordHeight: Double
     let spineWidth: Double
-    let cover: CGImage?
+    /// Read here, not in the shelf, so a cover or a spine colour arriving redraws only its own
+    /// record (#149).
+    let covers: CoverStore
+    let pixels: Int
 
     var body: some View {
+        let album = covers.dressed(album)
+        let cover = covers.image(album, pixels: pixels)
         let h = recordHeight
         let scale = placement.scale
         ZStack {

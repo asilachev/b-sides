@@ -114,7 +114,8 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
     fills it from any `PlexLibrary`. Bump `schemaVersion` only with a step in
     `LibraryFileFormat.migrations`: old files migrate, never wipe. Only sign-out removes it
     (`removeAll()` from `PlexAccount.onSignOut`). `LibraryBrowse` groups the cached albums into
-    artists, genres and styles for the Mac's sidebar (#107).
+    artists, genres and styles for the Mac's sidebar (#107), and notes each one's albums as it
+    goes (`albums(of:)`, #149).
   - `Connect/`: the flow from launch to the shelf (#55). `ConnectModel` (`@Observable`, main
     actor) holds the `ConnectPhase`, signs in, lists servers and sections, loads the choice through
     `PlexServerLibrary` and `LibrarySync`, opens the shelf from the cache at relaunch, and signs
@@ -166,6 +167,14 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   `com.silachev.bsides`, category `mac` (`MacDebugReport`, #95), since the agents' shell can't
   record the screen. The Mac's shortcuts are `MacCommand` in `BSidesKit`, one scheme with its
   tests (#96); the album grid under the Mac's shelf sizes itself with `ShelfGrid` (#104).
+  Views never sort, map or filter the library in a body (#149): `ShelfArrangement` in BSidesKit
+  holds a part of the library in one order with its A–Z index, list rows and search names, and
+  the app's `ShelfCache` keeps the recent ones (the Mac prepares the shelf's five sorts in the
+  background) and each sidebar choice's albums, the same arrays until the library changes.
+  `CoverStore` lets each cover be observed on its own. `-BSidesSwitchBench YES` in a debug
+  build, with `-BSidesDemoCopies 84`, walks the window's switches and logs each one's time under
+  category `bench` (`MacSwitchBench`); `-BSidesSwitchRepeat sort|place|listen|artist|list|view`
+  repeats one, for a profile.
   Space on the shelf opens `AlbumCard` over the main area (#151); `-BSidesAlbumCard YES` opens
   it at launch and `-BSidesRenderAlbumCard <folder>` draws it offscreen into PNGs, then quits.
   `App/B-Sides/Statistics/` holds the Statistics screen (#130), drawn with Swift Charts,
