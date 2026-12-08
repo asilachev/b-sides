@@ -79,13 +79,13 @@ final class MacInputUITests: XCTestCase {
         let middleAlbum = try middle(app)
         let tip = app.descendants(matching: .any)["shelf.hoverTip"]
 
-        // The middle record: its title, and Space to play it.
+        // The middle record: its title, and Return to play it (#151).
         shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).hover()
         XCTAssertTrue(tip.waitForExistence(timeout: timeout), "No hover tip over the middle record")
         let title = String(middleAlbum.split(separator: ",").first ?? "")
         XCTAssertTrue(
-            wait { text(of: tip).contains(title) && text(of: tip).contains("SPACE TO PLAY") },
-            "Tip “\(text(of: tip))” over the middle record doesn't name “\(title)” and Space")
+            wait { text(of: tip).contains(title) && text(of: tip).contains("RETURN TO PLAY") },
+            "Tip “\(text(of: tip))” over the middle record doesn't name “\(title)” and Return")
 
         // Another record: a click selects it.
         shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).hover()
@@ -96,13 +96,34 @@ final class MacInputUITests: XCTestCase {
 
     // MARK: Playing
 
+    /// Away from the shelf, Space plays, then pauses (#151): here in the mini player, which has
+    /// no shelf to give Space to the album card.
     @MainActor
-    func testSpacePlaysTheMiddleAlbumThenPauses() throws {
+    func testSpacePlaysAndPausesAwayFromTheShelf() throws {
         let app = try launch()
-        app.typeKey(" ", modifierFlags: [])
-        XCTAssertTrue(app.menuBars.menuItems["Pause"].waitForExistence(timeout: timeout), "Space didn't play")
+        // Something to play first: Return plays the middle album, then the mini player opens.
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(app.menuBars.menuItems["Pause"].waitForExistence(timeout: timeout), "Return didn't play")
+        app.typeKey("m", modifierFlags: [.shift, .command])
+        XCTAssertTrue(app.windows["Mini Player"].waitForExistence(timeout: timeout))
         app.typeKey(" ", modifierFlags: [])
         XCTAssertTrue(app.menuBars.menuItems["Play"].waitForExistence(timeout: timeout), "Space didn't pause")
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(app.menuBars.menuItems["Pause"].waitForExistence(timeout: timeout), "Space didn't play")
+    }
+
+    /// With the shelf focused Space opens the card, and Play/Pause stays a click away in the
+    /// Controls menu (#151).
+    @MainActor
+    func testPlayStaysInTheControlsMenuWithTheShelfFocused() throws {
+        let app = try launch()
+        let controls = app.menuBars.menuBarItems["Controls"]
+        controls.click()
+        let play = controls.menuItems["Play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 2), "No Play in the Controls menu")
+        play.click()
+        XCTAssertTrue(app.menuBars.menuItems["Pause"].waitForExistence(timeout: timeout), "Play in the menu didn't play")
+        XCTAssertFalse(albumCard(app).exists, "Play in the menu opened the album card")
     }
 
     @MainActor
@@ -110,6 +131,53 @@ final class MacInputUITests: XCTestCase {
         let app = try launch()
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(app.menuBars.menuItems["Pause"].waitForExistence(timeout: timeout), "Return didn't play")
+    }
+
+    /// A click in the sidebar takes the focus from the shelf; Return still plays its middle album
+    /// (#151: it used to go nowhere).
+    @MainActor
+    func testReturnPlaysAfterTheSidebarTookTheFocus() throws {
+        let app = try launch()
+        try focusTheSidebar(app)
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(
+            app.menuBars.menuItems["Pause"].waitForExistence(timeout: timeout),
+            "Return didn't play with the focus in the sidebar")
+    }
+
+    // MARK: The album card
+
+    /// Space on the shelf opens the middle album's card; ← and → step the shelf with it open and
+    /// the card follows; Space and Esc close it; Return plays from it (#151).
+    @MainActor
+    func testSpaceOpensTheAlbumCardThatFollowsTheShelf() throws {
+        let app = try launch()
+        let card = albumCard(app)
+        let start = try middle(app)
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(card.waitForExistence(timeout: timeout), "Space didn't open the album card")
+        XCTAssertFalse(app.menuBars.menuItems["Pause"].exists, "Space on the shelf played")
+        try waitForCard(app, toShow: start)
+
+        app.typeKey(.rightArrow, modifierFlags: [])
+        let next = try waitForChange(app, from: start)
+        try waitForCard(app, toShow: next)
+        app.typeKey(.leftArrow, modifierFlags: [])
+        try waitFor(app, toShow: start)
+        try waitForCard(app, toShow: start)
+
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(wait { !card.exists }, "Space didn't close the album card")
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(card.waitForExistence(timeout: timeout), "Space didn't open the card again")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(wait { !card.exists }, "Esc didn't close the album card")
+
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(card.waitForExistence(timeout: timeout))
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(
+            app.menuBars.menuItems["Pause"].waitForExistence(timeout: timeout), "Return didn't play from the card")
     }
 
     @MainActor
@@ -126,6 +194,43 @@ final class MacInputUITests: XCTestCase {
         _ = try waitForChange(app, from: playing)
         app.typeKey("l", modifierFlags: .command)
         try waitFor(app, toShow: playing)
+    }
+
+    // MARK: Downloads
+
+    /// A right-click on a record offers Download, then Remove Download once it's on disk (#150).
+    @MainActor
+    func testTheShelfsMenuDownloadsAnAlbum() throws {
+        let app = try launch()
+        let shelf = self.shelf(app)
+        let record = shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        record.rightClick()
+        let download = app.menuItems["Download"].firstMatch
+        XCTAssertTrue(download.waitForExistence(timeout: timeout), "No Download in the record's menu")
+        XCTAssertTrue(download.isEnabled, "Download is disabled in the demo")
+        download.click()
+        // Once started, the menu offers to cancel it, then to remove it when it's on disk.
+        XCTAssertTrue(
+            wait {
+                record.rightClick()
+                let started = ["Remove Download", "Cancel Download"].contains {
+                    app.menuItems[$0].firstMatch.waitForExistence(timeout: 1)
+                }
+                app.typeKey(.escape, modifierFlags: [])
+                return started
+            }, "The record's menu never offered to cancel or remove the download")
+    }
+
+    /// The cards in the grid under the shelf have the same menu (#150).
+    @MainActor
+    func testAGridCardsMenuOffersDownload() throws {
+        let app = try launch()
+        let card = app.descendants(matching: .any)["shelf.gridCard"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: timeout), "No card in the grid under the shelf")
+        card.rightClick()
+        XCTAssertTrue(app.menuItems["Download"].firstMatch.waitForExistence(timeout: timeout), "No Download in the card's menu")
+        XCTAssertTrue(app.menuItems["Play"].firstMatch.exists, "No Play in the card's menu")
+        app.typeKey(.escape, modifierFlags: [])
     }
 
     // MARK: Search
@@ -165,6 +270,28 @@ final class MacInputUITests: XCTestCase {
         XCTAssertTrue(wait { albumPane.exists && albumPane.isHittable }, "⌥⌘I didn't show the inspector")
     }
 
+    /// While the inspector is hidden, a floating button at the top right of the main area brings
+    /// it back (#152).
+    @MainActor
+    func testAButtonBringsBackTheHiddenInspector() throws {
+        let app = try launch()
+        let albumPane = app.buttons["Album"].firstMatch
+        let show = app.descendants(matching: .any)["showInspector"].firstMatch
+        XCTAssertTrue(albumPane.waitForExistence(timeout: timeout))
+        XCTAssertFalse(show.exists, "The button showed with the inspector open")
+
+        app.typeKey("i", modifierFlags: [.option, .command])
+        XCTAssertTrue(show.waitForExistence(timeout: timeout), "No button to bring back the hidden inspector")
+        XCTAssertTrue(show.isHittable)
+        // Top right of the main area, above the sort chips and the view switch.
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(show.frame.midX, window.midX, "The button isn't on the right")
+        XCTAssertLessThan(show.frame.minY - window.minY, 90, "The button isn't at the top")
+        show.click()
+        XCTAssertTrue(wait { albumPane.exists && albumPane.isHittable }, "The button didn't bring back the inspector")
+        XCTAssertTrue(wait { !show.exists }, "The button stayed with the inspector back")
+    }
+
     @MainActor
     func testShiftCommandMOpensTheMiniPlayer() throws {
         let app = try launch()
@@ -188,7 +315,7 @@ final class MacInputUITests: XCTestCase {
         let app = try launch()
         let table: [(menu: String, items: [String])] = [
             ("Controls", [
-                "Previous Album", "Next Album", "Play Album", "Play", "Previous", "Next",
+                "Previous Album", "Next Album", "Play Album", "Show Album Card", "Play", "Previous", "Next",
                 "Back 10 Seconds", "Forward 10 Seconds", "Volume Up", "Volume Down", "Go to Current Song",
             ]),
             ("Edit", ["Search", "Find Album"]),
@@ -222,6 +349,9 @@ final class MacInputUITests: XCTestCase {
             "-ApplePersistenceIgnoreState", "YES",
             // Shows the middle album as text for `middle(_:)`.
             "-BSidesUITesting", "YES",
+            // On the shelf: the view is a setting every isolated run shares, so a test that
+            // switched to the list mustn't leave the next one there.
+            "-BSidesView", "shelf",
             // Inside the runner's 1024×768 screen, so the inspector is on it too.
             "-BSidesWindowSize", "1000x680",
         ]
@@ -236,6 +366,30 @@ final class MacInputUITests: XCTestCase {
     @MainActor
     private func shelf(_ app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any)["shelf"].firstMatch
+    }
+
+    @MainActor
+    private func albumCard(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["albumCard"].firstMatch
+    }
+
+    /// Waits for the album card to show `album` ("title, artist"), by its title.
+    @MainActor
+    private func waitForCard(_ app: XCUIApplication, toShow album: String) throws {
+        let title = String(album.split(separator: ",").first ?? "")
+        let element = app.descendants(matching: .any)["albumCard.title"].firstMatch
+        XCTAssertTrue(
+            wait { element.exists && text(of: element).contains(title) },
+            "The album card shows “\(element.exists ? text(of: element) : "nothing")”, not “\(title)”")
+    }
+
+    /// Clicks the sidebar's Shelf row, which takes the keyboard focus from the shelf and leaves
+    /// the shelf showing.
+    @MainActor
+    private func focusTheSidebar(_ app: XCUIApplication) throws {
+        let row = app.outlines.staticTexts["Shelf"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: timeout), "No Shelf row in the sidebar")
+        row.click()
     }
 
     /// The middle album, "title, artist", from the text the shelf shows under `-BSidesUITesting`.

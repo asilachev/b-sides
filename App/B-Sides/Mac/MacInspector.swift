@@ -138,3 +138,36 @@ struct InspectorCover: View {
     }
 }
 #endif
+
+#if os(macOS)
+/// Brings back the hidden inspector (frame `Mac · Shelf · inspector hidden (#152)`): a small
+/// floating Liquid Glass button at the top right of the main area, above the sort chips and the
+/// view switch, so the window shows how to get the inspector back without a toolbar (#95). The
+/// View menu's Show Inspector (⌥⌘I) does the same.
+struct ShowInspectorButton: View {
+    let show: () -> Void
+
+    /// Its side, and how far it sits from the main area's top: clear of the header's chips,
+    /// which start about 40 pt down.
+    static let size = 28.0
+    static let top = 6.0
+
+    var body: some View {
+        Button(action: show) {
+            Image(systemName: "sidebar.trailing")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Palette.ink)
+                .frame(width: Self.size, height: Self.size)
+                // A floating control, so glass (docs/design.md → Liquid Glass).
+                .glassEffect(.regular.interactive(), in: .circle)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .help("Show Inspector (\(MacCommand.toggleInspector.shortcut.description))")
+        .accessibilityLabel("Show Inspector")
+        .accessibilityIdentifier("showInspector")
+        .padding(.top, Self.top)
+        .padding(.trailing, ShelfLayout.macMargin)
+    }
+}
+#endif

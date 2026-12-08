@@ -15,8 +15,12 @@ struct MacAlbumTable: NSViewRepresentable {
     let selectedID: String?
     /// Albums that can't play now are dimmed (#134).
     let availability: OfflineAvailability?
+    /// For the download in a row's menu (#150).
+    let playback: AppPlayback?
     let select: (String) -> Void
     let play: (String) -> Void
+    /// The album of a row, for its download.
+    let album: (String) -> ShelfAlbum?
     @Binding var sort: AlbumListSort?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -139,6 +143,11 @@ struct MacAlbumTable: NSViewRepresentable {
                     table.deselectAll(nil)
                 }
             }
+            if firstTime {
+                // The list takes the keys when it opens, as the SwiftUI table did: the arrows,
+                // Return, and Space for Play/Pause (#151).
+                DispatchQueue.main.async { [weak table] in table?.window?.makeFirstResponder(table) }
+            }
         }
 
         private func center(_ row: Int) {
@@ -148,7 +157,6 @@ struct MacAlbumTable: NSViewRepresentable {
             let y = max(0, min(rect.midY - clip.bounds.height / 2, table.bounds.height - clip.bounds.height))
             clip.scroll(to: NSPoint(x: clip.bounds.origin.x, y: y))
             table.enclosingScrollView?.reflectScrolledClipView(clip)
-            table.window?.makeFirstResponder(table)
         }
 
         // MARK: Data
@@ -224,14 +232,47 @@ struct MacAlbumTable: NSViewRepresentable {
         func menuNeedsUpdate(_ menu: NSMenu) {
             menu.removeAllItems()
             guard let table, rows.indices.contains(table.clickedRow) else { return }
-            let item = NSMenuItem(title: "Play", action: #selector(playClicked(_:)), keyEquivalent: "")
+            let id = rows[table.clickedRow].id
+            menu.autoenablesItems = false
+            menu.addItem(item("Play", symbol: "play.fill", id: id, action: #selector(playClicked(_:))))
+            // The album's download, as `AlbumDownloadMenuItem` offers it (#150).
+            guard let playback = parent?.playback, parent?.album(id) != nil else { return }
+            menu.addItem(.separator())
+            if let status = playback.offline.status(album: id) {
+                menu.addItem(item(
+                    status.isComplete ? "Remove Download" : "Cancel Download",
+                    symbol: status.isComplete ? "trash" : "xmark.circle", id: id,
+                    action: #selector(removeDownloadClicked(_:))))
+            } else {
+                let download = item("Download", symbol: "arrow.down.circle", id: id, action: #selector(downloadClicked(_:)))
+                // A new download needs the server, for the album's tracks.
+                download.isEnabled = playback.canDownload
+                menu.addItem(download)
+            }
+        }
+
+        private func item(_ title: String, symbol: String, id: String, action: Selector) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
             item.target = self
-            item.representedObject = rows[table.clickedRow].id
-            menu.addItem(item)
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            item.representedObject = id
+            return item
         }
 
         @objc private func playClicked(_ item: NSMenuItem) {
             if let id = item.representedObject as? String { parent?.play(id) }
+        }
+
+        @objc private func downloadClicked(_ item: NSMenuItem) {
+            guard let id = item.representedObject as? String, let album = parent?.album(id),
+                let playback = parent?.playback
+            else { return }
+            Task { await playback.download(album) }
+        }
+
+        @objc private func removeDownloadClicked(_ item: NSMenuItem) {
+            guard let id = item.representedObject as? String, let playback = parent?.playback else { return }
+            Task { await playback.offline.removeDownload(album: id) }
         }
     }
 }

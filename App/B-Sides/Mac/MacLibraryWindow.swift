@@ -60,6 +60,16 @@ struct MacLibraryWindow: View {
             // One container for every place, so a change of place swaps what's in it, not the
             // split view's detail item (#156).
             ZStack { detail }
+                // While the inspector is hidden, a floating button brings it back (#152); the
+                // album card's scrim covers it.
+                .overlay(alignment: .topTrailing) {
+                    if !showsInspector {
+                        ShowInspectorButton { withAnimation { showsInspector = true } }
+                            .transition(.opacity)
+                    }
+                }
+                // The middle album's card over the main area (#151), under the inspector.
+                .overlay { albumCard }
                 .inspector(isPresented: $showsInspector) {
                     MacInspector(
                         model: model, library: library, selection: selection, covers: covers,
@@ -82,6 +92,8 @@ struct MacLibraryWindow: View {
         .onChange(of: selection.search) { _, search in
             if !search.isEmpty { section = .shelf }
         }
+        // The card belongs to the shelf it opened over.
+        .onChange(of: section) { selection.showsCard = false }
         .onChange(of: library, initial: true) { _, library in
             browse = LibraryBrowse(albums: library.albums)
             suggestions = SmartSuggestions(albums: library.albums)
@@ -150,18 +162,40 @@ struct MacLibraryWindow: View {
         .modifier(MacSwitchBench(
             section: $section, artist: $artist, tag: $tag, order: $order, viewMode: $viewMode,
             selection: selection, browse: $browse, playlists: playlists))
+        .onChange(of: showsAlbumCard, initial: true) { _, shows in
+            Logger(subsystem: "com.silachev.bsides", category: "mac")
+                .notice("Album card: \(shows ? "open" : "closed", privacy: .public)")
+        }
+        .task {
+            // `-BSidesAlbumCard YES` opens the middle album's card two seconds after launch, as
+            // Space would (#151); `-BSidesRenderAlbumCard <folder>` draws it offscreen into PNGs.
+            guard UserDefaults.standard.bool(forKey: "BSidesAlbumCard") else { return }
+            try? await Task.sleep(for: .seconds(2))
+            withAnimation(AlbumCardOverlay.animation) { selection.showsCard = true }
+        }
+        .task {
+            if let playback {
+                await AlbumCardRender.renderIfAsked(model: model, library: library, playback: playback)
+            }
+        }
+        .task {
+            // `-BSidesRenderMainArea <folder>` draws the main area with the inspector hidden (#152).
+            await MainAreaRender.renderIfAsked(model: model, library: library)
+        }
         #endif
         .focusedSceneValue(
             \.libraryWindow,
             LibraryWindowActions(
                 isSearchFocused: searchFocused,
-                showsShelf: section?.showsShelf == true,
                 shelf: selection,
+                showsShelf: section?.showsShelf == true,
+                showsAlbumCard: showsAlbumCard,
                 albumCount: library.albums.count,
                 showsSidebar: columns != .detailOnly,
                 showsInspector: showsInspector,
                 viewMode: viewMode,
                 findAlbum: {
+                    selection.showsCard = false
                     section = .shelf
                     if columns == .detailOnly { columns = .all }
                     isSearching = true
@@ -171,6 +205,9 @@ struct MacLibraryWindow: View {
                     Task { await playback?.playPause(orPlay: selection.album?.id, from: model) }
                 },
                 press: { selection.press($0) },
+                toggleAlbumCard: {
+                    withAnimation(AlbumCardOverlay.animation) { selection.showsCard.toggle() }
+                },
                 toggleSidebar: {
                     withAnimation { columns = columns == .detailOnly ? .all : .detailOnly }
                 },
@@ -254,6 +291,21 @@ struct MacLibraryWindow: View {
     /// album.
     private var shownPane: MacInspectorPane.Pane {
         inspectorPane.shown(isLoaded: playback?.hasTrack ?? false)
+    }
+
+    /// Whether the middle album's card is open: only over a shelf, and with an album to show.
+    private var showsAlbumCard: Bool {
+        selection.showsCard && section?.showsShelf == true && selection.album != nil
+    }
+
+    /// Space's card for the middle album (#151): it follows the shelf as ← and → roll it.
+    @ViewBuilder
+    private var albumCard: some View {
+        if showsAlbumCard, let album = selection.album {
+            AlbumCardOverlay(
+                model: model, library: library, album: album, covers: covers,
+                close: { withAnimation(AlbumCardOverlay.animation) { selection.showsCard = false } })
+        }
     }
 
     private var showsNowPlaying: Bool {
@@ -491,14 +543,15 @@ private struct ServerCard: View {
 struct LibraryWindowActions {
     /// Plain keys go to the search field while it's being typed in, not to the menus.
     var isSearchFocused: Bool
-    /// Whether the main area shows a shelf, which takes the shelf's keys (#96).
-    var showsShelf: Bool
     /// The shelf's focus is read from here by the menus, not by the window: the window's body
     /// would otherwise run again each time a new shelf takes the focus (#156).
     var shelf: ShelfSelection
-    /// ←, → and Return act on the shelf only while it has the focus.
+    /// ← and → act on the shelf only while it has the focus or its card shows.
     var isShelfFocused: Bool { showsShelf && shelf.isFocused }
-    var albumCount: Int
+    /// A shelf shows, as the shelf, the grid or the list, so Return plays its middle album (#151).
+    var showsShelf: Bool
+    /// The middle album's card is open (#151).
+    var showsAlbumCard: Bool    var albumCount: Int
     var showsSidebar: Bool
     var showsInspector: Bool
     /// The main area's view (#108).
@@ -507,6 +560,8 @@ struct LibraryWindowActions {
     var playPause: () -> Void
     /// A key for the shelf: roll it, or play the middle album.
     var press: (ShelfSelection.Key.Action) -> Void
+    /// Opens or closes the middle album's card (Space on the shelf, #151).
+    var toggleAlbumCard: () -> Void
     var toggleSidebar: () -> Void
     var toggleInspector: () -> Void
     /// Shows the shelf, the grid or the list (⌘1, ⌘2, ⌘3).

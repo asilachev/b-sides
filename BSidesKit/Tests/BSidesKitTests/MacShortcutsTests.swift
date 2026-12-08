@@ -6,13 +6,36 @@ import Testing
 struct MacShortcutsTests {
     /// The library window in front, the shelf focused, something playing.
     let ready = MacCommandContext(
-        hasLibraryWindow: true, isShelfFocused: true, albumCount: 20, hasTrack: true,
+        hasLibraryWindow: true, isShelfFocused: true, showsShelf: true, albumCount: 20, hasTrack: true,
         isPlaying: true, hasDuration: true, volume: 0.5, canGoToCurrentSong: true)
 
-    @Test("No two commands share a shortcut")
+    /// Contexts the window goes through: the shelf focused or not, the card open or not, typing.
+    private var contexts: [MacCommandContext] {
+        var all: [MacCommandContext] = []
+        for focused in [false, true] {
+            for card in [false, true] {
+                for typing in [false, true] {
+                    var context = ready
+                    context.isShelfFocused = focused
+                    context.showsAlbumCard = card
+                    context.isTyping = typing
+                    all.append(context)
+                }
+            }
+        }
+        return all + [MacCommandContext(), MacCommandContext(hasLibraryWindow: true, albumCount: 3)]
+    }
+
+    @Test("No two commands hold a shortcut at once")
     func shortcutsAreUnique() {
-        let shortcuts = MacCommand.allCases.map(\.shortcut)
-        #expect(Set(shortcuts).count == shortcuts.count)
+        for context in contexts {
+            let held = MacCommand.allCases.compactMap { $0.shortcut(in: context) }
+            #expect(Set(held).count == held.count, "\(context)")
+        }
+        // Only the album card and Play/Pause share a key, Space, and never at once (#151).
+        let shared = Dictionary(grouping: MacCommand.allCases, by: \.shortcut).filter { $0.value.count > 1 }
+        #expect(shared.keys.map(\.description) == ["Space"])
+        #expect(Set(shared.values.first ?? []) == [.albumCard, .playPause])
     }
 
     @Test("No command takes a system shortcut")
@@ -33,6 +56,48 @@ struct MacShortcutsTests {
         #expect(MacCommand.nextAlbum.shortcut == MacShortcut(.right))
         #expect(MacCommand.playAlbum.shortcut == MacShortcut(.return))
         #expect(MacCommand.playPause.shortcut == MacShortcut(.space))
+        #expect(MacCommand.albumCard.shortcut == MacShortcut(.space))
+    }
+
+    @Test("Space opens the album card on the focused shelf, and plays or pauses elsewhere")
+    func spaceOpensTheCardOnTheShelf() {
+        // The shelf focused: Space is the card's, and Play/Pause stays in the menu without it.
+        #expect(MacCommand.albumCard.shortcut(in: ready) == MacShortcut(.space))
+        #expect(MacCommand.albumCard.isEnabled(in: ready))
+        #expect(MacCommand.albumCard.title(in: ready) == "Show Album Card")
+        #expect(MacCommand.playPause.shortcut(in: ready) == nil)
+        #expect(MacCommand.playPause.isEnabled(in: ready))
+        #expect(MacCommand.commands(in: .controls).contains(.playPause))
+        #expect(MacCommand.commands(in: .controls).contains(.albumCard))
+
+        // The focus elsewhere, such as the sidebar: Space plays or pauses.
+        var elsewhere = ready
+        elsewhere.isShelfFocused = false
+        #expect(MacCommand.playPause.shortcut(in: elsewhere) == MacShortcut(.space))
+        #expect(MacCommand.albumCard.shortcut(in: elsewhere) == nil)
+        #expect(!MacCommand.albumCard.isEnabled(in: elsewhere))
+
+        // The card open: Space closes it, wherever the focus went.
+        var open = elsewhere
+        open.showsAlbumCard = true
+        #expect(MacCommand.albumCard.shortcut(in: open) == MacShortcut(.space))
+        #expect(MacCommand.albumCard.isEnabled(in: open))
+        #expect(MacCommand.albumCard.title(in: open) == "Hide Album Card")
+
+        // An empty shelf has no card to open.
+        var empty = ready
+        empty.albumCount = 0
+        #expect(!MacCommand.albumCard.isEnabled(in: empty))
+    }
+
+    @Test("The arrows step the shelf, and the card with it, while the card is open")
+    func arrowsStepWithTheCardOpen() {
+        var open = ready
+        open.isShelfFocused = false
+        open.showsAlbumCard = true
+        #expect(MacCommand.previousAlbum.isEnabled(in: open))
+        #expect(MacCommand.nextAlbum.isEnabled(in: open))
+        #expect(MacCommand.playAlbum.isEnabled(in: open))
     }
 
     @Test("Command with an arrow controls playback, as in the Mac's Music app")
@@ -105,22 +170,37 @@ struct MacShortcutsTests {
         }
     }
 
-    @Test("The arrows and Return act on the shelf only while it has the focus")
-    func shelfKeysNeedTheShelfFocused() {
+    @Test("The arrows act on the shelf only while it has the focus")
+    func shelfArrowsNeedTheShelfFocused() {
         var elsewhere = ready
         elsewhere.isShelfFocused = false
         #expect(!MacCommand.previousAlbum.isEnabled(in: elsewhere))
         #expect(!MacCommand.nextAlbum.isEnabled(in: elsewhere))
-        #expect(!MacCommand.playAlbum.isEnabled(in: elsewhere))
-        // Space plays or pauses wherever the focus is.
+        // Space plays or pauses wherever else the focus is.
         #expect(MacCommand.playPause.isEnabled(in: elsewhere))
         #expect(MacCommand.previousAlbum.isEnabled(in: ready))
+    }
+
+    @Test("Return plays the middle album whenever a shelf shows, wherever the focus is")
+    func returnPlaysWhereverTheFocusIs() {
+        // A click in the sidebar or an artist list takes the focus from the shelf (#151).
+        var elsewhere = ready
+        elsewhere.isShelfFocused = false
+        #expect(MacCommand.playAlbum.isEnabled(in: elsewhere))
         #expect(MacCommand.playAlbum.isEnabled(in: ready))
+        // No shelf, such as Stations or a playlist: Return is left to what shows.
+        var noShelf = elsewhere
+        noShelf.showsShelf = false
+        #expect(!MacCommand.playAlbum.isEnabled(in: noShelf))
+        // Typing in the search field: Return there hands the keys back to the shelf.
+        var typing = ready
+        typing.isTyping = true
+        #expect(!MacCommand.playAlbum.isEnabled(in: typing))
     }
 
     @Test("Space plays the middle album when nothing is queued")
     func spaceWithNothingQueued() {
-        let idle = MacCommandContext(hasLibraryWindow: true, albumCount: 3)
+        let idle = MacCommandContext(hasLibraryWindow: true, showsShelf: true, albumCount: 3)
         #expect(MacCommand.playPause.isEnabled(in: idle))
         #expect(MacCommand.playPause.title(in: idle) == "Play")
         #expect(!MacCommand.nextTrack.isEnabled(in: idle))

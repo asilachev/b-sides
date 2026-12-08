@@ -176,6 +176,8 @@ struct MacAlbumGridView: View {
                 select(index)
             }
             .accessibilityHint("Selects the album; a double click plays it")
+            // Play and the album's download (#150).
+            .contextMenu { AlbumContextMenu(album: album, play: play) }
     }
 }
 
@@ -189,6 +191,8 @@ struct MacAlbumList: View {
     let selectedID: String?
     let select: (String) -> Void
     let play: (String) -> Void
+    /// The album of a row, for its download in the row's menu (#150).
+    let album: (String) -> ShelfAlbum?
     /// The column the list is sorted by; `nil` for the shelf's order.
     @Binding var sort: AlbumListSort?
 
@@ -201,7 +205,7 @@ struct MacAlbumList: View {
     var body: some View {
         MacAlbumTable(
             rows: sorted, selectedID: selectedID, availability: playback?.offline.availability,
-            select: select, play: play, sort: $sort
+            playback: playback, select: select, play: play, album: album, sort: $sort
         )
         .onAppear { logOrder() }
         .onChange(of: rows) { logOrder() }
