@@ -102,7 +102,7 @@ final class MacInputUITests: XCTestCase {
     func testSpacePlaysAndPausesAwayFromTheShelf() throws {
         let app = try launch()
         app.typeKey("3", modifierFlags: .command)
-        XCTAssertTrue(app.tables.firstMatch.waitForExistence(timeout: timeout), "⌘3 didn't show the list")
+        XCTAssertTrue(wait { !shelf(app).exists }, "⌘3 didn't leave the shelf for the list")
         app.typeKey(" ", modifierFlags: [])
         XCTAssertTrue(app.menuBars.menuItems["Pause"].waitForExistence(timeout: timeout), "Space didn't play")
         XCTAssertFalse(albumCard(app).exists, "Space away from the shelf opened the album card")
@@ -330,6 +330,9 @@ final class MacInputUITests: XCTestCase {
             "-ApplePersistenceIgnoreState", "YES",
             // Shows the middle album as text for `middle(_:)`.
             "-BSidesUITesting", "YES",
+            // On the shelf: the view is a setting every isolated run shares, so a test that
+            // switched to the list mustn't leave the next one there.
+            "-BSidesView", "shelf",
             // Inside the runner's 1024×768 screen, so the inspector is on it too.
             "-BSidesWindowSize", "1000x680",
         ]
