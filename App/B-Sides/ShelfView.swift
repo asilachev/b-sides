@@ -165,27 +165,69 @@ struct SpineFace: View {
                 ],
                 startPoint: .leading, endPoint: .trailing
             )
-            HStack(spacing: 0.6 * text) {
-                Text(album.artist.uppercased())
-                    .font(.system(size: text, weight: .bold))
-                    .tracking(0.5 * text / 7.56)
-                    .layoutPriority(1)
-                Text(album.title)
-                    .font(.system(size: text))
-                    .opacity(0.8)
-                Spacer(minLength: text)
-                if let year = album.year {
-                    Text(String(year))
-                        .font(Typeface.mono(0.84 * text, relativeTo: nil))
-                        .opacity(0.55)
+            // Drawn, not laid out: three texts in a stack on each of twenty spines made up a
+            // good part of building a shelf, which every change of place does (#156). The same
+            // line as the stack it replaces: the artist first, the title cut short before it,
+            // the year at the foot.
+            Canvas { context, size in
+                let line = CGSize(width: size.height, height: size.width)
+                context.translateBy(x: size.width, y: 0)
+                context.rotate(by: .degrees(90))
+                func resolve(_ text: Text) -> GraphicsContext.ResolvedText {
+                    context.resolve(text.foregroundStyle(ink))
+                }
+                let artistStyle = { (t: Text) in t.font(.system(size: text, weight: .bold)).tracking(0.5 * text / 7.56) }
+                let titleStyle = { (t: Text) in t.font(.system(size: text)) }
+                let artist = resolve(artistStyle(Text(album.artist.uppercased())))
+                let title = resolve(titleStyle(Text(album.title)))
+                let year = album.year.map {
+                    resolve(Text(String($0)).font(Typeface.mono(0.84 * text, relativeTo: nil)))
+                }
+                let unbounded = CGSize(width: CGFloat.infinity, height: line.height)
+                let room = line.width - 2 * inset
+                let yearSize = year?.measure(in: unbounded) ?? .zero
+                let gap = 0.6 * text
+                // The spacer before the year keeps at least `text`.
+                let beforeYear = text + (year == nil ? 0 : gap + yearSize.width)
+                let artistSize = artist.measure(in: unbounded)
+                let artistWidth = max(0, min(artistSize.width, room - beforeYear))
+                let titleWidth = max(0, min(title.measure(in: unbounded).width, room - artistWidth - gap - beforeYear))
+                // A text too long for its room ends in an ellipsis, as a one-line Text does; the
+                // canvas only clips, so the cut is found here, by halves.
+                func fitted(_ string: String, _ style: (Text) -> Text, _ resolved: GraphicsContext.ResolvedText, width: Double)
+                    -> GraphicsContext.ResolvedText
+                {
+                    guard resolved.measure(in: unbounded).width > width + 0.5 else { return resolved }
+                    let characters = Array(string)
+                    var low = 0, high = characters.count, best = resolve(style(Text("…")))
+                    while low < high {
+                        let mid = (low + high + 1) / 2
+                        let candidate = resolve(style(Text(String(characters[..<mid]).trimmingCharacters(in: .whitespaces) + "…")))
+                        if candidate.measure(in: unbounded).width <= width + 0.5 {
+                            best = candidate
+                            low = mid
+                        } else {
+                            high = mid - 1
+                        }
+                    }
+                    return best
+                }
+                func draw(_ text: GraphicsContext.ResolvedText, x: Double, width: Double, height: Double, opacity: Double) {
+                    guard width > 0.5 else { return }
+                    var context = context
+                    context.opacity = opacity
+                    context.draw(text, in: CGRect(x: x, y: (line.height - height) / 2, width: width, height: height))
+                }
+                draw(
+                    fitted(album.artist.uppercased(), artistStyle, artist, width: artistWidth),
+                    x: inset, width: artistWidth, height: artistSize.height, opacity: 1)
+                draw(
+                    fitted(album.title, titleStyle, title, width: titleWidth),
+                    x: inset + artistWidth + gap, width: titleWidth, height: artistSize.height, opacity: 0.8)
+                if let year {
+                    draw(year, x: line.width - inset - yearSize.width, width: yearSize.width, height: yearSize.height, opacity: 0.55)
                 }
             }
-            .lineLimit(1)
-            .foregroundStyle(ink)
-            .padding(.horizontal, inset)
-            .frame(width: height, height: width)
-            .rotationEffect(.degrees(90))
-            .frame(width: width, height: height)
         }
         .frame(width: width, height: height)
         .overlay {

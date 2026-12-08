@@ -196,74 +196,20 @@ struct MacAlbumList: View {
     /// The column the list is sorted by; `nil` for the shelf's order.
     @Binding var sort: AlbumListSort?
 
-    @FocusState private var focused: Bool
+    @Environment(\.playback) private var playback
 
     /// The rows in the column's order, kept with the shelf's arrangement: the table gets its rows
     /// on its first frame, and the same array until they or the sort change (#149).
     private var sorted: [AlbumRow] { ShelfCache.shared.rows(rows, sortedBy: sort) }
 
     var body: some View {
-        ScrollViewReader { scroller in
-            Table(sorted, selection: selection, sortOrder: sortOrder) {
-                TableColumn("Title", sortUsing: AlbumColumnComparator(.title)) { row in
-                    Text(row.title)
-                        .fontWeight(.medium)
-                        .foregroundStyle(Palette.ink)
-                        .dimmedWhenOffline(row.id)
-                }
-                .width(min: 140, ideal: 240)
-                TableColumn("Artist", sortUsing: AlbumColumnComparator(.artist)) { row in
-                    Text(row.artist).foregroundStyle(Palette.ink2).dimmedWhenOffline(row.id)
-                }
-                .width(min: 100, ideal: 180)
-                TableColumn("Year", sortUsing: AlbumColumnComparator(.year)) { row in
-                    mono(row.year.map(String.init))
-                }
-                .width(min: 44, ideal: 52, max: 70)
-                TableColumn("Genre", sortUsing: AlbumColumnComparator(.genre)) { row in
-                    Text(row.genre ?? "").foregroundStyle(Palette.ink2)
-                }
-                .width(min: 70, ideal: 120)
-                TableColumn("Tracks", sortUsing: AlbumColumnComparator(.tracks)) { row in
-                    mono(row.trackCount.map(String.init))
-                }
-                .width(min: 44, ideal: 52, max: 70)
-                TableColumn("Added", sortUsing: AlbumColumnComparator(.added)) { row in
-                    mono(row.addedAt?.formatted(.dateTime.year().month(.abbreviated).day()))
-                }
-                .width(min: 80, ideal: 100, max: 130)
-                TableColumn("Plays", sortUsing: AlbumColumnComparator(.plays)) { row in
-                    mono(String(row.playCount))
-                }
-                .width(min: 40, ideal: 48, max: 70)
-            }
-            .contextMenu(forSelectionType: String.self) { ids in
-                if let id = ids.first {
-                    Button("Play", systemImage: "play.fill") { play(id) }
-                    // The album's download (#150).
-                    if let album = album(id) {
-                        Divider()
-                        AlbumDownloadMenuItem(album: album)
-                    }
-                }
-            } primaryAction: { ids in
-                // A double click or Return.
-                if let id = ids.first { play(id) }
-            }
-            .tableStyle(.inset(alternatesRowBackgrounds: false))
-            .scrollContentBackground(.hidden)
-            .focused($focused)
-            .onAppear {
-                logOrder()
-                focused = true
-                if let selectedID { scroller.scrollTo(selectedID, anchor: .center) }
-            }
-            .onChange(of: rows) { logOrder() }
-            .onChange(of: sort) { logOrder() }
-            .onChange(of: selectedID) { _, id in
-                if let id { scroller.scrollTo(id) }
-            }
-        }
+        MacAlbumTable(
+            rows: sorted, selectedID: selectedID, availability: playback?.offline.availability,
+            playback: playback, select: select, play: play, album: album, sort: $sort
+        )
+        .onAppear { logOrder() }
+        .onChange(of: rows) { logOrder() }
+        .onChange(of: sort) { logOrder() }
         .padding(.horizontal, ShelfLayout.macMargin - 8)
     }
 
@@ -273,54 +219,6 @@ struct MacAlbumList: View {
         Logger(subsystem: "com.silachev.bsides", category: "mac").notice(
             "List view: \(sorted.count) rows by \(sort?.savedValue ?? "the shelf's order", privacy: .public), first \(sorted.prefix(3).map(\.id).joined(separator: ","), privacy: .public)")
         #endif
-    }
-
-    private func mono(_ text: String?) -> some View {
-        Text(text ?? "")
-            .font(Typeface.mono(11, relativeTo: .body))
-            .foregroundStyle(Palette.ink2)
-    }
-
-    /// The selected row is the shelf's middle album, shared with the inspector.
-    private var selection: Binding<String?> {
-        Binding {
-            selectedID
-        } set: { id in
-            if let id { select(id) }
-        }
-    }
-
-    /// The table's sort, as the column and its way; a click on a head toggles it, as the Mac's
-    /// tables do.
-    private var sortOrder: Binding<[AlbumColumnComparator]> {
-        Binding {
-            sort.map { [AlbumColumnComparator($0.column, order: $0.ascending ? .forward : .reverse)] } ?? []
-        } set: { order in
-            sort = order.first.map { AlbumListSort(column: $0.column, ascending: $0.order == .forward) }
-        }
-    }
-}
-
-/// A column's sort for the table's heads. The table only reads it to show the sorted column and
-/// hands a click back as a new one; `AlbumListSort` in BSidesKit does the sorting, once for the
-/// whole list.
-struct AlbumColumnComparator: SortComparator, Hashable {
-    let column: AlbumColumn
-    var order: SortOrder
-
-    init(_ column: AlbumColumn, order: SortOrder? = nil) {
-        self.column = column
-        self.order = order ?? (column.firstAscending ? .forward : .reverse)
-    }
-
-    /// The same order `AlbumListSort` gives: a pair it leaves as it found it either way round
-    /// is a tie.
-    func compare(_ a: AlbumRow, _ b: AlbumRow) -> ComparisonResult {
-        let sort = AlbumListSort(column: column, ascending: order == .forward)
-        let aFirst = sort.sorted([a, b]).first?.id == a.id
-        let bFirst = sort.sorted([b, a]).first?.id == b.id
-        if aFirst && bFirst { return .orderedSame }
-        return aFirst ? .orderedAscending : .orderedDescending
     }
 }
 #endif

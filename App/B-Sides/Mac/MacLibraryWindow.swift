@@ -57,7 +57,9 @@ struct MacLibraryWindow: View {
             // The View menu opens and closes the sidebar (⌥⌘S): no button for it (#95).
             .toolbar(removing: .sidebarToggle)
         } detail: {
-            detail
+            // One container for every place, so a change of place swaps what's in it, not the
+            // split view's detail item (#156).
+            ZStack { detail }
                 // While the inspector is hidden, a floating button brings it back (#152); the
                 // album card's scrim covers it.
                 .overlay(alignment: .topTrailing) {
@@ -185,7 +187,7 @@ struct MacLibraryWindow: View {
             \.libraryWindow,
             LibraryWindowActions(
                 isSearchFocused: searchFocused,
-                isShelfFocused: section?.showsShelf == true && selection.isFocused,
+                shelf: selection,
                 showsShelf: section?.showsShelf == true,
                 showsAlbumCard: showsAlbumCard,
                 albumCount: library.albums.count,
@@ -541,8 +543,11 @@ private struct ServerCard: View {
 struct LibraryWindowActions {
     /// Plain keys go to the search field while it's being typed in, not to the menus.
     var isSearchFocused: Bool
+    /// The shelf's focus is read from here by the menus, not by the window: the window's body
+    /// would otherwise run again each time a new shelf takes the focus (#156).
+    var shelf: ShelfSelection
     /// ← and → act on the shelf only while it has the focus or its card shows.
-    var isShelfFocused: Bool
+    var isShelfFocused: Bool { showsShelf && shelf.isFocused }
     /// A shelf shows, as the shelf, the grid or the list, so Return plays its middle album (#151).
     var showsShelf: Bool
     /// The middle album's card is open (#151).

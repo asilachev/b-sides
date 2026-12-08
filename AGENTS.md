@@ -173,8 +173,11 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   background) and each sidebar choice's albums, the same arrays until the library changes.
   `CoverStore` lets each cover be observed on its own. `-BSidesSwitchBench YES` in a debug
   build, with `-BSidesDemoCopies 84`, walks the window's switches and logs each one's time under
-  category `bench` (`MacSwitchBench`); `-BSidesSwitchRepeat sort|place|listen|artist|list|view`
-  repeats one, for a profile.
+  category `bench` (`MacSwitchBench`); `-BSidesSwitchRepeat sort|place|tags|listen|artist|list|view`
+  repeats one, for a profile. Long lists are AppKit tables with fixed rows that draw their own
+  text (#156): the list view (`MacAlbumTable`) and the artists or genres beside their shelf
+  (`MacBrowseList`); SwiftUI's `Table` and `List` laid out every row's height, and a spine's
+  text is drawn in a `Canvas` rather than laid out.
   Space on the shelf opens `AlbumCard` over the main area (#151); `-BSidesAlbumCard YES` opens
   it at launch and `-BSidesRenderAlbumCard <folder>` draws it offscreen into PNGs, then quits;
   `-BSidesRenderMainArea <folder>` draws the main area with the inspector hidden, with its

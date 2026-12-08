@@ -64,46 +64,27 @@ struct MacBrowseView: View {
     private var ids: [String] { rows.map(\.id) }
 
     private var list: some View {
-        List(selection: $chosen) {
-            switch kind {
-            case .artists:
-                Section(Self.count(browse.artists.count, "artist")) {
-                    ForEach(rows) { row in self.row(row) }
-                }
-            case .tags:
-                Section("Genres") {
-                    ForEach(browse.genres) { tag in row(Row(id: tag.id, name: tag.name, meta: Self.count(tag.albumCount, "album"))) }
-                }
-                Section("Styles") {
-                    if browse.styles.isEmpty {
-                        Text("No styles in this library")
-                            .foregroundStyle(Palette.ink3)
-                            .selectionDisabled()
-                    }
-                    ForEach(browse.styles) { tag in row(Row(id: tag.id, name: tag.name, meta: Self.count(tag.albumCount, "album"))) }
-                }
-            }
-        }
-        .listStyle(.inset)
-        .scrollContentBackground(.hidden)
-        .background(Palette.background)
-        .accessibilityLabel(kind == .artists ? "Artists" : "Genres and styles")
+        MacBrowseList(
+            items: items, accessibilityLabel: kind == .artists ? "Artists" : "Genres and styles",
+            chosen: $chosen)
+            .background(Palette.background)
     }
 
-    private func row(_ row: Row) -> some View {
-        HStack(spacing: 8) {
-            Text(row.name)
-                .font(.system(size: 13))
-                .foregroundStyle(Palette.ink)
-                .lineLimit(1)
-            Spacer(minLength: 4)
-            Text(row.meta.uppercased())
-                .font(Typeface.mono(9.5, weight: .medium))
-                .tracking(0.8)
-                .foregroundStyle(Palette.ink3)
+    /// The list's sections and entries.
+    private var items: [MacBrowseList.Item] {
+        func entries(_ tags: [Row]) -> [MacBrowseList.Item] {
+            tags.map { .entry(id: $0.id, name: $0.name, meta: $0.meta) }
         }
-        .tag(row.id)
-        .accessibilityElement(children: .combine)
+        switch kind {
+        case .artists:
+            return [.head(Self.count(browse.artists.count, "artist"))] + entries(rows)
+        case .tags:
+            func row(_ tag: LibraryTag) -> Row {
+                Row(id: tag.id, name: tag.name, meta: Self.count(tag.albumCount, "album"))
+            }
+            return [.head("Genres")] + entries(browse.genres.map(row)) + [.head("Styles")]
+                + (browse.styles.isEmpty ? [.note("No styles in this library")] : entries(browse.styles.map(row)))
+        }
     }
 
     // MARK: The shelf
