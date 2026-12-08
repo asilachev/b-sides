@@ -96,11 +96,13 @@ final class MacInputUITests: XCTestCase {
 
     // MARK: Playing
 
-    /// Away from the shelf, Space plays the middle album, then pauses (#151).
+    /// Away from the shelf, Space plays the middle album, then pauses (#151): here in the list
+    /// view, whose table takes the keyboard focus from the shelf.
     @MainActor
     func testSpacePlaysAndPausesAwayFromTheShelf() throws {
         let app = try launch()
-        try focusTheSidebar(app)
+        app.typeKey("3", modifierFlags: .command)
+        XCTAssertTrue(app.tables.firstMatch.waitForExistence(timeout: timeout), "⌘3 didn't show the list")
         app.typeKey(" ", modifierFlags: [])
         XCTAssertTrue(app.menuBars.menuItems["Pause"].waitForExistence(timeout: timeout), "Space didn't play")
         XCTAssertFalse(albumCard(app).exists, "Space away from the shelf opened the album card")
