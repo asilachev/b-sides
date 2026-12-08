@@ -135,6 +135,28 @@ public struct NowPlayingList: Hashable, Sendable {
 
     /// Every row's track, for loading their titles.
     public var items: [String] { rows.map(\.item) }
+
+    /// The total row under the last song (#193: "[11 songs · 49 min] shall be below songs, like
+    /// total row"): the count on its left, "11 songs", and the length on its right, "49 min" or
+    /// "1 hr 12 min".
+    public struct Total: Hashable, Sendable {
+        public let count: String
+        /// `nil` while the library knows none of the songs' lengths.
+        public let length: String?
+
+        /// "11 songs · 49 min", for the log and VoiceOver.
+        public var text: String { [count, length].compactMap(\.self).joined(separator: " · ") }
+    }
+
+    /// The total of `songs` songs whose known lengths add up to `seconds`.
+    public static func total(songs: Int, seconds: Double) -> Total {
+        let count = songs == 1 ? "1 song" : "\(songs) songs"
+        guard seconds.isFinite, seconds > 0 else { return Total(count: count, length: nil) }
+        // Whole minutes, and never "0 min" for a short single.
+        let minutes = max(Int((seconds / 60).rounded()), 1)
+        let length = minutes >= 60 ? "\(minutes / 60) hr \(minutes % 60) min" : "\(minutes) min"
+        return Total(count: count, length: length)
+    }
 }
 
 /// Which pane the Mac's inspector shows (frame `Mac · Shelf` → Inspector, #70): Now Playing

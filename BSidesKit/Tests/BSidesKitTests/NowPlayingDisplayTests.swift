@@ -119,6 +119,19 @@ struct NowPlayingDisplayTests {
         #expect(row.number(trackNumber: 7) == "07")
     }
 
+    @Test("The total row under the songs counts them and adds up their length")
+    func nowPlayingListTotal() {
+        let album = NowPlayingList.total(songs: 11, seconds: 49 * 60 + 12)
+        #expect(album.count == "11 songs")
+        #expect(album.length == "49 min")
+        #expect(album.text == "11 songs · 49 min")
+        #expect(NowPlayingList.total(songs: 1, seconds: 20).text == "1 song · 1 min")
+        #expect(NowPlayingList.total(songs: 14, seconds: 72 * 60).length == "1 hr 12 min")
+        let unknown = NowPlayingList.total(songs: 3, seconds: 0)
+        #expect(unknown.length == nil)
+        #expect(unknown.text == "3 songs")
+    }
+
     // MARK: The playing album
 
     private let library = LoadedLibrary(

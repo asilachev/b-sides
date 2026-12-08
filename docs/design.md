@@ -252,14 +252,15 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   - **Now Playing** shows while something is loaded, on the frame's wash (a neutral grey,
     fading to white halfway down, #102). It's compact (#193): the controls sit in a fixed band at
     the top and the album's songs fill the rest of the inspector, scrolling on their own, so they
-    get two thirds of its height at the default window size (544 of 828 pt in a 1360 × 860
+    get over two thirds of its height at the default window size (570 of 828 pt in a 1360 × 860
     window). The band, top to bottom: the playing album's cover, 88 pt, beside the title in the
-    display face at 22 pt (two lines at most) and artist · album in grey (a click on the cover or
-    the title goes to the album, #86). Then the format badge
+    display face at 22 pt (two lines at most), artist · album in grey (a click on the cover or
+    the title goes to the album, #86), and under them on one row the format badge
     and the rating (#78, `TrackDetails`): "● FLAC 16/44.1 · DIRECT" in grey mono capitals, lossy
     files by bitrate ("MP3 320 KBPS"), the dot filled for direct play and hollow for transcoded
-    (the frame's green dot, grey since #102), and five stars on the right, ink for the rating and
-    grey for the rest, halves shown when Plex holds one. A click on a star rates the track with
+    (the frame's green dot, grey since #102), and five small stars on the right, ink for the rating and
+    grey for the rest, halves shown when Plex holds one; a badge too long for the row puts the
+    stars under it. A click on a star rates the track with
     that many, a click on its own rating clears it; the server hears it through the reporter, the
     demo keeps it until it quits. Then the seekprint (#79) on one line with elapsed on its left
     and "−remaining" on its right, 26 pt high. Then one slim transport row, 32 pt high: shuffle,
@@ -274,11 +275,13 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
     shows as a grey ♪. Plain lyrics show as text in ink, selectable; without lyrics, "No Lyrics"
     and "Plex has no lyrics for this track." **About** shows ALBUM, its title in the display face,
     year · label · genres in mono capitals and Plex's summary, then ARTIST with its name and
-    summary; "Plex has no notes about this album" (or artist) when there's none. **Tracks**:
-    "FROM · album" with the
-    whole album, every track in its order with its number (#98, `NowPlayingList`): the played ones
+    summary; "Plex has no notes about this album" (or artist) when there's none. **Tracks**: the
+    whole album, every track in its order with its number (#98, `NowPlayingList`), with no header,
+    since the title above names the album: the played ones
     at 45% opacity, the current one with a speaker in the accent instead of its number and its
-    title in the accent, the rest as before. What the user queued isn't listed, and there's no
+    title in the accent, the rest as before. Under the last song a total row over a hairline,
+    "11 SONGS" on its left and "49 MIN" on its right in grey mono capitals (`NowPlayingList.total`,
+    #193). What the user queued isn't listed, and there's no
     Clear (#193: "no queue, just songs of current album"); the queue's up next still plays first
     (The queue), and while a queued track plays, none is marked. A click
     on any row plays it, a played one too; the menu of a track still to come removes it or moves
@@ -602,3 +605,7 @@ The owner's visual feedback, so later screens don't repeat a mistake.
   a small cover beside the title, the times on the seekprint's line, one slim transport row with
   the volume in it, and the album's songs in the rest, two thirds of the height; the queue's
   section and its Clear left the inspector (#193).
+- 2026-12-08: "flac, direct, starts could be moved up, below album title. WDYT?", "from Dummy?
+  Why?" and "[11 songs · 49 min] shall be below songs, like total row." The format badge and the
+  stars share a row under the title and artist, the list lost its "FROM · album" header, and the
+  count and length close the list as a total row (#193).

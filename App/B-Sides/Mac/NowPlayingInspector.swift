@@ -8,9 +8,10 @@ import os
 /// of the height". The controls sit in a fixed band at the top and the album's songs fill the
 /// rest, scrolling on their own, so they get most of the height.
 ///
-/// - The playing album's cover, small, beside the track's title and its artist · album; a click
-///   on the cover or the title goes back to the album on the shelf (#86).
-/// - The track's format badge and its rating (#78).
+/// - The playing album's cover, small, beside the track's title, its artist · album, and under
+///   them the track's format badge and its rating (#78; moved up from under the cover: "flac,
+///   direct, starts could be moved up, below album title"). A click on the cover or the title
+///   goes back to the album on the shelf (#86).
 /// - The seekprint (#79) with elapsed and remaining time either side of it on one line.
 /// - One transport row: shuffle, previous, play or pause, next and repeat (#77), then the volume.
 /// - The tabs (#80): the album's songs, the track's lyrics, and about its album and artist.
@@ -103,9 +104,6 @@ struct NowPlayingInspector: View {
                 .contextMenu { albumMenu }
                 titleBlock
             }
-            if let item = player.track?.item {
-                TrackDetailsRow(playback: playback, item: item)
-            }
             PlaybackScrubber(playback: playback, height: 26, timesBeside: true)
             transport
             InspectorTabBar(tab: $tab)
@@ -167,6 +165,10 @@ struct NowPlayingInspector: View {
                         .font(.system(size: 13))
                         .foregroundStyle(Palette.ink2)
                         .lineLimit(2)
+                }
+                if let item = player.track?.item {
+                    TrackDetailsRow(playback: playback, item: item)
+                        .padding(.top, 4)
                 }
                 if let error = player.error {
                     Text(error.description)
@@ -248,9 +250,9 @@ private struct VolumeSlider: View {
     }
 }
 
-/// The songs of the playing album (frame → Inspector Queue; docs/design.md → On the Mac): "FROM"
-/// with the whole album, every track in order, the played ones dimmed and the current one marked
-/// (#98; `NowPlayingList` in BSidesKit). What the user queued isn't shown (#193). A click plays
+/// The songs of the playing album (frame → Inspector Queue; docs/design.md → On the Mac): the
+/// whole album, every track in order, the played ones dimmed and the current one marked (#98;
+/// `NowPlayingList` in BSidesKit), then a total row. What the user queued isn't shown (#193). A click plays
 /// any track; the menu of one still to come also removes it or moves it up or down, and a drag
 /// reorders it (#81; `PlayQueue.move`).
 private struct AlbumTracksList: View {
@@ -270,21 +272,21 @@ private struct AlbumTracksList: View {
         let list = NowPlayingList(player.queue)
         VStack(alignment: .leading, spacing: 2) {
             if list.rows.isEmpty {
-                header("Tracks")
                 Text("Play an album from the shelf.")
                     .font(.callout)
                     .foregroundStyle(Palette.ink2)
                     .padding(.vertical, 6)
             } else {
                 // The whole album, every track in order (#98): the played ones dimmed, the
-                // current one marked, any of them a click away.
-                header("From · \(sourceTitle(list))")
+                // current one marked, any of them a click away. No header: the title above names
+                // the album ("from Dummy? Why?", #193).
                 ForEach(list.rows) { row in
                     rowButton(row, movable: list.rest) {
                         SourceRow(row: row, info: infos[row.item], isPending: !lookedUp.contains(row.item))
                     }
                     .id(row.id)
                 }
+                totalRow(list)
             }
         }
         // Again once the restored track arrives at launch: its album names the rest (#70).
@@ -299,7 +301,7 @@ private struct AlbumTracksList: View {
                 guard StorageLocation.isIsolated else { return }
                 let titles = list.items.map { infos[$0]?.title ?? "?" }.joined(separator: ", ")
                 Logger(subsystem: "com.silachev.bsides", category: "mac").notice(
-                    "Now Playing list: \(list.rows.count) from \(sourceTitle(list), privacy: .public) (\(list.rows.filter { $0.state == .played }.count) played, current \(list.current.map { String($0.position) } ?? "none", privacy: .public); \(player.queue.upNext.count) queued, not shown): \(titles, privacy: .public)")
+                    "Now Playing list: \(list.rows.count) from \(player.track?.album ?? "-", privacy: .public) (\(list.rows.filter { $0.state == .played }.count) played, current \(list.current.map { String($0.position) } ?? "none", privacy: .public); \(player.queue.upNext.count) queued, not shown), total \(NowPlayingList.total(songs: list.rows.count, seconds: list.items.compactMap { infos[$0]?.duration }.reduce(0, +)).text, privacy: .public): \(titles, privacy: .public)")
             #endif
         }
     }
@@ -309,19 +311,31 @@ private struct AlbumTracksList: View {
         var album: String?
     }
 
-    private func header(_ title: String) -> some View {
-        Text(title.uppercased())
+    /// The total row under the last song, over a hairline (#193): "11 SONGS" on the left and
+    /// "49 MIN" on the right, the lengths the library knows added up.
+    private func totalRow(_ list: NowPlayingList) -> some View {
+        let seconds = list.items.compactMap { infos[$0]?.duration }.reduce(0, +)
+        let total = NowPlayingList.total(songs: list.rows.count, seconds: seconds)
+        return VStack(alignment: .leading, spacing: 0) {
+            Rectangle()
+                .fill(Palette.ink3.opacity(0.35))
+                .frame(height: 1)
+            HStack {
+                Text(total.count.uppercased())
+                Spacer(minLength: 8)
+                if let length = total.length {
+                    Text(length.uppercased())
+                }
+            }
             .font(Typeface.mono(9.5, weight: .semibold))
             .tracking(0.8)
-            .foregroundStyle(Palette.ink)
+            .foregroundStyle(Palette.ink2)
             .lineLimit(1)
-            .padding(.vertical, 5)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    /// "DUMMY": the album the source comes from.
-    private func sourceTitle(_ list: NowPlayingList) -> String {
-        list.rows.first.flatMap { infos[$0.item]?.album } ?? player.track?.album ?? "the Album"
+            .padding(.top, 8)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(total.text)
+        }
+        .padding(.top, 6)
     }
 
     /// A row: a click plays it. One still to come can be dragged onto another of `movable`, the
