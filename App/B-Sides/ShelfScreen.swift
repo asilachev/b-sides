@@ -515,7 +515,12 @@ struct ShelfScreen: View {
             playMiddle()
             return .handled
         }
-        .onAppear { isFocused = true }
+        .task {
+            // The focus moves once the shelf is on screen: moving it while the shelf is first
+            // laid out held up that frame by a few tens of milliseconds (#156).
+            await Task.yield()
+            isFocused = true
+        }
         #endif
         .accessibilityElement()
         .accessibilityLabel("Shelf")

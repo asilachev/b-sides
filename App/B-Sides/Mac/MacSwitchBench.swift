@@ -27,6 +27,14 @@ struct MacSwitchBench: ViewModifier {
 
     func body(content: Content) -> some View {
         content.task {
+            if let path = UserDefaults.standard.string(forKey: "TmpSnapshot") {
+                try? await Task.sleep(for: .seconds(4))
+                if let view = NSApp.windows.first(where: { $0.isVisible })?.contentView?.superview,
+                    let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                    view.cacheDisplay(in: view.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                }
+            }
             guard UserDefaults.standard.bool(forKey: "BSidesSwitchBench") else { return }
             // Lets the library load and the first covers settle.
             try? await Task.sleep(for: .seconds(4))
@@ -53,6 +61,7 @@ struct MacSwitchBench: ViewModifier {
                 switch kind {
                 case "sort": order = even ? .year : .artist
                 case "place": section = even ? .artists : .shelf
+                case "tags": section = even ? .tags : .shelf
                 case "listen": section = [SidebarItem.listen, .shelf, .listen, .artists][turn % 4]
                 case "artist": artist = artists[even ? 1 : artists.count / 2].id
                 case "list": viewMode = even ? .list : .shelf

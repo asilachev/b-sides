@@ -57,7 +57,9 @@ struct MacLibraryWindow: View {
             // The View menu opens and closes the sidebar (⌥⌘S): no button for it (#95).
             .toolbar(removing: .sidebarToggle)
         } detail: {
-            detail
+            // One container for every place, so a change of place swaps what's in it, not the
+            // split view's detail item (#156).
+            ZStack { detail }
                 .inspector(isPresented: $showsInspector) {
                     MacInspector(
                         model: model, library: library, selection: selection, covers: covers,
@@ -153,7 +155,8 @@ struct MacLibraryWindow: View {
             \.libraryWindow,
             LibraryWindowActions(
                 isSearchFocused: searchFocused,
-                isShelfFocused: section?.showsShelf == true && selection.isFocused,
+                showsShelf: section?.showsShelf == true,
+                shelf: selection,
                 albumCount: library.albums.count,
                 showsSidebar: columns != .detailOnly,
                 showsInspector: showsInspector,
@@ -488,8 +491,13 @@ private struct ServerCard: View {
 struct LibraryWindowActions {
     /// Plain keys go to the search field while it's being typed in, not to the menus.
     var isSearchFocused: Bool
+    /// Whether the main area shows a shelf, which takes the shelf's keys (#96).
+    var showsShelf: Bool
+    /// The shelf's focus is read from here by the menus, not by the window: the window's body
+    /// would otherwise run again each time a new shelf takes the focus (#156).
+    var shelf: ShelfSelection
     /// ←, → and Return act on the shelf only while it has the focus.
-    var isShelfFocused: Bool
+    var isShelfFocused: Bool { showsShelf && shelf.isFocused }
     var albumCount: Int
     var showsSidebar: Bool
     var showsInspector: Bool
