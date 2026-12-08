@@ -13,7 +13,7 @@ Design).
 | 01 · Look & feel | Palette, type, the shelf's anatomy (at rest and swipe; sorted by colour), Liquid Glass rules, components |
 | 02 · iPhone | 01 Listen, 02 Shelf, 03 Shelf · landscape, 04 Album, 05 Now Playing, 06 Up Next, 07 Lyrics · dark, 08 Artist, 09 Search · browse |
 | 03 · Mac | Mac · Shelf: sidebar, the shelf with a hover tip, the album grid, the inspector as Now Playing; Mac · Shelf · Album pane: the inspector's Album pane and the sidebar's now-playing strip; Mac · Mini Player playing, with nothing playing, and on hover with Go to Current Song; Mac · Album card (#151): Space's card over the shelf; Mac · Album menu, download (#150): a record's menu with Download, and its states; Mac · Shelf · inspector hidden (#152): the button that brings the inspector back; Mac · Now Playing · compact (#193): the inspector with one slim transport row and the album's songs filling the rest |
-| 04 · Mac · Translucent (#191) | Proposed, awaiting the owner's review. `1.0 · The translucent window · anatomy`; the window with the inspector shown and hidden in each view, `1.1`–`1.2` Shelf, `1.3`–`1.4` Grid, `1.5`–`1.6` List, `1.7`–`1.8` Columns; the column browser's states, `2.1 · Columns · nothing chosen`, `2.2 · artist chosen`, `2.3 · album chosen`, `2.4 · track playing`, `2.5 · keyboard focus moving`, `2.6 · search narrowing`, `2.7 · genres & styles path`, `2.8 · offline`, `2.9 · empty`, each with notes on its keys, clicks and inspector, and `2.0 · Column browser · keys and the inspector`. The inspector's show/hide button is its own capsule beside the view switch (#197) |
+| 04 · Mac · Translucent (#191) | Proposed, awaiting the owner's review. `1.0 · The translucent window · anatomy`; the window with the inspector shown and hidden in each view, `1.1`–`1.2` Shelf, `1.3`–`1.4` Grid, `1.5`–`1.6` List, `1.7`–`1.8` Columns; the column browser's states, `2.1 · Columns · nothing chosen`, `2.2 · artist chosen`, `2.3 · album chosen`, `2.4 · track playing`, `2.5 · keyboard focus moving`, `2.6 · search narrowing`, `2.7 · genres & styles path`, `2.8 · offline`, `2.9 · empty`, each with notes on its keys, clicks and inspector, and `2.0 · Column browser · keys and the inspector`. The inspector's show/hide button is its own capsule beside the view switch (#197). `2.V · Column browser · variants (#191)`: three faces for the column browser at the same moment, `A · Ambient`, `B · Cover-led` and `C · Album stage`, with A and C in dark too; the owner picks one |
 | 05 · Journeys (#191) | One board per flow, each step a small window numbered `N.M · Title (#191)` with arrows between steps, a numbered mark for every press and what it leads to; each step tagged built, partly proposed, proposed or hidden for now: `3 · First launch & sign-in`, `4 · Choosing a server and library`, `5 · The first sync`, `6 · Browsing: shelf, grid, list, columns`, `7 · Artists, genres & styles, stations`, `8 · Playlists & smart playlists`, `9 · Search & find`, `10 · Playing`, `11 · The queue`, `12 · The inspector`, `13 · The album card`, `14 · Downloads & offline`, `15 · Last.fm & statistics`, `16 · Settings & sign-out`, `17 · When something goes wrong`. Each board ends with its keyboard path, the same flow with no mouse (#197) |
 | 06 · Keyboard, Help, Settings, Dark (#197–#199) | Proposed. `K.1 · Keyboard Shortcuts sheet (#197)`; Help pages `H.1 · Getting started`, `H.2 · Using the keyboard`, `H.3 · Playing music`; Settings in six panes after Apple's HIG, `S.1 · General`, `S.2 · Playback`, `S.3 · Library`, `S.4 · Downloads`, `S.5 · Accounts`, `S.6 · Advanced` (#198), each row tagged built or proposed; dark versions `D.1 · Dark · Shelf and Now Playing`, `D.2 · Dark · Columns`, `D.3 · Dark · Settings · General`, `D.4 · Dark · Keyboard Shortcuts` (#199) |
 
@@ -456,6 +456,23 @@ panels view (like a finder in mac) artist - album - tracks, etc."
   (`2.6`, with #21); offline, what isn't downloaded is dimmed under the cache's banner (`2.8`);
   an empty library or search says so in one quiet line (`2.9`). The demo library's made-up
   artists and albums fill these frames.
+- **Variants** (`2.V · Column browser · variants (#191)`, proposed, the owner picks one): the
+  owner: "feels like I want something apart from colums of text on default background". Each is
+  a whole window at Marble Atlas → Northern Hours with Coastline playing, the inspector hidden.
+  - `A · Ambient`: the chosen album's cover, blurred past recognition under a half-grey wash, is
+    the whole window's backdrop, under the sidebar's glass too, and the columns are glass cards on
+    it. Bends the Look (colour behind content, a wash of the cover's colours) and puts glass on
+    lists. Ink on the cards stays above 10:1.
+  - `B · Cover-led`: round artist portraits (Plex's artist thumbs; made-up initial discs here)
+    with an album count, 72 pt album covers with year and track count, and an album head (132 pt
+    cover, title, artist, meta, Play, Shuffle) over the tracks. Bends no rule; costs height.
+  - `C · Album stage`: slim artist and album lists, and the last column a stage: a wash of the
+    cover's colour, a shade deeper, under a 196 pt cover, title, meta and actions, then the
+    tracks, the playing one in the cover's colour with its light tint for text (8.4:1 in light,
+    6.5:1 on a lifted navy in dark). Bends the Look inside the stage only; the colour is the
+    spine's, already measured (`SpineColour`, #8).
+  - Recommended: C, with B's portraits for the artist column if Plex's artist thumbs prove
+    reliable; not A, since colour under every list fights the grayscale look and the glass rule.
 - **The journeys** (page 05): every flow from the first launch to sign-out and errors, step by
   step, from the code as built (ConnectView, ConnectProblem, MacShortcuts, the inspector, Settings,
   Last.fm), with proposed steps marked: full search results (`9.3`, #21), Play Next and Add to
@@ -809,3 +826,6 @@ The owner's visual feedback, so later screens don't repeat a mistake.
   Every dark grey went up a step, from about #1D to #2B for the window, with the glass lighter
   still. Settings became six panes after Apple's HIG, with no settings that repeat the system's
   (#198, #199).
+- 2026-12-08: "feels like I want something apart from colums of text on default background", on
+  the column browser. Three variants were drawn for the owner to pick from (`2.V`, #191): an
+  ambient cover backdrop, cover-led columns and an album stage in the cover's colour.
