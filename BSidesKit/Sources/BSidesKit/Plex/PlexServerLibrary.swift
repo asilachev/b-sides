@@ -182,6 +182,40 @@ public struct PlexServerLibrary: PlexLibrary {
         return Array((window.tracks.count > created.tracks.count ? window.tracks : created.tracks).prefix(count))
     }
 
+    // MARK: Playlists (#127)
+
+    /// How many of a playlist's items one request asks for.
+    static let playlistPageSize = 500
+
+    /// The server's music playlists, plain and smart: `GET /playlists?playlistType=audio`
+    /// (docs/research.md → Plex API → Playlists). Read only; B-Sides never writes one.
+    public func playlists() async throws -> [PlexPlaylist] {
+        try await decode(
+            PlexPage<PlexPlaylist>.self, from: "playlists",
+            query: [URLQueryItem(name: "playlistType", value: "audio")]
+        ).items
+    }
+
+    /// A playlist's tracks, `GET /playlists/{id}/items`, page by page with Plex's
+    /// `X-Plex-Container-Start` and `-Size`, as the library lists are paged. A smart playlist's
+    /// items are worked out by the server when asked.
+    public func tracks(playlist: PlexPlaylist) async throws -> [PlexTrack] {
+        var tracks: [PlexTrack] = []
+        var start = 0
+        while true {
+            try Task.checkCancellation()
+            let page = try await decode(
+                PlexPage<PlexTrack>.self, from: "playlists/\(playlist.ratingKey)/items",
+                headers: [
+                    "X-Plex-Container-Start": String(start),
+                    "X-Plex-Container-Size": String(Self.playlistPageSize),
+                ])
+            tracks += page.items
+            guard page.hasMore, !page.items.isEmpty else { return tracks }
+            start = page.offset + page.items.count
+        }
+    }
+
     /// The provider every library item's URI names (docs/research.md → Plex API → Stations).
     static let libraryProvider = "com.plexapp.plugins.library"
 

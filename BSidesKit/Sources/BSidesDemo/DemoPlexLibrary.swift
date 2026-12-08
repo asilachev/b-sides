@@ -153,7 +153,7 @@ private struct Fixtures: Sendable {
                     originallyAvailableAt: album.originallyAvailableAt, studio: album.studio,
                     thumb: album.thumb, leafCount: album.leafCount, viewCount: album.viewCount,
                     lastViewedAt: album.lastViewedAt, userRating: album.userRating, addedAt: album.addedAt,
-                    updatedAt: album.updatedAt, genres: album.genres, styles: album.styles,
+                    updatedAt: album.updatedAt, genres: album.genres, styles: album.styles, moods: album.moods,
                     ultraBlurColors: album.ultraBlurColors)
             }
         }
