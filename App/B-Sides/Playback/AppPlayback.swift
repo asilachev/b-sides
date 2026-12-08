@@ -157,7 +157,7 @@ final class AppPlayback {
             else { return }
             autoplayed = true
             // The shelf's own order (SortedShelf, #14), so it's the album the shelf shows.
-            let order = UserDefaults.standard.string(forKey: "ShelfOrder")
+            let order = StorageLocation.defaults.string(forKey: "ShelfOrder")
                 .flatMap(AlbumOrder.init(rawValue:)) ?? .artist
             let albums = order.sorted(loaded.albums)
             let index = ShelfScroll.index(of: BSidesApp.launchPosition, count: albums.count)

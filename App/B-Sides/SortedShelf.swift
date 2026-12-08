@@ -16,7 +16,7 @@ struct SortedShelf: View {
 
     /// The order, kept in `UserDefaults` under its raw value, which never changes (the test
     /// "The saved sort keeps its name"). An unknown value reads as A–Z.
-    @AppStorage("ShelfOrder") private var order: AlbumOrder = .artist
+    @AppStorage("ShelfOrder", store: StorageLocation.defaults) private var order: AlbumOrder = .artist
 
     var body: some View {
         // The body runs again only when the order changes: the shelf's motion lives below, in

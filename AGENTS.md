@@ -64,9 +64,9 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
 
 - **Always isolate:** start every debug run you launch with `-BSidesIsolatedData <scratch
   folder>`. The run then keeps its library cache, queue, outbox, covers and demo audio in that
-  folder, its token under its own Keychain service and its library choice in its own defaults
-  suite (both shared by every isolated run), and never sees the owner's. Only the shelf's sort
-  order is still shared with the owner's app.
+  folder, its token under its own Keychain service, and its library choice, sort and volume in
+  its own defaults suite (both shared by every isolated run), and never sees the owner's. New
+  settings go through `StorageLocation.defaults`, never `UserDefaults.standard` (#91).
 - **Add `-BSidesLaunch demo`** unless the owner asked you to sign in, and
   `-ApplePersistenceIgnoreState YES` on the Mac.
 - **Quit only what you started,** by its pid. Never `pkill B-Sides`: the owner may have it open.
@@ -111,7 +111,8 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   system's web authentication sheet while the PIN is polled. `iOS-Info.plist` and
   `Mac-Info.plist` hold the keys build settings can't: background audio, and local networking
   for plain http to a LAN server, local addresses only (#48). Debug builds take
-  `-BSidesLaunch demo|signIn` and `-BSidesSettings YES` for screenshots. `App/B-Sides/Fonts/` holds the bundled faces with
+  `-BSidesLaunch demo|signIn` and `-BSidesSettings YES` for screenshots, and
+  `-BSidesGoToPlaying <seconds>` presses ⌘L (Go to Current Song, #86) that long after launch. `App/B-Sides/Fonts/` holds the bundled faces with
   their licences and sources; `AppFonts` registers them at launch and `Typeface` uses them (#51).
 - `docs/`: design, plan, decisions and research.
 
