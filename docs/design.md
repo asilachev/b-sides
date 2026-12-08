@@ -448,8 +448,23 @@ reached (#128). Not drawn in the design file yet (#133).
   grid and in the list; playing a dimmed album does nothing, and playing one that's partly on disk
   queues the tracks that are. Play reports wait in the server's outbox (#11) and go out when it
   answers. Until the server answers, the seekprint shows no levels.
+- **Downloads** (#23, `DownloadedAlbum` in the same store): a download button beside Play, in the
+  Mac's Album pane and under the iPhone's shelf; an arrow, then a ring in ink that fills as the
+  tracks arrive (a click cancels), then a tick (a click offers to remove it). A download needs
+  the server, to list the album's tracks; it's saved at once, so it survives a relaunch, and what
+  it misses is fetched when the server next answers. Downloaded tracks never count toward the
+  limit and are never evicted; removing a download deletes its files. On the iPhone downloads go
+  through a background `URLSession`, so they go on while the app is suspended; a file that lands
+  while the app isn't running waits in the store's `inbox/` until it next opens.
+- **The Offline view** (the Mac sidebar's Offline, with a count): the kicker ("2 ALBUMS ·
+  340 MB"), the "Offline" title, then each download newest first with its cover, title, artist,
+  its size or how far it got, and a button to remove or cancel it; a double click plays it. With
+  none, "No Downloads". The iPhone lists them in Settings → Storage until it has an Offline tab
+  (#4). Settings → Storage shows Recently Played (the cache) and Downloads apart, each with its
+  Remove button.
 - **The demo** keeps its made-up tracks the same way, so all of this works without an account;
-  `-BSidesOffline YES` in a debug build plays as if the server were away.
+  `-BSidesOffline YES` in a debug build plays as if the server were away, and with
+  `-BSidesAutoplay YES`, `-BSidesDownload <n>` downloads the n albums after the one it plays.
 
 ## Statistics
 

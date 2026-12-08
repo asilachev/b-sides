@@ -304,7 +304,8 @@ struct MacLibraryWindow: View {
                     .navigationTitle("Statistics")
             }
         case .offline:
-            placeholder("Offline", systemImage: "arrow.down.circle", text: "Albums you download to this Mac show here.")
+            MacOfflineView(model: model, library: library, covers: covers)
+                .navigationTitle("Offline")
         }
     }
 
@@ -361,7 +362,9 @@ struct MacSidebar: View {
             if hasStations {
                 Label("Stations", systemImage: "dot.radiowaves.left.and.right").tag(SidebarItem.stations)
             }
-            Label("Offline", systemImage: "arrow.down.circle").tag(SidebarItem.offline)
+            Label("Offline", systemImage: "arrow.down.circle")
+                .badge(playback?.offline.downloads.count ?? 0)
+                .tag(SidebarItem.offline)
             Label("Statistics", systemImage: "chart.bar.xaxis").tag(SidebarItem.statistics)
             Section {
                 MacPlaylistRows(playlists: playlists, editing: editing)

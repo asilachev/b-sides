@@ -297,3 +297,11 @@ network and play when the server can't be reached.
 **Chosen:** download-then-play, for now (docs/design.md → Offline). Progressive caching through
 the resource loader would save the second fetch: #131, to try once the cache has run against a
 real server. Transcoded tracks aren't kept yet (#132).
+
+**Downloads** (#23) use the same store and a background `URLSession` on the iPhone
+(`URLSessionConfiguration.background(withIdentifier:)`, Apple's "Downloading files in the
+background"): the system carries the transfer on while the app is suspended and wakes the app
+through `application(_:handleEventsForBackgroundURLSession:completionHandler:)`. Background
+sessions take delegate callbacks only, not the async `download(from:)`, and the finished file must
+be moved before the delegate method returns. High confidence; from Apple's documentation as
+remembered, not re-read for this change. Not yet tried on a device.

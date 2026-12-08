@@ -72,15 +72,19 @@ private struct AlbumDetails: View {
                     }
                 }
                 .textSelection(.enabled)
-                Button {
-                    play(from: nil)
-                } label: {
-                    Label("Play", systemImage: "play.fill")
-                        .frame(maxWidth: .infinity)
+                HStack(spacing: 10) {
+                    Button {
+                        play(from: nil)
+                    } label: {
+                        Label("Play", systemImage: "play.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(playback == nil || !hasTracks)
+                    // Download for offline (#23).
+                    AlbumDownloadButton(album: album, size: 28)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(playback == nil || !hasTracks)
                 trackList
             }
             .padding(.horizontal, 20)

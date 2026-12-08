@@ -70,21 +70,59 @@ public struct OfflineAvailability: Hashable, Sendable {
     public static let dimmedOpacity = 0.3
 }
 
-/// The audio on disk for the library that's open, for the player and for Settings (#128): it
-/// opens one `AudioStore` per server, wraps the library's source in a `CachingTrackSource`, and
-/// shows the store's size and which albums can play offline.
+/// A downloaded album as the Offline view and the Download buttons show it (#23).
+public struct DownloadStatus: Hashable, Sendable, Identifiable {
+    public var album: DownloadedAlbum
+    /// Its tracks on disk.
+    public var onDisk: Int
+    public var bytes: Int64
+    /// Its tracks are being fetched now.
+    public var isActive: Bool
+
+    public var id: String { album.albumID }
+    public var total: Int { album.tracks.count }
+    public var isComplete: Bool { onDisk >= total }
+    /// 0…1.
+    public var fraction: Double { total == 0 ? 1 : Double(min(onDisk, total)) / Double(total) }
+
+    public init(album: DownloadedAlbum, onDisk: Int, bytes: Int64, isActive: Bool) {
+        self.album = album
+        self.onDisk = onDisk
+        self.bytes = bytes
+        self.isActive = isActive
+    }
+
+    /// What the Offline view says under the album: "12 tracks · 340 MB", or how far it got.
+    public func summary(bytes text: String) -> String {
+        if isComplete { return "\(total) \(total == 1 ? "track" : "tracks") · \(text)" }
+        if isActive { return "Downloading \(onDisk) of \(total)" }
+        return "\(onDisk) of \(total) · waiting for the server"
+    }
+}
+
+/// The audio on disk for the library that's open, for the player, Settings and the Offline view
+/// (#128, #23): it opens one `AudioStore` per server, wraps the library's source in a
+/// `CachingTrackSource`, and shows the store's size, its downloads and which albums can play
+/// offline.
 @MainActor
 @Observable
 public final class OfflineAudio {
-    /// The bytes on disk for the open library.
+    /// The bytes on disk for the open library, downloads included.
     public private(set) var usage: Int64 = 0
+    /// The bytes of what played and was fetched ahead, which the limit counts.
+    public private(set) var cacheUsage: Int64 = 0
+    /// The bytes of downloaded albums, which the limit doesn't count.
+    public private(set) var downloadUsage: Int64 = 0
     public private(set) var limit: Int64
     public private(set) var availability = OfflineAvailability()
+    /// The open library's downloads, newest first.
+    public private(set) var downloads: [DownloadStatus] = []
     /// The source the player plays through; `nil` before a library opens.
     @ObservationIgnored public private(set) var source: CachingTrackSource?
 
     @ObservationIgnored private let root: URL?
     @ObservationIgnored private let fetcher: any AudioFetcher
+    @ObservationIgnored private let downloadFetcher: (any AudioFetcher)?
     @ObservationIgnored private let log: @Sendable (String) -> Void
     @ObservationIgnored private var server: String?
     @ObservationIgnored private var store: AudioStore?
@@ -92,19 +130,24 @@ public final class OfflineAudio {
     /// - Parameters:
     ///   - root: where every server's store lives (`AudioStore.defaultRoot()`); `nil` keeps
     ///     nothing on disk, and every track streams.
+    ///   - downloadFetcher: fetches downloads, `fetcher` when `nil`; on the iPhone a background
+    ///     session (#23).
     public init(
         root: URL?, limit: Int64, fetcher: any AudioFetcher = URLSessionAudioFetcher(),
+        downloadFetcher: (any AudioFetcher)? = nil,
         log: @escaping @Sendable (String) -> Void = Player.unifiedLog
     ) {
         self.root = root
         self.limit = limit
         self.fetcher = fetcher
+        self.downloadFetcher = downloadFetcher
         self.log = log
     }
 
     /// The source for `server`'s library (`demo` for the demo's): plays what's on disk, and
     /// streams and keeps the rest through `upstream`, or with no `upstream` plays only what's on
-    /// disk. `nil` when the store can't open; the caller then plays `upstream` as it is.
+    /// disk. Downloads that weren't finished go on. `nil` when the store can't open; the caller
+    /// then plays `upstream` as it is.
     public func open(
         server: String, upstream: (any TrackSource)?, catalog: TrackCatalog
     ) async -> CachingTrackSource? {
@@ -126,10 +169,12 @@ public final class OfflineAudio {
         }
         guard let store else { return nil }
         let source = CachingTrackSource(
-            store: store, upstream: upstream, fetcher: fetcher, catalog: catalog, log: log,
+            store: store, upstream: upstream, fetcher: fetcher, downloadFetcher: downloadFetcher,
+            catalog: catalog, log: log,
             onStored: { [weak self] in Task { @MainActor in await self?.refresh() } })
         self.source = source
         availability.isOffline = upstream == nil
+        await source.resumeDownloads()
         await refresh()
         return source
     }
@@ -141,6 +186,9 @@ public final class OfflineAudio {
         store = nil
         server = nil
         usage = 0
+        cacheUsage = 0
+        downloadUsage = 0
+        downloads = []
         availability = OfflineAvailability()
     }
 
@@ -154,6 +202,44 @@ public final class OfflineAudio {
         await store?.tracks(album: id).map(\.info) ?? []
     }
 
+    // MARK: Downloads
+
+    /// The download of `album`, if it has one.
+    public func status(album id: String) -> DownloadStatus? {
+        downloads.first { $0.id == id }
+    }
+
+    /// Downloads an album, `tracks` being all of its tracks in order (#23).
+    public func download(album id: String, title: String, artist: String, tracks: [TrackInfo]) async {
+        guard let source, !tracks.isEmpty else { return }
+        let album = DownloadedAlbum(
+            albumID: id, title: title, artist: artist, tracks: tracks.map(StoredTrack.init),
+            added: Date())
+        do {
+            try await source.download(album)
+        } catch {
+            log("Couldn't save a download: \(error)")
+        }
+        await refresh()
+    }
+
+    /// Cancels a download under way, or removes a finished one, with its files.
+    public func removeDownload(album id: String) async {
+        do {
+            try await source?.removeDownload(album: id)
+        } catch {
+            log("Couldn't remove a download: \(error)")
+        }
+        await refresh()
+    }
+
+    /// Removes every download of the open library.
+    public func removeAllDownloads() async {
+        for status in downloads { await removeDownload(album: status.id) }
+    }
+
+    // MARK: Storage
+
     public func setLimit(_ bytes: Int64) async {
         limit = bytes
         AudioCacheLimit.save(bytes)
@@ -165,7 +251,8 @@ public final class OfflineAudio {
         await refresh()
     }
 
-    /// Removes the open library's audio, but the tracks that may be playing.
+    /// Removes the open library's cached audio, but the downloads and the tracks that may be
+    /// playing.
     public func removeAll() async {
         do {
             try await store?.removeAll()
@@ -175,10 +262,23 @@ public final class OfflineAudio {
         await refresh()
     }
 
-    /// Reads the store's size and albums again.
+    /// Reads the store's size, albums and downloads again.
     public func refresh() async {
         guard let store else { return }
         usage = await store.usage
+        downloadUsage = await store.downloadUsage
+        cacheUsage = usage - downloadUsage
         availability.albumsOnDisk = await store.albums
+        let active = await source?.activeDownloads ?? []
+        var statuses: [DownloadStatus] = []
+        for album in await store.downloads {
+            let missing = await store.missing(album: album.albumID).count
+            statuses.append(
+                DownloadStatus(
+                    album: album, onDisk: album.tracks.count - missing,
+                    bytes: await store.bytes(album: album.albumID),
+                    isActive: active.contains(album.albumID)))
+        }
+        downloads = statuses
     }
 }

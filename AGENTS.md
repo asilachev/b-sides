@@ -126,7 +126,10 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
     `Application Support/B-Sides/Audio/<server>/` with a versioned `manifest.json` of relative
     paths, evicting least recently used past the limit; `CachingTrackSource` plays from it, or
     streams and fetches the file beside the stream, or offline plays only what's on disk;
-    `OfflineAudio` holds it for the app, with the limit and which albums can play.
+    `OfflineAudio` holds it for the app, with the limit and which albums can play. Downloads
+    (#23) are `DownloadedAlbum`s in the same manifest (version 2), pinned so they're never
+    evicted; `BackgroundAudioFetcher` fetches them on the iPhone. Bump the manifest's version
+    only with a step in `AudioStore.format`'s migrations.
   - `History/`: the listening history (#130). `PlayRecorder` follows the `Player` and emits
     `PlayEvent`s (a track started; a play ended and was kept), `PlayHistory` keeps the plays in
     `FilePlayHistoryStore` (`History/plays-yyyy-MM.json` in Application Support, versioned like

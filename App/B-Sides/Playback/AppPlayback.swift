@@ -31,7 +31,20 @@ final class AppPlayback {
     private(set) var levels: (any TrackLevelsSource)?
     /// The audio kept on disk: tracks that played and the ones queued next, and what can play
     /// when the server can't be reached (#128).
-    let offline = OfflineAudio(root: try? AudioStore.defaultRoot(), limit: AudioCacheLimit.load())
+    /// Downloads (#23) on the iPhone go through a background session, so they go on while the
+    /// app is suspended.
+    let offline = OfflineAudio(
+        root: try? AudioStore.defaultRoot(), limit: AudioCacheLimit.load(),
+        downloadFetcher: AppPlayback.downloadFetcher)
+
+    #if os(iOS)
+        /// The background session's fetcher, which the app delegate hands the system's events to.
+        /// Made on first use, after the run's isolation is set (#74).
+        static let backgroundFetcher = BackgroundAudioFetcher()
+        private static var downloadFetcher: (any AudioFetcher)? { backgroundFetcher }
+    #else
+        private static var downloadFetcher: (any AudioFetcher)? { nil }
+    #endif
     /// The playing track's format and rating, from its own metadata (#78), and its lyrics and
     /// its album's and artist's summaries (#80). `nil` before a library opens.
     private(set) var details: TrackDetailsStore?
@@ -39,6 +52,8 @@ final class AppPlayback {
     private var followed: AnyHashable?
     private var autoplayed = false
     private var following: Task<Void, Never>?
+    /// The model `follow` follows, for downloads, which list an album's tracks from its library.
+    private weak var model: ConnectModel?
     private var prefetching: Task<Void, Never>?
     /// Hears every rating the user gives, such as Last.fm's loves (#129).
     var onRate: ((_ item: String, _ stars: Double?) async -> Void)?
@@ -83,6 +98,7 @@ final class AppPlayback {
     /// after every change. Not a view's `.task(id:)`, which on the Mac sometimes never ran again
     /// once the phase turned `.ready`, leaving no library open (#90).
     func follow(_ model: ConnectModel) {
+        self.model = model
         following?.cancel()
         following = Task { [weak self] in
             await model.follow { _ in await self?.update(to: model) }
@@ -181,7 +197,7 @@ final class AppPlayback {
             Self.logger.notice(
                 "Opened \(self.session.libraryKey ?? "nothing", privacy: .public): \(String(describing: self.player.status), privacy: .public) at \(Int(self.player.elapsed)) s, reporter \(self.session.reporter != nil), volume \(self.player.volume)")
             Self.logger.notice(
-                "Audio on disk: \(String(describing: route), privacy: .public), \(self.offline.usage) bytes, \(self.offline.availability.albumsOnDisk.count) albums, offline \(self.offline.availability.isOffline)")
+                "Audio on disk: \(String(describing: route), privacy: .public), \(self.offline.usage) bytes, \(self.offline.availability.albumsOnDisk.count) albums, offline \(self.offline.availability.isOffline), downloads \(self.offline.downloads.map { "\($0.id) \($0.onDisk)/\($0.total)" }.joined(separator: ", "), privacy: .public)")
         #endif
     }
 
@@ -189,6 +205,24 @@ final class AppPlayback {
 
     /// Plays the album from its first track, or from `track` (the Mac inspector's track list,
     /// #22), its tracks from the library on the shelf.
+    /// Whether a new download can start: it needs the server to list the album's tracks.
+    var canDownload: Bool {
+        model?.library != nil && offline.source?.isOffline == false
+    }
+
+    /// Downloads an album for offline (#23): its tracks come from the server, so it needs the
+    /// server to answer; its files then come in the background.
+    func download(_ album: ShelfAlbum) async {
+        guard canDownload, let library = model?.library else { return }
+        do {
+            let tracks = try await library.tracks(album: album.id).map(TrackInfo.init)
+            await catalog.remember(tracks)
+            await offline.download(album: album.id, title: album.title, artist: album.artist, tracks: tracks)
+        } catch {
+            Self.logger.error("Couldn't list an album's tracks to download: \(PlexToken.redacting("\(error)"), privacy: .public)")
+        }
+    }
+
     func play(album id: String, from model: ConnectModel, startingAt track: String? = nil) async {
         if offline.source?.isOffline == true {
             // Only the album's tracks on disk can play (#128).
@@ -277,6 +311,16 @@ final class AppPlayback {
                 .flatMap(AlbumOrder.init(rawValue:)) ?? .artist
             let albums = order.sorted(loaded.albums)
             let index = ShelfScroll.index(of: BSidesApp.launchPosition, count: albums.count)
+            // `-BSidesDownload <n>` also downloads the n albums after it, to check downloads
+            // without a click (#23).
+            let downloads = UserDefaults.standard.integer(forKey: "BSidesDownload")
+            for album in albums.dropFirst(index + 1).prefix(downloads) {
+                await download(ShelfAlbum(album))
+            }
+            if downloads > 0 {
+                Self.logger.notice(
+                    "Downloads: \(self.offline.downloads.map { "\($0.id) \($0.onDisk)/\($0.total)" }.joined(separator: ", "), privacy: .public)")
+            }
             await play(album: albums[index].id, from: model)
             Self.logger.notice(
                 "Autoplay: \(String(describing: self.player.status), privacy: .public), track \(self.player.track?.item ?? "none", privacy: .public)")

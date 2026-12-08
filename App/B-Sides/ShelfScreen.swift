@@ -214,7 +214,12 @@ struct ShelfScreen: View {
                 if let selected {
                     PortraitCaption(album: selected)
                     if let onPlay {
-                        ShelfPlayButton(album: selected, play: onPlay)
+                        HStack(spacing: 14) {
+                            ShelfPlayButton(album: selected, play: onPlay)
+                            // Download for offline (#23).
+                            AlbumDownloadButton(album: selected, size: 34)
+                                .padding(.top, 12)
+                        }
                     }
                 }
                 Spacer(minLength: 0)

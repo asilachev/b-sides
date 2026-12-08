@@ -63,9 +63,32 @@ public struct AudioEntry: Codable, Hashable, Sendable {
     }
 }
 
-/// `manifest.json`'s payload: every file the store holds, by rating key.
+/// An album the user downloaded (#23): its tracks stay on disk, never evicted, until the user
+/// removes it.
+public struct DownloadedAlbum: Codable, Hashable, Sendable, Identifiable {
+    public var albumID: String
+    public var title: String
+    public var artist: String
+    /// Every track of the album, in its order, with what's needed to fetch and play it.
+    public var tracks: [StoredTrack]
+    public var added: Date
+
+    public var id: String { albumID }
+
+    public init(albumID: String, title: String, artist: String, tracks: [StoredTrack], added: Date) {
+        self.albumID = albumID
+        self.title = title
+        self.artist = artist
+        self.tracks = tracks
+        self.added = added
+    }
+}
+
+/// `manifest.json`'s payload: every file the store holds, by rating key, and the downloads.
 struct AudioManifest: Codable, Sendable {
     var entries: [String: AudioEntry] = [:]
+    /// Since version 2 (#23), by album rating key.
+    var downloads: [String: DownloadedAlbum] = [:]
 }
 
 /// The audio on this device for one server: the tracks that played and the ones queued next,
@@ -78,7 +101,7 @@ struct AudioManifest: Codable, Sendable {
 ///   doesn't know, such as one moved in as the app quit, are removed when the store opens.
 /// - **Eviction** (`AudioCachePolicy`): after every addition and every change of the limit,
 ///   least recently used first, never the tracks served last (`protectedCount`), which may be
-///   playing.
+///   playing, and never a download's (#23), which the limit doesn't count.
 public actor AudioStore {
     public nonisolated let directory: URL
     /// Where fetches write until a file is whole; emptied when the store opens.
@@ -95,8 +118,23 @@ public actor AudioStore {
     /// the one before for a skip back.
     static let protectedCount = 3
 
-    /// Version 1 is the first (#128). Add a step for every bump; never remove one.
-    static let format = LibraryFileFormat(version: 1, migrations: [])
+    /// Version 1 is the first (#128); version 2 adds `downloads` (#23). Add a step for every
+    /// bump; never remove one.
+    static let format = LibraryFileFormat(
+        version: 2,
+        migrations: [
+            LibraryMigration(version: 1) { json in
+                var json = json
+                json["downloads"] = [String: Any]()
+                return json
+            }
+        ])
+
+    /// Where a download fetched in the background lands when the app wasn't running to take it
+    /// (#23): `<key>.<ext>`, adopted by `adoptInbox()` when a download wants it.
+    public nonisolated var inboxFolder: URL {
+        directory.appending(path: "inbox", directoryHint: .isDirectory)
+    }
 
     /// Opens, or creates, the store in `directory`.
     public init(
@@ -112,6 +150,9 @@ public actor AudioStore {
             try Self.format.read(AudioManifest.self, at: directory.appending(path: "manifest.json"))
             ?? AudioManifest()
         Self.removeStrays(in: directory, keeping: Set(manifest.entries.values.map(\.file)))
+        try FileManager.default.createDirectory(
+            at: directory.appending(path: "inbox", directoryHint: .isDirectory),
+            withIntermediateDirectories: true)
         try? FileManager.default.removeItem(
             at: directory.appending(path: "partial", directoryHint: .isDirectory))
     }
@@ -159,9 +200,43 @@ public actor AudioStore {
         manifest.entries[key] != nil
     }
 
-    /// The bytes on disk.
+    /// The bytes on disk, downloads included.
     public var usage: Int64 {
         manifest.entries.values.reduce(0) { $0 + $1.bytes }
+    }
+
+    /// The bytes of downloaded albums' tracks, which the limit doesn't count (#23).
+    public var downloadUsage: Int64 {
+        let pinned = pinned
+        return manifest.entries.values.filter { pinned.contains($0.track.ratingKey) }
+            .reduce(0) { $0 + $1.bytes }
+    }
+
+    /// The bytes the limit counts: what played and what was fetched ahead.
+    public var cacheUsage: Int64 { usage - downloadUsage }
+
+    /// The downloaded albums, newest first.
+    public var downloads: [DownloadedAlbum] {
+        manifest.downloads.values.sorted { ($0.added, $0.albumID) > ($1.added, $1.albumID) }
+    }
+
+    public func download(album id: String) -> DownloadedAlbum? {
+        manifest.downloads[id]
+    }
+
+    /// A download's tracks not on disk yet.
+    public func missing(album id: String) -> [StoredTrack] {
+        manifest.downloads[id]?.tracks.filter { manifest.entries[$0.ratingKey] == nil } ?? []
+    }
+
+    /// The bytes on disk of an album's tracks.
+    public func bytes(album id: String) -> Int64 {
+        manifest.entries.values.filter { $0.track.albumID == id }.reduce(0) { $0 + $1.bytes }
+    }
+
+    /// The rating keys of every downloaded track, which eviction never touches.
+    private var pinned: Set<String> {
+        Set(manifest.downloads.values.flatMap { $0.tracks.map(\.ratingKey) })
     }
 
     /// How many tracks of each album are on disk, by album rating key.
@@ -224,9 +299,9 @@ public actor AudioStore {
         try save()
     }
 
-    /// Removes every file but the ones that may be playing.
+    /// Removes every file but the downloads and the ones that may be playing.
     public func removeAll() throws {
-        let keep = Set(recent)
+        let keep = Set(recent).union(pinned)
         for (key, entry) in manifest.entries where !keep.contains(key) {
             try? FileManager.default.removeItem(at: directory.appending(path: entry.file))
             manifest.entries[key] = nil
@@ -234,11 +309,57 @@ public actor AudioStore {
         try save()
     }
 
+    // MARK: Downloads
+
+    /// Marks `album` downloaded: its tracks on disk are never evicted, and the ones missing are
+    /// for the downloader to fetch (#23). Downloading it again updates its track list.
+    public func addDownload(_ album: DownloadedAlbum) throws {
+        var album = album
+        if let old = manifest.downloads[album.albumID] { album.added = old.added }
+        manifest.downloads[album.albumID] = album
+        try save()
+    }
+
+    /// Removes a download, and with it its tracks' files, but the ones that may be playing,
+    /// which stay as cache.
+    public func removeDownload(album id: String) throws {
+        guard let album = manifest.downloads.removeValue(forKey: id) else { return }
+        let keep = Set(recent).union(pinned)
+        for track in album.tracks where !keep.contains(track.ratingKey) {
+            guard let entry = manifest.entries.removeValue(forKey: track.ratingKey) else { continue }
+            try? FileManager.default.removeItem(at: directory.appending(path: entry.file))
+        }
+        evict()
+        try save()
+    }
+
+    /// Takes in the files a background download left in `inboxFolder` while the app wasn't
+    /// running, for the downloads that want them; anything else there is removed.
+    public func adoptInbox() {
+        let names = (try? FileManager.default.contentsOfDirectory(
+            atPath: inboxFolder.path(percentEncoded: false))) ?? []
+        var wanted: [String: StoredTrack] = [:]
+        for album in manifest.downloads.values {
+            for track in album.tracks where manifest.entries[track.ratingKey] == nil {
+                wanted[Self.safeName(track.ratingKey)] = track
+            }
+        }
+        for name in names {
+            let url = inboxFolder.appending(path: name)
+            let base = (name as NSString).deletingPathExtension
+            if let track = wanted[base] {
+                _ = try? add(track, from: url, fileExtension: (name as NSString).pathExtension)
+            } else {
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+    }
+
     // MARK: Helpers
 
     private func evict() {
         let gone = AudioCachePolicy.evictions(
-            Array(manifest.entries.values), limit: limit, protected: Set(recent))
+            Array(manifest.entries.values), limit: limit, protected: Set(recent), pinned: pinned)
         for key in gone {
             guard let entry = manifest.entries.removeValue(forKey: key) else { continue }
             try? FileManager.default.removeItem(at: directory.appending(path: entry.file))
@@ -270,9 +391,11 @@ public actor AudioStore {
 public enum AudioCachePolicy {
     /// The rating keys to remove, least recently used first, until what's left fits in `limit`.
     /// `protected` keys stay even when the store is still over the limit: they may be playing.
+    /// `pinned` keys, the downloads' (#23), neither count toward the limit nor ever go.
     public static func evictions(
-        _ entries: [AudioEntry], limit: Int64, protected: Set<String>
+        _ entries: [AudioEntry], limit: Int64, protected: Set<String>, pinned: Set<String> = []
     ) -> [String] {
+        let entries = entries.filter { !pinned.contains($0.track.ratingKey) }
         var total = entries.reduce(0) { $0 + $1.bytes }
         guard total > limit else { return [] }
         var gone: [String] = []
