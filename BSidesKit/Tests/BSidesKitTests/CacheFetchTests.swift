@@ -26,10 +26,10 @@ struct CacheFetchTests {
         let state = Mutex(State())
 
         /// `CountingSource` serves `/library/parts/<item>/1/file.flac`.
-        static func item(_ url: URL) -> String { url.pathComponents[3] }
+        static func item(_ url: URL?) -> String { url?.pathComponents[3] ?? "" }
 
-        func fetch(_ url: URL, to destination: URL) async throws {
-            let item = Self.item(url)
+        func fetch(_ request: URLRequest, to destination: URL) async throws {
+            let item = Self.item(request.url)
             state.withLock {
                 $0.started.append(item)
                 $0.running += 1
@@ -80,7 +80,7 @@ struct CacheFetchTests {
             self.status = status
         }
 
-        func fetch(_ url: URL, to destination: URL) async throws {
+        func fetch(_ request: URLRequest, to destination: URL) async throws {
             let fails = left.withLock { left in
                 defer { left -= 1 }
                 return left > 0

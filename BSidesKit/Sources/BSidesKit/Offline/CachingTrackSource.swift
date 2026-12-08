@@ -235,7 +235,7 @@ public actor CachingTrackSource: TrackSource {
                 try FileManager.default.createDirectory(
                     at: store.inboxFolder, withIntermediateDirectories: true)
                 try? FileManager.default.removeItem(at: landing)
-                try await downloadFetcher.fetch(playable.streamURL, to: landing)
+                try await downloadFetcher.fetch(playable.streamRequest, to: landing)
                 try Task.checkCancellation()
                 try await store.add(track, from: landing, fileExtension: ext)
                 onStored()
@@ -373,7 +373,7 @@ public actor CachingTrackSource: TrackSource {
         do {
             try FileManager.default.createDirectory(
                 at: store.partialFolder, withIntermediateDirectories: true)
-            try await fetcher.fetch(track.streamURL, to: partial)
+            try await fetcher.fetch(track.streamRequest, to: partial)
             try Task.checkCancellation()
             let entry = try await store.add(stored, from: partial, fileExtension: ext)
             // Not a problem, so at debug level, not through `log`, which reports at error level.

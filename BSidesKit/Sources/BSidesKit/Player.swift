@@ -342,7 +342,7 @@ public final class Player {
         guard generation == self.generation else { return }
         show(fetched)
         elapsed = seconds
-        engine.load(AudioEngineItem(id: entry.id, url: fetched.streamURL), startingAt: seconds, next: nil)
+        engine.load(AudioEngineItem(id: entry.id, url: fetched.streamURL, headers: fetched.streamHeaders), startingAt: seconds, next: nil)
         if playWhenLoaded {
             engine.play()
             status = .playing
@@ -370,7 +370,7 @@ public final class Player {
             var again = queue
             guard generation == self.generation, again.advanceAfterEnd()?.id == entry.id else { return }
             preloaded = (entry, next)
-            engine.setNext(AudioEngineItem(id: entry.id, url: next.streamURL))
+            engine.setNext(AudioEngineItem(id: entry.id, url: next.streamURL, headers: next.streamHeaders))
         } catch {
             // Not fatal yet: the track gets another try when it comes up.
             log("Couldn't load the next track: \(PlexToken.redacting("\(error)"))")

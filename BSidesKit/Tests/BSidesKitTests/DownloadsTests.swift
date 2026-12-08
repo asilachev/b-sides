@@ -13,7 +13,7 @@ struct DownloadsTests {
 
     /// A fetcher that takes ten seconds, unless it's cancelled first.
     struct SlowFetcher: AudioFetcher {
-        func fetch(_ url: URL, to destination: URL) async throws {
+        func fetch(_ request: URLRequest, to destination: URL) async throws {
             try await Task.sleep(for: .seconds(10))
         }
     }

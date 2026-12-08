@@ -326,3 +326,33 @@ through `application(_:handleEventsForBackgroundURLSession:completionHandler:)`.
 sessions take delegate callbacks only, not the async `download(from:)`, and the finished file must
 be moved before the delegate method returns. High confidence; from Apple's documentation as
 remembered, not re-read for this change. Not yet tried on a device.
+
+## Token in a header
+
+For #187, 2026-12-08: the Plex token rode in the stream URL's query (`?X-Plex-Token=…`), and
+when a stream or a fetch failed, Apple's networking logged the URL in its own lines
+(`NSErrorFailingURLStringKey`), which `PlexToken.redacting` can't reach.
+
+- **Fetches and downloads** (`URLSessionAudioFetcher`, `BackgroundAudioFetcher`) take a
+  `URLRequest` with the `X-Plex-Token` header, as every library request does
+  (`PlexClientIdentity`). A background session keeps a request's headers (Apple's
+  `URLSession.downloadTask(with:)` takes a `URLRequest`). High confidence.
+- **The player** opens an `AVURLAsset` with the option `"AVURLAssetHTTPHeaderFieldsKey"`, a
+  dictionary of header fields. The key isn't in Apple's public headers or documentation; apps
+  and open-source players have used it since iOS 8 (Stack Overflow, "Send headers with
+  AVPlayer request", and many players on GitHub), and it still works. Medium confidence: it's
+  folklore, not a contract. **The risk:** Apple could stop honouring it in a release, or App
+  Review could object to a private key; streams would then answer 401 and fail loudly, not
+  quietly leak. The documented way out is an `AVAssetResourceLoaderDelegate` with a custom
+  scheme that makes the requests itself (see Audio cache, #131), which would carry the header
+  too.
+- **HLS from the transcoder** sends the token in the header too, with none in the URL. Reports
+  online differ on whether AVFoundation sends the asset's header fields after the first
+  playlist, so it was tried: a local server that logs headers, a master playlist, a variant
+  playlist and 198 two-second segments made with ffmpeg, played by `AVPlayer` with the option
+  on macOS 27.2. Every request, the master, the variant playlist and each segment, carried
+  `X-Plex-Token`. High confidence for that macOS; the iPhone runs the same AVFoundation but
+  wasn't tried, and the Plex transcoder itself hasn't been tried against a real server yet (#9).
+  If a server ever refuses the segments, the fix is the token back in `transcodeURL`'s query.
+- Files on disk (downloads and the cache) play from file URLs with no headers, so what was
+  saved before keeps playing.
