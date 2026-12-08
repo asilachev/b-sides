@@ -66,6 +66,28 @@ enum MacDebugReport {
         }
     }
 
+    /// `-BSidesSnapshot <file.png>` draws the window's content into a PNG at the screen's scale
+    /// (#193): the real views, laid out as they show, without Screen Recording. AppKit's
+    /// `cacheDisplay` may leave out what the system composites itself, such as the sidebar's
+    /// glass.
+    static func snapshot(_ window: NSWindow?) {
+        guard let path = UserDefaults.standard.string(forKey: "BSidesSnapshot"), !path.isEmpty,
+            let view = window?.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)
+        else { return }
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        guard let png = bitmap.representation(using: .png, properties: [:]) else {
+            log.error("Snapshot: couldn't encode the window")
+            return
+        }
+        do {
+            try png.write(to: URL(filePath: path))
+            log.notice(
+                "Snapshot: \(path, privacy: .public) \(bitmap.pixelsWide, privacy: .public)x\(bitmap.pixelsHigh, privacy: .public) of a \(Int(view.bounds.width), privacy: .public)×\(Int(view.bounds.height), privacy: .public) pt window")
+        } catch {
+            log.error("Snapshot: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     private static func views<T: NSView>(of type: T.Type, in view: NSView) -> [T] {
         var found: [T] = []
         if let match = view as? T { found.append(match) }

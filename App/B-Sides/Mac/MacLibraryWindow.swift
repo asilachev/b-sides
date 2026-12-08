@@ -153,6 +153,9 @@ struct MacLibraryWindow: View {
             MacDebugReport.resize(window.window)
             try? await Task.sleep(for: .seconds(1))
             MacDebugReport.window(window.window)
+            // `-BSidesSnapshot <file.png>` draws the window into a PNG a few seconds in (#193).
+            try? await Task.sleep(for: .seconds(3))
+            MacDebugReport.snapshot(window.window)
         }
         .task {
             // `-BSidesRenderStatistics <folder>` draws the Statistics screen offscreen (#130).

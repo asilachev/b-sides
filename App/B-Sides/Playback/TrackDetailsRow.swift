@@ -2,8 +2,9 @@ import BSidesKit
 import SwiftUI
 import os
 
-/// Under Now Playing's cover (frame `Mac · Shelf` → Inspector Title Block, #78): the format badge,
-/// "FLAC 16/44.1 · DIRECT", and the track's rating in five stars, which a click sets.
+/// Beside Now Playing's cover, under the title and artist (frame `Mac · Shelf` → Inspector Title
+/// Block, #78, #193): the format badge, "FLAC 16/44.1 · DIRECT", and the track's rating in five
+/// stars, which a click sets. Sized to share the title's column, 200 pt beside the cover.
 ///
 /// Grayscale like the rest of the interface (#102): the frame's green dot for direct play is a
 /// grey one, filled for direct and hollow for transcoded.
@@ -15,18 +16,20 @@ struct TrackDetailsRow: View {
     @State private var details: TrackDetails?
 
     var body: some View {
-        HStack(spacing: 8) {
-            if let format = details?.format {
-                FormatBadge(format: format)
+        // One row beside the cover, under the title (#193); a badge too long for it, such as a
+        // transcoded one, puts the stars under it rather than truncate.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                badge
+                Spacer(minLength: 8)
+                stars
             }
-            Spacer(minLength: 8)
-            StarRating(stars: details?.stars) { stars in
-                details?.stars = stars
-                Task { await playback.rate(item, stars: stars) }
+            .frame(height: 16)
+            VStack(alignment: .leading, spacing: 4) {
+                badge
+                stars
             }
-            .disabled(details == nil)
         }
-        .frame(height: 16)
         .task(id: item) {
             details = nil
             details = await playback.details?.details(for: item)
@@ -38,6 +41,23 @@ struct TrackDetailsRow: View {
                     "Track details: \(details?.format?.badge ?? "no format", privacy: .public), \(details?.stars.map { "\($0) stars" } ?? "not rated", privacy: .public)")
             #endif
         }
+    }
+}
+
+extension TrackDetailsRow {
+    @ViewBuilder
+    fileprivate var badge: some View {
+        if let format = details?.format {
+            FormatBadge(format: format)
+        }
+    }
+
+    fileprivate var stars: some View {
+        StarRating(stars: details?.stars) { stars in
+            details?.stars = stars
+            Task { await playback.rate(item, stars: stars) }
+        }
+        .disabled(details == nil)
     }
 }
 
@@ -56,8 +76,8 @@ struct FormatBadge: View {
             }
             .frame(width: 6, height: 6)
             Text(format.badge)
-                .font(Typeface.mono(9.5, weight: .semibold))
-                .tracking(0.8)
+                .font(Typeface.mono(9, weight: .semibold))
+                .tracking(0)
                 .foregroundStyle(Palette.ink2)
                 .lineLimit(1)
         }
@@ -78,15 +98,15 @@ struct StarRating: View {
     let rate: (Double?) -> Void
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 0) {
             ForEach(1...5, id: \.self) { star in
                 Button {
                     rate(TrackRating.clicked(star, current: stars))
                 } label: {
                     Image(systemName: symbol(for: star))
-                        .font(.system(size: 11))
+                        .font(.system(size: 10))
                         .foregroundStyle(Double(star) - 0.5 <= (stars ?? 0) ? Palette.ink : Palette.ink3)
-                        .frame(width: 14, height: 16)
+                        .frame(width: 12, height: 16)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)

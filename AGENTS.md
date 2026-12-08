@@ -111,8 +111,8 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   `Player` to send timelines, scrobbles and ratings, which wait in a saved outbox
   (`FilePlexOutboxStore`, one per server) while the server is unreachable (#11).
   `Playback/NowPlayingDisplay.swift` holds what the Mac's Now Playing inspector shows:
-  `PlaybackTimes` for the scrubber, `QueueDisplay` for Up Next and `MacInspectorPane` for which
-  pane shows; the `Player` keeps the volume (#70).
+  `PlaybackTimes` for the scrubber, `NowPlayingList` for the playing album's songs (#193) and
+  `MacInspectorPane` for which pane shows; the `Player` keeps the volume (#70).
   - `Library/`: the cache (#7). `LibraryStore` keeps a section as versioned JSON in Application
     Support (`library.json` plus `tracks/<album>.json`, excluded from backup); `LibrarySync`
     fills it from any `PlexLibrary`. Bump `schemaVersion` only with a step in
@@ -167,9 +167,11 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   `-BSidesGoToPlaying <seconds>` presses ⌘L (Go to Current Song, #86) that long after launch.
   On the Mac, `-BSidesWindowSize <w>x<h>` sizes the window, `-BSidesHideInspector YES` hides
   the inspector and `-BSidesInspectorTab lyrics|about` opens Now Playing on that tab (#80); a debug run logs the shelf's layout and the album grid's, the window's chrome
-  (toolbar, title bar, where the search field sits) and every menu shortcut under
+  (toolbar, title bar, where the search field sits), Now Playing's list and its share of the
+  inspector's height (#193), and every menu shortcut under
   `com.silachev.bsides`, category `mac` (`MacDebugReport`, #95), since the agents' shell can't
-  record the screen. The Mac's shortcuts are `MacCommand` in `BSidesKit`, one scheme with its
+  record the screen; `-BSidesSnapshot <file.png>` draws the window into a PNG five seconds after
+  launch, without Screen Recording (#193). The Mac's shortcuts are `MacCommand` in `BSidesKit`, one scheme with its
   tests (#96); the album grid under the Mac's shelf sizes itself with `ShelfGrid` (#104).
   Views never sort, map or filter the library in a body (#149): `ShelfArrangement` in BSidesKit
   holds a part of the library in one order with its A–Z index, list rows and search names, and

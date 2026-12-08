@@ -250,35 +250,44 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 - **The inspector** has two panes, switched by "NOW PLAYING" and "ALBUM" in its head, next to
   AirPlay, the mini player and Hide (`MacInspectorPane`, #70):
   - **Now Playing** shows while something is loaded, on the frame's wash (a neutral grey,
-    fading to white halfway down, #102): the playing album's cover; under it the format badge
+    fading to white halfway down, #102). It's compact (#193): the controls sit in a fixed band at
+    the top and the album's songs fill the rest of the inspector, scrolling on their own, so they
+    get over two thirds of its height at the default window size (570 of 828 pt in a 1360 × 860
+    window). The band, top to bottom: the playing album's cover, 88 pt, beside the title in the
+    display face at 22 pt (two lines at most), artist · album in grey (a click on the cover or
+    the title goes to the album, #86), and under them on one row the format badge
     and the rating (#78, `TrackDetails`): "● FLAC 16/44.1 · DIRECT" in grey mono capitals, lossy
     files by bitrate ("MP3 320 KBPS"), the dot filled for direct play and hollow for transcoded
-    (the frame's green dot, grey since #102), and five stars on the right, ink for the rating and
-    grey for the rest, halves shown when Plex holds one. A click on a star rates the track with
+    (the frame's green dot, grey since #102), and five small stars on the right, ink for the rating and
+    grey for the rest, halves shown when Plex holds one; a badge too long for the row puts the
+    stars under it. A click on a star rates the track with
     that many, a click on its own rating clears it; the server hears it through the reporter, the
-    demo keeps it until it quits. Then the title, artist · album, the seekprint (#79) with
-    elapsed and "−remaining", shuffle, previous, play or pause in a black circle, next and repeat
-    (#77; ink with a dot under it when on, a quiet grey when off; repeat one shows its "1"), the
-    volume, then the tabs (#80): UP NEXT · LYRICS · ABOUT in mono capitals in a white
-    well with a hairline, the chosen one filled in ink, as the shelf's sort chips; Up Next at
+    demo keeps it until it quits. Then the seekprint (#79) on one line with elapsed on its left
+    and "−remaining" on its right, 26 pt high. Then one slim transport row, 32 pt high: shuffle,
+    previous, play or pause in a 32 pt black circle, next and repeat (#77; ink with a dot under
+    it when on, a quiet grey when off; repeat one shows its "1"), and the volume, a mini slider
+    between a quiet and a loud speaker, in the rest of the row. Then the tabs (#80): TRACKS ·
+    LYRICS · ABOUT in mono capitals in a white
+    well with a hairline, the chosen one filled in ink, as the shelf's sort chips; Tracks at
     each launch. **Lyrics** shows the track's lyrics from Plex: synced ones in a box 340 pt high
     whose edges fade, the current line in ink semibold and the rest grey, the box scrolling to keep
     the current line in its middle and a click on a line seeking there; a pause between verses
     shows as a grey ♪. Plain lyrics show as text in ink, selectable; without lyrics, "No Lyrics"
     and "Plex has no lyrics for this track." **About** shows ALBUM, its title in the display face,
     year · label · genres in mono capitals and Plex's summary, then ARTIST with its name and
-    summary; "Plex has no notes about this album" (or artist) when there's none. **Up Next**:
-    "YOUR QUEUE · n" with Clear, then "FROM · album" with the
-    whole album, every track in its order with its number (#98, `QueueDisplay`): the played ones
+    summary; "Plex has no notes about this album" (or artist) when there's none. **Tracks**: the
+    whole album, every track in its order with its number (#98, `NowPlayingList`), with no header,
+    since the title above names the album: the played ones
     at 45% opacity, the current one with a speaker in the accent instead of its number and its
-    title in the accent, the rest as before. While a queued track plays, none is marked. A click
+    title in the accent, the rest as before. Under the last song a total row over a hairline,
+    "11 SONGS" on its left and "49 MIN" on its right in grey mono capitals (`NowPlayingList.total`,
+    #193). What the user queued isn't listed, and there's no
+    Clear (#193: "no queue, just songs of current album"); the queue's up next still plays first
+    (The queue), and while a queued track plays, none is marked. A click
     on any row plays it, a played one too; the menu of a track still to come removes it or moves
-    it up or down. A track still to come drags onto another of its tier (your queue, or the
-    album's tracks still to come) to take its place, after it going down and before it going up,
-    the row under the drag shaded grey; the current track, the played ones and a drag between the
-    tiers stay put (#81, `PlayQueue.move`). Queued tracks from other albums get their titles after
-    a relaunch: the ones the playing album doesn't name are asked for by key in one request
-    (`TrackCatalog`, `/library/metadata/{key,key,…}`). When the
+    it up or down. A track still to come drags onto another still to come to take its place,
+    after it going down and before it going up, the row under the drag shaded grey; the current
+    track and the played ones stay put (#81, `PlayQueue.move`). When the
     current track changes, the list scrolls just enough to show it. Playing something new brings Now Playing up; otherwise the
     user's choice holds, and rolling the shelf doesn't take it away.
   - **Album** shows the album in the middle of the shelf, and always when nothing is loaded: its
@@ -591,3 +600,12 @@ The owner's visual feedback, so later screens don't repeat a mistake.
 - 2026-12-08: "don't like how songs got hidden. Shall display full album." Now Playing lists the
   whole album, the played tracks dimmed and the current one marked, instead of only what's left
   (#98).
+- 2026-12-08: "controls are taking way too many space and overall songs liks takes 2/5 of the
+  height. LEt's start simple - no queue, just songs of current album." Now Playing went compact:
+  a small cover beside the title, the times on the seekprint's line, one slim transport row with
+  the volume in it, and the album's songs in the rest, two thirds of the height; the queue's
+  section and its Clear left the inspector (#193).
+- 2026-12-08: "flac, direct, starts could be moved up, below album title. WDYT?", "from Dummy?
+  Why?" and "[11 songs · 49 min] shall be below songs, like total row." The format badge and the
+  stars share a row under the title and artist, the list lost its "FROM · album" header, and the
+  count and length close the list as a total row (#193).
