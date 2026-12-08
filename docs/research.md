@@ -92,6 +92,30 @@ only a client does.
   badge falls back to the `Media`'s codec and bitrate. Some servers send numbers as strings; they
   decode either way. A track's `userRating` is 0–10 (five stars, 2 a star), set with `/:/rate`
   (above); -1 clears it.
+- **Lyrics (#80).** Checked 2026-12-08 by reading, not against a real server; medium confidence
+  for the plain file, low for the XML. Sources:
+  - Plex's OpenAPI (developer.plex.tv, `Stream.streamType`): "`1` for video, `2` for audio, `3`
+    for subtitles, `4` for lyrics", and "Get a stream", `GET /library/streams/{streamId}.{ext}`
+    with an optional `format` query.
+  - python-plexapi's `LyricStream` (`plexapi/media.py`): `format` (such as `lrc`), `minLines`,
+    `provider` and `timed`; a stream's `key` is `/library/streams/<id>`.
+  - Plex's support article on lyrics and its forums: sidecar `.lrc` (timed) and `.txt` (plain)
+    files next to the track are read by the server; only simple LRC, one stamp per line, is
+    supported; LyricFind's lyrics come with Plex Pass and live on the server, not in a file.
+  - Forum threads on Plexamp show it asking `/library/streams/{id}?format=xml`, answered with
+    `Line` elements holding `startOffset` (milliseconds) and `Span` text, and some 404 reports
+    for it. The exact shape isn't documented.
+
+  What B-Sides does (`PlexServerLibrary.lyrics(stream:)`, `Lyrics.parse`): the track's own
+  metadata (already fetched for the format badge, #78) names its lyrics stream, timed before
+  plain. B-Sides asks `/library/streams/{id}` for the file as it is, and if the server answers
+  anything but text (an error status), asks again with `format=xml`. `Lyrics.parse` reads LRC
+  (several stamps on a line, `[offset:]`, Enhanced LRC's word stamps dropped), plain text, and
+  the XML. To check on a real server: that the plain request returns the sidecar's text, and
+  what LyricFind's lyrics return to each request.
+- **About (#80).** An album's and an artist's `summary` come with their own metadata
+  (`/library/metadata/{key}`); B-Sides reads it when the About tab opens (`PlexSummary`), so the
+  library cache's format doesn't change. Compilations' "Various Artists" usually has none.
 - **Genres and styles (#107).** Albums carry `Genre` and `Style` tags, `[{"tag":"Trip Hop"}]`,
   as they carry `Genre`; python-plexapi reads both from an album (`Album.styles`). Medium
   confidence that a section's album list sends styles at all: B-Sides' own sweep leaves out

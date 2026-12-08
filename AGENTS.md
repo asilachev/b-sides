@@ -152,8 +152,8 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   for plain http to a LAN server, local addresses only (#48). Debug builds take
   `-BSidesLaunch demo|signIn` and `-BSidesSettings YES` for screenshots, and
   `-BSidesGoToPlaying <seconds>` presses ⌘L (Go to Current Song, #86) that long after launch.
-  On the Mac, `-BSidesWindowSize <w>x<h>` sizes the window and `-BSidesHideInspector YES` hides
-  the inspector; a debug run logs the shelf's layout and the album grid's, the window's chrome
+  On the Mac, `-BSidesWindowSize <w>x<h>` sizes the window, `-BSidesHideInspector YES` hides
+  the inspector and `-BSidesInspectorTab lyrics|about` opens Now Playing on that tab (#80); a debug run logs the shelf's layout and the album grid's, the window's chrome
   (toolbar, title bar, where the search field sits) and every menu shortcut under
   `com.silachev.bsides`, category `mac` (`MacDebugReport`, #95), since the agents' shell can't
   record the screen. The Mac's shortcuts are `MacCommand` in `BSidesKit`, one scheme with its

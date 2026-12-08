@@ -259,7 +259,16 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
     demo keeps it until it quits. Then the title, artist · album, the seekprint (#79) with
     elapsed and "−remaining", shuffle, previous, play or pause in a black circle, next and repeat
     (#77; ink with a dot under it when on, a quiet grey when off; repeat one shows its "1"), the
-    volume, and Up Next: "YOUR QUEUE · n" with Clear, then "FROM · album" with the
+    volume, then the tabs (#80): UP NEXT · LYRICS · ABOUT in mono capitals in a white
+    well with a hairline, the chosen one filled in ink, as the shelf's sort chips; Up Next at
+    each launch. **Lyrics** shows the track's lyrics from Plex: synced ones in a box 340 pt high
+    whose edges fade, the current line in ink semibold and the rest grey, the box scrolling to keep
+    the current line in its middle and a click on a line seeking there; a pause between verses
+    shows as a grey ♪. Plain lyrics show as text in ink, selectable; without lyrics, "No Lyrics"
+    and "Plex has no lyrics for this track." **About** shows ALBUM, its title in the display face,
+    year · label · genres in mono capitals and Plex's summary, then ARTIST with its name and
+    summary; "Plex has no notes about this album" (or artist) when there's none. **Up Next**:
+    "YOUR QUEUE · n" with Clear, then "FROM · album" with the
     whole album, every track in its order with its number (#98, `QueueDisplay`): the played ones
     at 45% opacity, the current one with a speaker in the accent instead of its number and its
     title in the accent, the rest as before. While a queued track plays, none is marked. A click
@@ -279,8 +288,8 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
     under a quiet "OFFLINE — FROM THE LIBRARY CACHE" in the mono face, and an album whose tracks
     were never fetched says they aren't cached yet (#69). The design file doesn't draw these
     two states yet (#114).
-  - Not built yet, and hidden in the frame (#87): the Lyrics and About
-    tabs (#80); Up Next shows without tabs until there's a second one. The frame `Mac · Shelf · Album pane (#82)` draws the Album pane, and both
+  - Built, and still hidden in the frame (#87): shuffle and repeat (#77), the format badge and
+    the rating (#78), and the Lyrics and About tabs (#80). The frame `Mac · Shelf · Album pane (#82)` draws the Album pane, and both
     frames the switch.
 - **The seekprint** (frame → Inspector Seekprint, #79) is the scrubber drawn from the track's
   loudness, refined in #97: fine bars 2 pt wide and 1.5 pt apart with round ends, as many as fit
@@ -349,7 +358,8 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   Return, so the menu's ←, → and Return stand aside there. The mini player keeps ⇧⌘M, the
   Music app's other shortcut for it, because the HIG gives ⌥⌘M to Minimize All. No shortcut
   uses Control, which the HIG keeps for the system, so the system's ⌃⌘S and ⌃⌘I sidebar and
-  inspector items are left out.
+  inspector items are left out. The inspector's tabs (#80) have no keys yet: the Music app's
+  ⌥⌘U (Playing Next) and ⌥⌘L (Lyrics) would fit the pane pattern, filed as their own issue.
 
   **While the search field is typed in,** every plain key and every arrow shortcut stands aside
   (the menu item is disabled), so the keys type and move the caret; ⌘K, ⌘F, ⌘L and the panes still
