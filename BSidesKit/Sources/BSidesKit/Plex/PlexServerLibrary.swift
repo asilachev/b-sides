@@ -152,6 +152,10 @@ public struct PlexServerLibrary: PlexLibrary {
         try await metadata(ratingKeys)
     }
 
+    public func tracks(ratingKeys: [String]) async throws -> [PlexTrack] {
+        try await metadata(ratingKeys)
+    }
+
     // MARK: Requests
 
     /// `/library/streams/{id}/levels`: `{"MediaContainer":{"size":128,"totalSamples":"1935",

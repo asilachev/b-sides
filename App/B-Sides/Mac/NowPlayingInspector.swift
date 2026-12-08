@@ -164,7 +164,8 @@ private struct VolumeSlider: View {
 /// Up Next (frame → Inspector Queue; docs/design.md → The queue): "YOUR QUEUE" with what the
 /// user queued and a Clear button, then "FROM" with the whole album, every track in order, the
 /// played ones dimmed and the current one marked (#98; `QueueDisplay` in BSidesKit). A click
-/// plays any track; the menu of one still to come also removes it.
+/// plays any track; the menu of one still to come also removes it or moves it up or down, and a
+/// drag reorders it within its tier (#81; `PlayQueue.move`).
 private struct UpNextList: View {
     let model: ConnectModel
     let playback: AppPlayback
@@ -175,6 +176,8 @@ private struct UpNextList: View {
     @State private var infos: [String: TrackInfo] = [:]
     /// The tracks looked up so far: one still missing from `infos` is unknown, not loading.
     @State private var lookedUp: Set<String> = []
+    /// The row a dragged row hovers over, which shows where it will land (#81).
+    @State private var dropTarget: UUID?
 
     private var player: Player { playback.player }
 
@@ -200,7 +203,7 @@ private struct UpNextList: View {
                         .accessibilityLabel("Clear your queue")
                 }
                 ForEach(display.upNext) { row in
-                    rowButton(row) {
+                    rowButton(row, movable: display.upNext) {
                         QueuedRow(
                             info: infos[row.item], isPending: !lookedUp.contains(row.item),
                             album: album(of: infos[row.item]), covers: covers)
@@ -213,7 +216,7 @@ private struct UpNextList: View {
                 header("From · \(sourceTitle(display))")
                     .padding(.top, display.upNext.isEmpty ? 0 : 8)
                 ForEach(display.album) { row in
-                    rowButton(row) {
+                    rowButton(row, movable: display.rest) {
                         SourceRow(row: row, info: infos[row.item], isPending: !lookedUp.contains(row.item))
                     }
                     .id(row.id)
@@ -262,8 +265,15 @@ private struct UpNextList: View {
         return library.album(id: info.albumID, title: info.album, artist: info.artist).map(ShelfAlbum.init)
     }
 
-    private func rowButton(_ row: QueueDisplay.Row, @ViewBuilder label: () -> some View) -> some View {
+    /// A row: a click plays it. One still to come can be dragged onto another of `movable`, its
+    /// tier's rows still to come, to take its place, and its menu moves it a row up or down too.
+    private func rowButton(
+        _ row: QueueDisplay.Row, movable: [QueueDisplay.Row], @ViewBuilder label: () -> some View
+    ) -> some View {
         let title = infos[row.item]?.title ?? "this track"
+        let place = movable.firstIndex { $0.id == row.id }
+        let above = place.flatMap { $0 > 0 ? movable[$0 - 1].id : nil }
+        let below = place.flatMap { $0 + 1 < movable.count ? movable[$0 + 1].id : nil }
         return Button {
             Task { await player.editQueue { $0.jump(to: row.id) } }
         } label: {
@@ -273,10 +283,60 @@ private struct UpNextList: View {
         .accessibilityLabel("Play \(title)")
         .contextMenu {
             Button("Play") { Task { await player.editQueue { $0.jump(to: row.id) } } }
-            // The current track and what already played stay (`PlayQueue.remove`).
+            // The current track and what already played stay (`PlayQueue.remove`, `move`).
             if row.state == .upcoming {
+                if let above {
+                    Button("Move Up") { move(row.id, to: above) }
+                }
+                if let below {
+                    Button("Move Down") { move(row.id, to: below) }
+                }
                 Button("Remove from Queue") { Task { await player.editQueue { $0.remove(row.id) } } }
             }
+        }
+        .modifier(QueueRowDrag(
+            row: row, isMovable: place != nil, movable: Set(movable.map(\.id)),
+            target: $dropTarget, move: move))
+    }
+
+    private func move(_ id: UUID, to target: UUID) {
+        Task { await player.editQueue { $0.move(id, to: target) } }
+    }
+}
+
+/// Dragging rows to reorder Up Next (#81): a row still to come drags its entry's id, and a row of
+/// the same tier takes the drop, shaded while the drag hovers over it.
+private struct QueueRowDrag: ViewModifier {
+    let row: QueueDisplay.Row
+    let isMovable: Bool
+    /// The rows a drop here may come from: the same tier's rows still to come.
+    let movable: Set<UUID>
+    @Binding var target: UUID?
+    let move: (UUID, UUID) -> Void
+
+    func body(content: Content) -> some View {
+        if isMovable {
+            content
+                .draggable(row.id.uuidString)
+                .dropDestination(for: String.self) { items, _ in
+                    target = nil
+                    guard let id = items.first.flatMap(UUID.init(uuidString:)), movable.contains(id),
+                        id != row.id
+                    else { return false }
+                    move(id, row.id)
+                    return true
+                } isTargeted: { hovering in
+                    if hovering {
+                        target = row.id
+                    } else if target == row.id {
+                        target = nil
+                    }
+                }
+                // The row the drop takes the place of, in the wells' grey: a dragged row lands
+                // there, after it going down and before it going up (`PlayQueue.move`).
+                .background(target == row.id ? Palette.panel : .clear, in: .rect(cornerRadius: 4))
+        } else {
+            content
         }
     }
 }

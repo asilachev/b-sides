@@ -135,6 +135,29 @@ public struct PlayQueue<Item: Hashable & Codable & Sendable>: Hashable, Codable,
         source.replaceSubrange(start..., with: tail)
     }
 
+    /// Moves the entry `id` to the place of the entry `target`, as a row dragged onto another
+    /// lands (#81): dragged down, it goes after the target; dragged up, before it. Both must be in
+    /// the same tier, up next or the rest of the source: the current track and what already
+    /// played don't move, and a drag between the tiers changes nothing. Returns whether it moved.
+    @discardableResult
+    public mutating func move(_ id: Entry.ID, to target: Entry.ID) -> Bool {
+        guard id != target else { return false }
+        if let from = upNext.firstIndex(where: { $0.id == id }),
+            let to = upNext.firstIndex(where: { $0.id == target })
+        {
+            moveUpNext(fromOffsets: [from], toOffset: to > from ? to + 1 : to)
+            return true
+        }
+        let rest = Array(rest)
+        if let from = rest.firstIndex(where: { $0.id == id }),
+            let to = rest.firstIndex(where: { $0.id == target })
+        {
+            moveRest(fromOffsets: [from], toOffset: to > from ? to + 1 : to)
+            return true
+        }
+        return false
+    }
+
     /// Removes the entry with `id` from up next or from the rest of the source. The current
     /// entry and what already played stay: skip the current one with `advance()` instead.
     public mutating func remove(_ id: Entry.ID) {

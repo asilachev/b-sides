@@ -169,7 +169,13 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
     whole album, every track in its order with its number (#98, `QueueDisplay`): the played ones
     at 45% opacity, the current one with a speaker in the accent instead of its number and its
     title in the accent, the rest as before. While a queued track plays, none is marked. A click
-    on any row plays it, a played one too; the menu of a track still to come removes it. When the
+    on any row plays it, a played one too; the menu of a track still to come removes it or moves
+    it up or down. A track still to come drags onto another of its tier (your queue, or the
+    album's tracks still to come) to take its place, after it going down and before it going up,
+    the row under the drag shaded grey; the current track, the played ones and a drag between the
+    tiers stay put (#81, `PlayQueue.move`). Queued tracks from other albums get their titles after
+    a relaunch: the ones the playing album doesn't name are asked for by key in one request
+    (`TrackCatalog`, `/library/metadata/{key,key,…}`). When the
     current track changes, the list scrolls just enough to show it. Playing something new brings Now Playing up; otherwise the
     user's choice holds, and rolling the shelf doesn't take it away.
   - **Album** shows the album in the middle of the shelf, and always when nothing is loaded: its
@@ -177,8 +183,7 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
     plays the album from it, and the playing track shows a speaker.
   - Not built yet, and hidden in the frame (#87): shuffle and repeat (#77), the format badge and
     the rating (#78), and the Lyrics and About
-    tabs (#80); Up Next shows without tabs until there's a second one, and can't be dragged to
-    reorder yet (#81). The frame `Mac · Shelf · Album pane (#82)` draws the Album pane, and both
+    tabs (#80); Up Next shows without tabs until there's a second one. The frame `Mac · Shelf · Album pane (#82)` draws the Album pane, and both
     frames the switch.
 - **The seekprint** (frame → Inspector Seekprint, #79) is the scrubber drawn from the track's
   loudness, refined in #97: fine bars 2 pt wide and 1.5 pt apart with round ends, as many as fit
