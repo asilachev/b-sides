@@ -49,6 +49,10 @@ public protocol PlexLibrary: Sendable {
     /// Plex: `/library/metadata/{key,key,…}`.
     func albums(section: String, ratingKeys: [String]) async throws -> [PlexAlbum]
 
+    /// The tracks with these rating keys, from any album, in one request (#81: queued tracks'
+    /// titles after a relaunch); unknown keys are left out. Plex: `/library/metadata/{key,key,…}`.
+    func tracks(ratingKeys: [String]) async throws -> [PlexTrack]
+
     // Stations (#107; docs/research.md → Plex API → Stations). The defaults below have none, so
     // a library that can't make radio shows no Stations at all.
 
@@ -101,6 +105,11 @@ extension PlexLibrary {
         let wanted = Set(ratingKeys)
         return try await allPages { try await artists(section: section, start: $0, size: $1) }
             .filter { wanted.contains($0.ratingKey) }
+    }
+
+    /// None by default: a library that can't look tracks up by key leaves them unknown.
+    public func tracks(ratingKeys: [String]) async throws -> [PlexTrack] {
+        []
     }
 
     public func albums(section: String, ratingKeys: [String]) async throws -> [PlexAlbum] {
