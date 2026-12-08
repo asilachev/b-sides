@@ -298,6 +298,27 @@ network and play when the server can't be reached.
 the resource loader would save the second fetch: #131, to try once the cache has run against a
 real server. Transcoded tracks aren't kept yet (#132).
 
+**Fetches are serial** (#186, 2026-12-08). Against the owner's server, a lossless library
+(40–220 MB a file) failed to play: the server answered `HTTP 503` and reset the player's own
+stream (`-1005`, a strict content length check that got 2.6 MB of 213 MB). Each un-cached play
+had started three whole-file fetches beside the stream, the playing track's and the next two, on
+`URLSession.shared`, and nothing stopped the fetches of tracks the listener skipped past, so a few
+skips piled up more. Plex Media Server doesn't document a per-client limit; the 503s are what it
+did, so this is high confidence on the cause, low on the server's exact rule. Now:
+
+- `CachingTrackSource` fetches one file at a time, on its own session
+  (`URLSessionAudioFetcher.audioCache`, one connection per host, no `URLCache`), so the cache adds
+  at most one request beside the player's and never queues ahead of the library's.
+- The app follows the queue (`follow(playing:upcoming:)`): the playing track's copy comes first,
+  the next `prefetchCount` tracks after it, and a fetch for any other track is cancelled when the
+  queue moves.
+- A failed fetch waits 15 s, doubling to at most ten minutes, before the next try, four tries in
+  all; a 503, a 429 or a lost connection logs at notice level, not as an error.
+- Downloads (#23) keep their own fetcher, one track at a time across albums, and a skip never
+  stops them.
+
+Playing from the copy as it downloads, one request instead of two, is #131.
+
 **Downloads** (#23) use the same store and a background `URLSession` on the iPhone
 (`URLSessionConfiguration.background(withIdentifier:)`, Apple's "Downloading files in the
 background"): the system carries the transfer on while the app is suspended and wakes the app
