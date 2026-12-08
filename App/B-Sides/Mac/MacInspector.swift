@@ -37,7 +37,7 @@ struct MacInspector: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
             if pane == .nowPlaying {
-                // The frame's wash: the accent, washed out, fading to white halfway down.
+                // The frame's wash, in a neutral grey (#102), fading to white halfway down.
                 LinearGradient(
                     stops: [.init(color: Palette.nowPlayingWash, location: 0), .init(color: .white, location: 0.55)],
                     startPoint: .top, endPoint: .bottom)
@@ -92,6 +92,8 @@ private struct RoutePicker: NSViewRepresentable {
     func makeNSView(context: Context) -> AVRoutePickerView {
         let picker = AVRoutePickerView()
         picker.isRoutePickerButtonBordered = false
+        // AppKit's own view: SwiftUI's `focusEffectDisabled` doesn't reach it (#95).
+        picker.focusRingType = .none
         return picker
     }
 

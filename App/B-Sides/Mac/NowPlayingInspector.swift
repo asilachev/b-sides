@@ -81,8 +81,8 @@ struct NowPlayingInspector: View {
             Group {
                 if let track = player.track {
                     Text([track.artist, track.album].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Palette.accent)
+                        .font(.system(size: 14))
+                        .foregroundStyle(Palette.ink2)
                         .lineLimit(1)
                 }
                 if let error = player.error {
@@ -145,6 +145,7 @@ private struct VolumeSlider: View {
             .labelsHidden()
             .controlSize(.mini)
             .tint(Palette.ink)
+            .focusEffectDisabled()
             Image(systemName: "speaker.wave.3.fill")
         }
         .font(.system(size: 11))
@@ -186,7 +187,7 @@ private struct UpNextList: View {
                         .buttonStyle(.plain)
                         .font(Typeface.mono(9.5, weight: .semibold))
                         .tracking(0.8)
-                        .foregroundStyle(Palette.accent)
+                        .foregroundStyle(Palette.ink2)
                         .accessibilityLabel("Clear your queue")
                 }
                 ForEach(display.upNext) { row in

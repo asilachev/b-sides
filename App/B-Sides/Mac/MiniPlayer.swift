@@ -44,7 +44,7 @@ struct MiniPlayer: View {
                             .foregroundStyle(Palette.ink)
                         Text(subtitle)
                             .font(.system(size: 12))
-                            .foregroundStyle(Palette.accent)
+                            .foregroundStyle(Palette.ink2)
                     }
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)

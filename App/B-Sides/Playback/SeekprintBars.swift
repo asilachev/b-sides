@@ -53,6 +53,8 @@ struct SeekprintBars: View {
         .frame(height: height)
         .focusable(isEnabled)
         .focused($isFocused)
+        // It takes ← and → once clicked, but draws no ring: "remove focus!" (#95).
+        .focusEffectDisabled()
         .onKeyPress(.leftArrow) {
             step(-1)
             return .handled
@@ -93,7 +95,7 @@ struct SeekprintBars: View {
             if played > 0 {
                 var playedPart = context
                 playedPart.clip(to: Path(CGRect(x: rect.minX, y: 0, width: barWidth * played, height: size.height)))
-                playedPart.fill(bar, with: .color(Palette.accent))
+                playedPart.fill(bar, with: .color(Palette.played))
             }
         }
     }

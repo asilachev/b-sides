@@ -3,12 +3,16 @@ import BSidesKit
 import SwiftUI
 import os
 
-/// The Mac's library window (frame `Mac · Shelf`, #22): the sidebar, the shelf at the Mac's
-/// record height in the main area, and the inspector: Now Playing, or the album in the middle
-/// (#70).
+/// The Mac's library window (frame `Mac · Shelf`, #22): the sidebar, the shelf in the main area,
+/// and the inspector: Now Playing, or the album in the middle (#70).
 ///
-/// The window's toolbar and sidebar are the system's own, so they get the Mac's own glass
-/// (docs/design.md → Liquid Glass); the shelf and the inspector stay solid.
+/// There's no toolbar (#95): the content runs under a transparent title bar that holds only the
+/// window's buttons. The search field sits at the top of the sidebar, as in the Mac's Music app;
+/// the View menu opens and closes the inspector (⌥⌘I) and the sidebar (⌥⌘S); and while the
+/// inspector doesn't show Now Playing, a strip at the foot of the sidebar shows what plays.
+///
+/// The sidebar is the system's own, so it gets the Mac's own glass (docs/design.md → Liquid
+/// Glass); the shelf and the inspector stay solid.
 struct MacLibraryWindow: View {
     let model: ConnectModel
     let library: LoadedLibrary
@@ -22,26 +26,23 @@ struct MacLibraryWindow: View {
     @State private var window = WindowHolder()
     @State private var section: SidebarItem? = .shelf
     @State private var selection = ShelfSelection()
-    @State private var showsInspector = true
+    @State private var columns = NavigationSplitViewVisibility.all
+    @State private var showsInspector = MacLibraryWindow.launchShowsInspector
     @State private var inspectorPane = MacInspectorPane()
     @State private var isSearching = false
     @FocusState private var searchFocused: Bool
 
     var body: some View {
-        NavigationSplitView {
-            MacSidebar(library: library, section: $section)
-                .navigationSplitViewColumnWidth(min: 200, ideal: 232, max: 300)
+        NavigationSplitView(columnVisibility: $columns) {
+            MacSidebar(
+                model: model, library: library, covers: covers, section: $section,
+                showsNowPlaying: !showsNowPlaying
+            )
+            .navigationSplitViewColumnWidth(min: 200, ideal: 232, max: 300)
+            // The View menu opens and closes the sidebar (⌥⌘S): no button for it (#95).
+            .toolbar(removing: .sidebarToggle)
         } detail: {
             detail
-                .toolbar {
-                    // The small transport from #43, only while the inspector doesn't show Now
-                    // Playing: the window always has one transport, never two (#70).
-                    if let playback, !showsNowPlaying {
-                        ToolbarItem(placement: .navigation) {
-                            ToolbarTransport(player: playback.player)
-                        }
-                    }
-                }
                 .inspector(isPresented: $showsInspector) {
                     MacInspector(
                         model: model, library: library, album: selection.album, covers: covers,
@@ -52,15 +53,33 @@ struct MacLibraryWindow: View {
                     .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
                 }
         }
+        // The search field at the top of the sidebar, as in the Mac's Music app (#95). It rolls
+        // the shelf to the best match as you type; Return hands the keys back to the shelf.
+        .searchable(text: $selection.search, isPresented: $isSearching, placement: .sidebar, prompt: "Search")
+        .searchFocused($searchFocused)
+        .onSubmit(of: .search) {
+            section = .shelf
+            searchFocused = false
+            selection.focusRequests += 1
+        }
+        .onChange(of: selection.search) { _, search in
+            if !search.isEmpty { section = .shelf }
+        }
+        // No toolbar: no title and no bar behind the window's buttons (#95).
+        .toolbar(removing: .title)
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        // No focus rings on the window's controls (#95). The focus still moves, for the keys,
+        // Full Keyboard Access and VoiceOver.
+        .focusEffectDisabled()
         // Playing something new brings Now Playing up (`MacInspectorPane`, #70).
         .onChange(of: playback?.player.queue, initial: true) { _, queue in
             inspectorPane.queueChanged(queue ?? PlayQueue())
         }
         #if DEBUG
-        // What the inspector shows, for checking a run without a screenshot (#70).
+        // What the inspector shows, for checking a run without a screenshot (#70, #95).
         .onChange(of: showsInspector ? "\(shownPane)" : "hidden", initial: true) { _, shown in
             Logger(subsystem: "com.silachev.bsides", category: "mac")
-                .notice("Inspector: \(shown, privacy: .public), toolbar transport \(!showsNowPlaying)")
+                .notice("Inspector: \(shown, privacy: .public), sidebar now playing \(!showsNowPlaying)")
         }
         #endif
         // "Go to Current Song" (#86), from the menu, the inspector or the mini player.
@@ -75,29 +94,53 @@ struct MacLibraryWindow: View {
             try? await Task.sleep(for: .seconds(delay))
             goToPlaying?.request()
         }
+        .task {
+            // The window's size from `-BSidesWindowSize`, then its chrome and the menus'
+            // shortcuts, for checking a run without a screenshot (#95, #96).
+            try? await Task.sleep(for: .seconds(1))
+            MacDebugReport.resize(window.window)
+            try? await Task.sleep(for: .seconds(1))
+            MacDebugReport.window(window.window)
+        }
         .onChange(of: selection.album?.id) { _, id in
             // The album in the middle, by rating key only, for checking a run's rolls.
             Logger(subsystem: "com.silachev.bsides", category: "mac")
                 .notice("Shelf middle: album \(id ?? "none", privacy: .public)")
         }
         #endif
-        // The album shows under the shelf too, unless the inspector shows it (#22).
-        .onChange(of: showsInspector && shownPane == .album, initial: true) { _, inspectorShowsAlbum in
-            selection.showsCaption = !inspectorShowsAlbum
-        }
         .focusedSceneValue(
             \.libraryWindow,
             LibraryWindowActions(
                 isSearchFocused: searchFocused,
+                isShelfFocused: section == .shelf && selection.isFocused,
+                albumCount: library.albums.count,
+                showsSidebar: columns != .detailOnly,
+                showsInspector: showsInspector,
                 findAlbum: {
                     section = .shelf
+                    if columns == .detailOnly { columns = .all }
                     isSearching = true
                     searchFocused = true
                 },
                 playPause: {
                     Task { await playback?.playPause(orPlay: selection.album?.id, from: model) }
-                }
+                },
+                press: { selection.press($0) },
+                toggleSidebar: {
+                    withAnimation { columns = columns == .detailOnly ? .all : .detailOnly }
+                },
+                toggleInspector: { showsInspector.toggle() }
             ))
+    }
+
+    /// `-BSidesHideInspector YES` in a debug build opens the window with the inspector hidden,
+    /// to check the shelf and the sidebar's now-playing strip without it (#95).
+    private static var launchShowsInspector: Bool {
+        #if DEBUG
+        !UserDefaults.standard.bool(forKey: "BSidesHideInspector")
+        #else
+        true
+        #endif
     }
 
     /// Rolls the shelf to the album that plays and selects it, in the shelf's current order,
@@ -138,16 +181,7 @@ struct MacLibraryWindow: View {
                         RefreshNote(model: model, problem: problem)
                     }
                 }
-                .searchable(
-                    text: $selection.search, isPresented: $isSearching, placement: .toolbar,
-                    prompt: "Find an album")
-                .searchFocused($searchFocused)
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Inspector", systemImage: "sidebar.trailing") { showsInspector.toggle() }
-                            .help(showsInspector ? "Hide the inspector" : "Show Now Playing and the album")
-                    }
-                }
+                // The window's name in the Window menu; the title bar doesn't show it (#95).
                 .navigationTitle("Shelf")
         case .listen:
             placeholder("Listen", systemImage: "play.circle", text: "What you played lately and what to play next comes here.")
@@ -171,8 +205,15 @@ enum SidebarItem: Hashable {
 }
 
 struct MacSidebar: View {
+    let model: ConnectModel
     let library: LoadedLibrary
+    let covers: CoverStore
     @Binding var section: SidebarItem?
+    /// Whether the strip with what plays shows at the foot: while the inspector doesn't show Now
+    /// Playing, so the window always has one transport and never two (#70, #95).
+    let showsNowPlaying: Bool
+
+    @Environment(\.playback) private var playback
 
     var body: some View {
         List(selection: $section) {
@@ -189,8 +230,82 @@ struct MacSidebar: View {
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom) {
-            ServerCard(library: library)
-                .padding(10)
+            VStack(spacing: 8) {
+                if showsNowPlaying, let playback, playback.hasTrack {
+                    SidebarNowPlaying(model: model, playback: playback, library: library, covers: covers)
+                }
+                ServerCard(library: library)
+            }
+            .padding(10)
+        }
+    }
+}
+
+/// What plays, at the foot of the sidebar while the inspector doesn't show Now Playing (#95):
+/// the cover, the title and artist, and play or pause. A click on the cover or the title goes
+/// back to the album on the shelf, as ⌘L does (#86). It replaces the toolbar's transport (#43).
+private struct SidebarNowPlaying: View {
+    let model: ConnectModel
+    let playback: AppPlayback
+    let library: LoadedLibrary
+    let covers: CoverStore
+
+    @Environment(\.goToPlaying) private var goToPlaying
+
+    var body: some View {
+        HStack(spacing: 10) {
+            goToAlbum {
+                HStack(spacing: 10) {
+                    InspectorCover(album: album, covers: covers, size: 36)
+                        .frame(width: 36, height: 36)
+                        .clipShape(.rect(cornerRadius: 4))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(playback.track?.title ?? "Loading…")
+                            .font(.callout.weight(.semibold))
+                        Text(playback.track?.artist ?? "")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+            }
+            Button(playback.isPlaying ? "Pause" : "Play", systemImage: playback.isPlaying ? "pause.fill" : "play.fill") {
+                Task { await playback.player.togglePlayPause() }
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.plain)
+            .font(.system(size: 15))
+            .frame(width: 28, height: 28)
+            .contentShape(.rect)
+            .help(playback.isPlaying ? "Pause (Space)" : "Play (Space)")
+        }
+        .padding(6)
+        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 9))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Now Playing")
+    }
+
+    /// The playing track's album on the shelf, for its cover.
+    private var album: ShelfAlbum? {
+        guard let track = playback.track else { return nil }
+        return library.album(id: track.albumID, title: track.album, artist: track.artist).map(ShelfAlbum.init)
+    }
+
+    @ViewBuilder
+    private func goToAlbum(@ViewBuilder _ label: () -> some View) -> some View {
+        if let goToPlaying, GoToPlaying.isAvailable(model: model, playback: playback) {
+            Button {
+                goToPlaying.request()
+            } label: {
+                label()
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .help("Go to the album on the shelf (⌘L)")
+            .accessibilityHint("Goes to the album on the shelf")
+        } else {
+            label()
         }
     }
 }
@@ -226,12 +341,21 @@ private struct ServerCard: View {
     }
 }
 
-/// What the library window lets its menus do (#22), published while the window is in front.
+/// What the library window lets its menus do (#22, #96), published while the window is in front.
 struct LibraryWindowActions {
-    /// Plain keys go to the search field while it's being typed in, not to the Controls menu.
+    /// Plain keys go to the search field while it's being typed in, not to the menus.
     var isSearchFocused: Bool
+    /// ←, → and Return act on the shelf only while it has the focus.
+    var isShelfFocused: Bool
+    var albumCount: Int
+    var showsSidebar: Bool
+    var showsInspector: Bool
     var findAlbum: () -> Void
     var playPause: () -> Void
+    /// A key for the shelf: roll it, or play the middle album.
+    var press: (ShelfSelection.Key.Action) -> Void
+    var toggleSidebar: () -> Void
+    var toggleInspector: () -> Void
 }
 
 extension FocusedValues {
