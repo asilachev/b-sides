@@ -200,6 +200,11 @@ Checked 2026-12-08 for #96, by reading Apple's pages; confidence high for what t
   against the HIG's advice on Control; B-Sides leaves them out and puts its own ⌥⌘S and ⌥⌘I in
   the View menu.
 
+- **Finder's views** (Apple Support, "Mac keyboard shortcuts", support.apple.com/102650, checked
+  2026-12-08 for #108): ⌘1 icons, ⌘2 list, ⌘3 columns, ⌘4 gallery. The Music app's shortcut page
+  names none for its views (⌘J opens View Options), so B-Sides follows Finder: ⌘1 the shelf, ⌘2 the
+  grid, ⌘3 the list. Confidence high; neither page reserves ⌘ with a digit.
+
 **Chosen** (docs/design.md → On the Mac → Keys): plain keys act on the shelf (←, →, Return,
 Space), ⌘ with an arrow controls playback, ⌘ with a letter goes somewhere (⌘F, ⌘L), and ⌥⌘ with
 a letter opens and closes a pane (⌥⌘S, ⌥⌘I). Ruled out: ⌥⌘M for the mini player, which the HIG

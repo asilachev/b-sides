@@ -56,6 +56,19 @@ struct DemoLibraryTests {
         #expect(albums.allSatisfy { $0.styles.count <= 2 })
     }
 
+    @Test("Copies make a big library whose albums keep their tracks and covers")
+    func copiesMakeABigLibrary() async throws {
+        let big = DemoPlexLibrary(copies: 84)
+        let albums = try await big.albums(section: section, start: 0, size: 20_000).items
+        #expect(albums.count == 10_080)
+        #expect(Set(albums.map(\.ratingKey)).count == albums.count)
+        let copy = try #require(albums.last)
+        #expect(copy.ratingKey.hasSuffix("~83"))
+        let original = try #require(try await allAlbums().first { copy.ratingKey.hasPrefix($0.ratingKey + "~") })
+        #expect(try await big.tracks(album: copy.ratingKey) == (try await library.tracks(album: original.ratingKey)))
+        #expect(copy.thumb == original.thumb)
+    }
+
     @Test("It has compilations, filed under Various Artists, whose tracks name their own artists")
     func compilations() async throws {
         let compilations = try await allAlbums().filter { $0.parentTitle == "Various Artists" }

@@ -9,6 +9,9 @@ import os
 /// album's actions come with their own issues, and their places are left free.
 struct ShelfScreen: View {
     let albums: [ShelfAlbum]
+    /// The albums as the Mac's list view shows them, in the same order (#108); empty on the
+    /// iPhone.
+    let rows: [AlbumRow]
     let covers: CoverStore
     /// The shelf's order; `SortedShelf` sorts `albums` by it.
     @Binding var order: AlbumOrder
@@ -37,6 +40,11 @@ struct ShelfScreen: View {
     /// A smooth-scrolling mouse's deltas, until they add up to a record.
     @State private var wheelNotches = 0.0
     @FocusState private var isFocused: Bool
+    /// The Mac's view: the shelf, the grid or the list (#108).
+    @AppStorage(ShelfViewMode.defaultsKey, store: StorageLocation.defaults) private var viewMode: ShelfViewMode = .shelf
+    /// The list view's column sort, saved as `AlbumListSort.savedValue`; empty for the shelf's
+    /// order (#108).
+    @AppStorage(AlbumListSort.defaultsKey, store: StorageLocation.defaults) private var listSortValue = ""
     #endif
 
     /// - Parameters:
@@ -46,12 +54,13 @@ struct ShelfScreen: View {
     ///     a script.
     ///   - onPlay: what the Play button under the shelf does; no button without it.
     init(
-        albums: [ShelfAlbum], covers: CoverStore, order: Binding<AlbumOrder>, index: ShelfIndex?,
+        albums: [ShelfAlbum], rows: [AlbumRow] = [], covers: CoverStore, order: Binding<AlbumOrder>, index: ShelfIndex?,
         position: Double = 0, fling: Double = 0, onPlay: ((ShelfAlbum) -> Void)? = nil,
         selection: ShelfSelection? = nil, title: String = "Shelf"
     ) {
         self.albums = albums
         self.title = title
+        self.rows = rows
         self.covers = covers
         _order = order
         self.index = index
@@ -128,6 +137,28 @@ struct ShelfScreen: View {
             try? await Task.sleep(for: .seconds(2))
             jump(to: letter)
         }
+        #if os(macOS)
+        .task {
+            // `-BSidesView grid|list|shelf` in a debug build opens that view, and
+            // `-BSidesSelect <index>` selects an album two seconds later, as a click would (#108).
+            if let view = UserDefaults.standard.string(forKey: "BSidesView").flatMap(ShelfViewMode.init) {
+                viewMode = view
+            }
+            // `-BSidesListSort plays.descending` sorts the list by a column, as a click would.
+            if let sort = UserDefaults.standard.string(forKey: "BSidesListSort") {
+                listSortValue = sort
+            }
+            let select = UserDefaults.standard.integer(forKey: "BSidesSelect")
+            guard select > 0 else { return }
+            try? await Task.sleep(for: .seconds(2))
+            jump(toAlbum: min(select, max(albums.count - 1, 0)))
+        }
+        .onChange(of: viewMode, initial: true) { _, mode in
+            // The view, for checking a run without a screenshot (#108).
+            Logger(subsystem: "com.silachev.bsides", category: "mac")
+                .notice("Main area: \(mode.rawValue, privacy: .public), \(albums.count) albums, list sort \(listSortValue.isEmpty ? "shelf" : listSortValue, privacy: .public)")
+        }
+        #endif
         #endif
         .task {
             guard launchFling != 0 else { return }
@@ -227,27 +258,58 @@ struct ShelfScreen: View {
             }
             .padding(.horizontal, ShelfLayout.macMargin)
             .padding(.top, ShelfLayout.macHeaderTop)
-            shelf(geometry: geometry, position: position, height: layout.shelfHeight, width: size.width)
-                // The shelf ends at the main area's edges: records further out would pass under
-                // the sidebar's glass and blur there (#95).
-                .clipped()
-            VStack {
-                if let index {
-                    ShelfAZBar(index: index, current: index.letter(at: middle)) { letter in
-                        jump(to: letter)
+            switch viewMode {
+            case .shelf:
+                shelf(geometry: geometry, position: position, height: layout.shelfHeight, width: size.width)
+                    // The shelf ends at the main area's edges: records further out would pass
+                    // under the sidebar's glass and blur there (#95).
+                    .clipped()
+                VStack {
+                    if let index {
+                        ShelfAZBar(index: index, current: index.letter(at: middle)) { letter in
+                            jump(to: letter)
+                        }
+                        .padding(.horizontal, ShelfLayout.macMargin)
                     }
-                    .padding(.horizontal, ShelfLayout.macMargin)
                 }
+                .frame(height: layout.barHeight, alignment: .top)
+                ShelfAlbumGrid(
+                    albums: albums, covers: covers, middle: middle,
+                    letter: index?.letter(at: middle),
+                    select: { jump(toAlbum: $0) },
+                    play: onPlay
+                )
+                .padding(.horizontal, ShelfLayout.macMargin)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            case .grid:
+                MacAlbumGridView(
+                    albums: albums, covers: covers, index: index, selected: middle,
+                    select: { scroll.mode = .resting(Double($0)) },
+                    play: onPlay, focus: $isFocused)
+                    .padding(.top, 10)
+            case .list:
+                MacAlbumList(
+                    rows: rows, selectedID: albums.isEmpty ? nil : albums[middle].id,
+                    select: { id in
+                        if let index = albums.firstIndex(where: { $0.id == id }) {
+                            scroll.mode = .resting(Double(index))
+                        }
+                    },
+                    play: { id in
+                        if let album = albums.first(where: { $0.id == id }) { onPlay?(album) }
+                    },
+                    sort: listSort)
+                    .padding(.top, 14)
             }
-            .frame(height: layout.barHeight, alignment: .top)
-            ShelfAlbumGrid(
-                albums: albums, covers: covers, middle: middle,
-                letter: index?.letter(at: middle),
-                select: { jump(toAlbum: $0) },
-                play: onPlay
-            )
-            .padding(.horizontal, ShelfLayout.macMargin)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    /// The list's column sort; `nil` for the shelf's order (#108).
+    private var listSort: Binding<AlbumListSort?> {
+        Binding {
+            AlbumListSort(savedValue: listSortValue)
+        } set: { sort in
+            listSortValue = sort?.savedValue ?? ""
         }
     }
 
@@ -263,8 +325,13 @@ struct ShelfScreen: View {
     @ViewBuilder
     private var sortControl: some View {
         #if os(macOS)
-        ShelfMacSortChips(order: sortBinding)
-            .padding(.bottom, 6)
+        HStack(spacing: 10) {
+            // While the list is sorted by a column, no chip is filled: a click on one goes back
+            // to the shelf's order (#108).
+            ShelfMacSortChips(order: sortBinding, isActive: viewMode != .list || listSortValue.isEmpty)
+            ShelfMacViewSwitch(mode: $viewMode)
+        }
+        .padding(.bottom, 6)
         #else
         ShelfSortButton(order: sortBinding)
             .padding(.bottom, 4)
@@ -276,6 +343,10 @@ struct ShelfScreen: View {
         Binding {
             order
         } set: { newOrder in
+            #if os(macOS)
+            // A chip takes the list back to the shelf's order, even the chip already chosen.
+            listSortValue = ""
+            #endif
             guard newOrder != order else { return }
             if !albums.isEmpty {
                 keepInMiddle = albums[selectedIndex(at: scroll.position(at: .now))].id
@@ -295,7 +366,7 @@ struct ShelfScreen: View {
     }
 
     private func jump(toAlbum target: Int) {
-        if reduceMotion {
+        if reduceMotion || !rollsShelf {
             scroll.mode = .resting(Double(target))
             return
         }
@@ -309,9 +380,29 @@ struct ShelfScreen: View {
         scroll.mode = reduceMotion ? .resting(fling.target) : .flinging(fling, start: .now)
     }
 
+    /// Whether the shelf shows, so a jump rolls it; the grid and the list move their selection
+    /// at once (#108).
+    private var rollsShelf: Bool {
+        #if os(macOS)
+        viewMode == .shelf
+        #else
+        true
+        #endif
+    }
+
+    /// The order the header's line reads: the sort chips', or the list's column (#108).
+    private var orderName: String {
+        #if os(macOS)
+        if viewMode == .list, let sort = AlbumListSort(savedValue: listSortValue) {
+            return "By \(sort.column.name) \(sort.ascending ? "↑" : "↓")"
+        }
+        #endif
+        return order.name
+    }
+
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("\(albums.count.formatted()) ALBUMS · \(order.name.uppercased())")
+            Text("\(albums.count.formatted()) ALBUMS · \(orderName.uppercased())")
                 .font(Typeface.mono(9.5, weight: .medium))
                 .tracking(0.8)
                 .foregroundStyle(Palette.ink3)

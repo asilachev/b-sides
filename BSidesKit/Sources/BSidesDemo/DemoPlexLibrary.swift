@@ -14,9 +14,13 @@ public struct DemoPlexLibrary: PlexLibrary {
 
     /// Loads the fixtures from the bundle. They ship with the package, so a failure is a bug in
     /// the package, not a runtime condition.
-    public init() {
+    ///
+    /// - Parameter copies: how many times the albums repeat, for trying a big library (#108):
+    ///   84 copies of the 120 albums make 10,080. A copy's rating key ends in `~n` and shares the
+    ///   original's tracks and cover.
+    public init(copies: Int = 1) {
         do {
-            fixtures = try Fixtures.load()
+            fixtures = try Fixtures.load().repeated(max(copies, 1))
         } catch {
             preconditionFailure("The demo library's fixtures don't decode: \(error)")
         }
@@ -63,7 +67,7 @@ public struct DemoPlexLibrary: PlexLibrary {
     }
 
     public func tracks(album ratingKey: String) async throws -> [PlexTrack] {
-        guard let tracks = fixtures.tracksByAlbum[ratingKey] else {
+        guard let tracks = fixtures.tracksByAlbum[Fixtures.original(ratingKey)] else {
             throw PlexError.notFound("/library/metadata/\(ratingKey)/children")
         }
         return tracks
@@ -103,7 +107,7 @@ public struct DemoPlexLibrary: PlexLibrary {
         case 3: chosen = albums.isEmpty ? [] : [albums[Int(random.next() % UInt64(albums.count))]]
         default: chosen = albums
         }
-        let tracks = chosen.flatMap { fixtures.tracksByAlbum[$0.ratingKey] ?? [] }
+        let tracks = chosen.flatMap { fixtures.tracksByAlbum[Fixtures.original($0.ratingKey)] ?? [] }
         // One album plays in its order; a radio shuffles.
         let ordered = number == 3 ? tracks : tracks.shuffled(using: &random)
         return Array(ordered.prefix(max(count, 0)))
@@ -137,6 +141,31 @@ private struct Fixtures: Sendable {
     let tracksByKey: [String: PlexTrack]
     let albumsByThumb: [String: PlexAlbum]
     let stations: [PlexStation]
+
+    /// The albums `copies` times over, the copies' rating keys ending in `~n`.
+    func repeated(_ copies: Int) -> Fixtures {
+        guard copies > 1 else { return self }
+        let more = (1..<copies).flatMap { copy in
+            albums.map { album in
+                PlexAlbum(
+                    ratingKey: "\(album.ratingKey)~\(copy)", title: album.title, titleSort: album.titleSort,
+                    parentRatingKey: album.parentRatingKey, parentTitle: album.parentTitle, year: album.year,
+                    originallyAvailableAt: album.originallyAvailableAt, studio: album.studio,
+                    thumb: album.thumb, leafCount: album.leafCount, viewCount: album.viewCount,
+                    lastViewedAt: album.lastViewedAt, userRating: album.userRating, addedAt: album.addedAt,
+                    updatedAt: album.updatedAt, genres: album.genres, styles: album.styles,
+                    ultraBlurColors: album.ultraBlurColors)
+            }
+        }
+        return Fixtures(
+            sections: sections, artists: artists, albums: albums + more, tracksByAlbum: tracksByAlbum,
+            tracksByKey: tracksByKey, albumsByThumb: albumsByThumb, stations: stations)
+    }
+
+    /// A copy's original rating key.
+    static func original(_ ratingKey: String) -> String {
+        ratingKey.split(separator: "~").first.map(String.init) ?? ratingKey
+    }
 
     static func load() throws -> Fixtures {
         let albums: [PlexAlbum] = try decode("albums")

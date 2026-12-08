@@ -22,6 +22,8 @@ struct MacLibraryWindow: View {
     @Environment(\.goToPlaying) private var goToPlaying
     /// The shelf's order, as `SortedShelf` keeps it, to find the playing album in it (#86).
     @AppStorage("ShelfOrder", store: StorageLocation.defaults) private var order: AlbumOrder = .artist
+    /// The main area's view, as `ShelfScreen` keeps it, for the View menu (#108).
+    @AppStorage(ShelfViewMode.defaultsKey, store: StorageLocation.defaults) private var viewMode: ShelfViewMode = .shelf
     /// This window, to bring it forward when the mini player asks for the playing album.
     @State private var window = WindowHolder()
     @State private var section: SidebarItem? = MacLibraryWindow.launchSection
@@ -129,6 +131,7 @@ struct MacLibraryWindow: View {
                 albumCount: library.albums.count,
                 showsSidebar: columns != .detailOnly,
                 showsInspector: showsInspector,
+                viewMode: viewMode,
                 findAlbum: {
                     section = .shelf
                     if columns == .detailOnly { columns = .all }
@@ -142,7 +145,14 @@ struct MacLibraryWindow: View {
                 toggleSidebar: {
                     withAnimation { columns = columns == .detailOnly ? .all : .detailOnly }
                 },
-                toggleInspector: { showsInspector.toggle() }
+                toggleInspector: { showsInspector.toggle() },
+                showView: { mode in
+                    // From a place without a shelf, such as Stations, it goes to the Shelf, as Go
+                    // to Current Song does; an artist's or a genre's shelf stays and changes its
+                    // view (#107).
+                    if section?.showsShelf != true { section = .shelf }
+                    viewMode = mode
+                }
             ))
     }
 
@@ -408,12 +418,16 @@ struct LibraryWindowActions {
     var albumCount: Int
     var showsSidebar: Bool
     var showsInspector: Bool
+    /// The main area's view (#108).
+    var viewMode: ShelfViewMode
     var findAlbum: () -> Void
     var playPause: () -> Void
     /// A key for the shelf: roll it, or play the middle album.
     var press: (ShelfSelection.Key.Action) -> Void
     var toggleSidebar: () -> Void
     var toggleInspector: () -> Void
+    /// Shows the shelf, the grid or the list (⌘1, ⌘2, ⌘3).
+    var showView: (ShelfViewMode) -> Void
 }
 
 extension FocusedValues {
