@@ -3,8 +3,9 @@ import SwiftUI
 
 /// The shelf: the library as a row of record sleeves (docs/design.md → The shelf, #13).
 ///
-/// The middle record stands spine-on; its neighbours turn their covers toward it, and the row
-/// shrinks toward the edges. `ShelfGeometry` places every record; this view only draws them, at
+/// The middle record faces the viewer, its whole cover showing; its neighbours turn their covers
+/// toward it, and the row shrinks toward the edges. Rolling, the middle record turns away and the
+/// next one turns in (#85). `ShelfGeometry` places every record; this view only draws them, at
 /// any fractional `position`, so the shelf rolls smoothly. Only the records that show in the
 /// width are built (`ShelfGeometry.reach`), however large the library.
 struct ShelfView: View {
@@ -27,7 +28,8 @@ struct ShelfView: View {
                     ShelfRecord(
                         album: covers.dressed(albums[index]),
                         placement: geometry.record(at: Double(index) - position),
-                        base: geometry.record(at: 0),
+                        recordHeight: geometry.recordHeight,
+                        spineWidth: geometry.recordHeight * geometry.spineShare,
                         cover: covers.image(albums[index], pixels: pixels)
                     )
                     .task(id: CoverStore.Key(albums[index], pixels: pixels)) {
@@ -44,19 +46,21 @@ struct ShelfView: View {
 ///
 /// The spine and the cover are drawn at the middle record's size and scaled into place, so
 /// their contents don't change while the shelf rolls and SwiftUI doesn't lay the text out again
-/// on every frame.
+/// on every frame. A spine turning away, as the middle record's does, is narrowed to the width
+/// that shows.
 private struct ShelfRecord: View {
     let album: ShelfAlbum
     let placement: ShelfRecordPlacement
-    /// The middle record, whose size the spine and cover are drawn at.
-    let base: ShelfRecordPlacement
+    /// The middle record's height and its spine's full width, which the cover and spine are
+    /// drawn at.
+    let recordHeight: Double
+    let spineWidth: Double
     let cover: CGImage?
 
     var body: some View {
-        let h = base.size
+        let h = recordHeight
         let scale = placement.scale
         ZStack {
-            // The middle record's cover is edge-on: nothing of it shows.
             if placement.visibleCover * placement.size > 0.25 {
                 let left = placement.coverSide == .left
                 // The hinge, at the spine's inner edge; the cover is drawn h wide around 0.
@@ -67,9 +71,12 @@ private struct ShelfRecord: View {
                     .scaleEffect(scale, anchor: left ? .trailing : .leading)
                     .offset(x: hinge + (left ? -1 : 1) * h / 2)
             }
-            SpineFace(album: album, width: base.spineWidth, height: h)
-                .scaleEffect(scale)
-                .offset(x: placement.x)
+            // The middle record's spine is turned away: nothing of it shows.
+            if placement.spineWidth > 0.25, spineWidth > 0 {
+                SpineFace(album: album, width: spineWidth, height: h)
+                    .scaleEffect(x: placement.spineWidth / spineWidth, y: scale)
+                    .offset(x: placement.x)
+            }
         }
         .zIndex(placement.zIndex)
     }

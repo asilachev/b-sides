@@ -3,10 +3,12 @@ import Foundation
 /// The shelf's geometry: where each record stands and how far its cover is turned
 /// (docs/design.md → The shelf → Geometry, #12).
 ///
-/// The middle record stands spine-on. Its neighbours turn their covers toward it, more the
-/// further out they are, each cover hinged at its spine's inner edge; the row shrinks toward the
-/// edges, and outer records pass behind inner ones. Lengths are in points, from the middle
-/// record's height `h`; `k` is a record's distance from the middle, in records.
+/// The middle record faces the viewer, its whole cover showing (#85). Its neighbours turn their
+/// covers toward it, more the further out they are, each cover hinged at its spine's inner edge;
+/// as the shelf rolls, the middle record turns away toward its side while the next one turns in
+/// to face the viewer. The row shrinks toward the edges, and outer records pass behind inner
+/// ones. Lengths are in points, from the middle record's height `h`; `k` is a record's distance
+/// from the middle, in records.
 public struct ShelfGeometry: Equatable, Sendable {
     /// How fast records shrink outward, the `c` in `1 / (1 + c k²)`.
     public static let standardFalloff = 0.0045
@@ -21,7 +23,7 @@ public struct ShelfGeometry: Equatable, Sendable {
 
     /// The distance between spine centres, as a share of `h`, before scaling.
     static let spacingShare = 0.22
-    /// The gap between the middle spine and the first cover, as a share of `h`.
+    /// The gap between the facing cover and the first record's cover, as a share of `h`.
     static let firstGapShare = 0.04
     /// How much more of each cover shows per record outward.
     static let visibleCoverStep = 0.035
@@ -54,21 +56,45 @@ public struct ShelfGeometry: Equatable, Sendable {
         self.spineShare = spineShare
     }
 
+    /// The middle record's height for a shelf `width` points wide: `preferred`, or less when
+    /// that wouldn't leave the facing cover and the first record either side of it, spine and
+    /// all, inside the width (#85).
+    public static func recordHeight(
+        preferred: Double, fittingWidth width: Double,
+        falloff: Double = ShelfGeometry.standardFalloff,
+        spineShare: Double = ShelfGeometry.standardSpineShare
+    ) -> Double {
+        let unit = ShelfGeometry(recordHeight: 1, falloff: falloff, spineShare: spineShare)
+        let span = 2 * unit.record(at: 1).spineOuterEdge
+        return max(min(preferred, width / span), 0)
+    }
+
     /// The record `offset` records from the middle: 0 is the middle, negative is to the left, and
     /// a fraction is a record mid-swipe. Every quantity is continuous in `offset`, so the shelf
     /// moves smoothly between snapped positions.
+    ///
+    /// Each record is drawn from its edges: the outer edge of its spine, away from the middle,
+    /// and the inner edge of its cover, toward it. Its spine fills the outer side and its cover
+    /// the rest. The middle record's spine has turned away to nothing and its cover fills the
+    /// span, a whole record's width wide, facing the viewer (#85).
     public func record(at offset: Double) -> ShelfRecordPlacement {
         let k = abs(offset)
         let scale = scale(at: k)
         let size = recordHeight * scale
-        let visibleCover = visibleCover(at: k)
+        let spineWidth = fullSpineWidth(at: k) * spineTurn(at: k)
+        let outer = spineOuterEdge(at: k)
+        let inner = coverInnerEdge(at: k)
+        // From the first record out the design's shares, exactly; nearer the middle, what lies
+        // between the edges.
+        let visibleCover = k >= 1 ? neighbourCover(at: k)
+            : (size > 0 ? min(max((outer - spineWidth - inner) / size, 0), 1) : 0)
         let side: ShelfRecordPlacement.CoverSide = offset < 0 ? .right : .left
         return ShelfRecordPlacement(
             offset: offset,
             scale: scale,
-            x: (offset < 0 ? -1 : 1) * spineCentre(at: k),
+            x: (offset < 0 ? -1 : 1) * (outer - spineWidth / 2),
             size: size,
-            spineWidth: recordHeight * spineShare * scale,
+            spineWidth: spineWidth,
             visibleCover: visibleCover,
             coverAngle: Self.coverAngle(showing: visibleCover),
             coverSide: side,
@@ -81,32 +107,85 @@ public struct ShelfGeometry: Equatable, Sendable {
         1 / (1 + falloff * k * k)
     }
 
-    /// The spine's centre, from the middle spine's centre. The design spaces spine centres
-    /// `0.22 h` apart, times the records' scale; integrating the scale over the distance gives
-    /// `0.22 h · atan(√c k) / √c`. Each step is within 0.1 pt of the average scale of its pair,
-    /// and the spines in the design's landscape frame (h = 200) are within 0.2 pt of it, twelve
-    /// records out; unlike a sum of pairs, it has no kinks mid-swipe.
+    /// How fast the scale changes outward: the derivative of `1 / (1 + c k²)`.
+    private func scaleSlope(at k: Double) -> Double {
+        let s = scale(at: k)
+        return -2 * falloff * k * s * s
+    }
+
+    /// The spine's width once it has turned to face the viewer.
+    private func fullSpineWidth(at k: Double) -> Double {
+        recordHeight * spineShare * scale(at: k)
+    }
+
+    /// How much of its spine a record shows, from 0 for the middle record, whose spine is turned
+    /// away edge-on, to all of it from the first record out. It eases in and out
+    /// (`3k² − 2k³`), so the middle record's cover starts turning with no jolt.
+    func spineTurn(at k: Double) -> Double {
+        guard k < 1 else { return 1 }
+        return k * k * (3 - 2 * k)
+    }
+
+    /// The spine's centre, from the middle spine's centre, in the design's shelf before #85, with
+    /// a spine-on record in the middle. The design spaces spine centres `0.22 h` apart, times the
+    /// records' scale; integrating the scale over the distance gives `0.22 h · atan(√c k) / √c`.
+    /// Each step is within 0.1 pt of the average scale of its pair, and the spines in the
+    /// design's landscape frame (h = 200) are within 0.2 pt of it, twelve records out; unlike a
+    /// sum of pairs, it has no kinks mid-swipe.
     func spineCentre(at k: Double) -> Double {
         let root = falloff.squareRoot()
         let distance = root > 0 ? atan(root * k) / root : k
         return Self.spacingShare * recordHeight * distance
     }
 
-    /// The share of a cover's width that shows: what the spacing leaves the first record after
-    /// its spine and the gap, a little more per record outward, at most 0.42.
+    /// How far a record's outer edge is from the middle: the spine-on shelf's (`spineCentre`)
+    /// moved out by half a cover less half a spine, which makes room for the facing cover in the
+    /// middle. It is half a cover in the middle, so the middle record is centred.
+    private func spineOuterEdge(at k: Double) -> Double {
+        spineCentre(at: k) + fullSpineWidth(at: k) / 2 + (1 - spineShare) * recordHeight / 2
+    }
+
+    /// How fast the outer edge moves outward, per record.
+    private func spineOuterEdgeSlope(at k: Double) -> Double {
+        Self.spacingShare * recordHeight * scale(at: k) + recordHeight * spineShare * scaleSlope(at: k) / 2
+    }
+
+    /// How far the visible edge of a record's cover, the one toward the middle, is from the
+    /// middle; negative when it is past the middle, as the middle record's is.
     ///
-    /// Between whole records it changes without a jolt in how fast the cover turns. From the
-    /// middle to the first record it grows from nothing along a curve that arrives at the
-    /// outward slope, and it eases into the cap over a quarter record either side. Whole
-    /// positions keep the design's values.
-    func visibleCover(at k: Double) -> Double {
+    /// From the first record out, the cover shows `neighbourCover` of its width beside its spine.
+    /// Between the middle and the first record the edge follows a cubic that starts at the facing
+    /// cover's far edge, `−h/2`, moving as fast as the outer edge, so the middle record keeps its
+    /// width as it starts to roll, and arrives at the first record's edge with its speed. The
+    /// two records either side of the middle then keep at least the first gap, `0.04 h`, between
+    /// them at every point of a roll: the cover turning away never overlaps the one turning in.
+    private func coverInnerEdge(at k: Double) -> Double {
+        if k >= 1 {
+            return spineOuterEdge(at: k) - fullSpineWidth(at: k) - neighbourCover(at: k) * recordHeight * scale(at: k)
+        }
+        let start = -recordHeight / 2
+        let startSlope = spineOuterEdgeSlope(at: 0)
+        let end = coverInnerEdge(at: 1)
+        let endSlope = spineOuterEdgeSlope(at: 1)
+            - recordHeight * spineShare * scaleSlope(at: 1)
+            - recordHeight * (Self.visibleCoverStep * scale(at: 1) + neighbourCover(at: 1) * scaleSlope(at: 1))
+        // A cubic Hermite curve on [0, 1].
+        let k2 = k * k
+        let k3 = k2 * k
+        return (2 * k3 - 3 * k2 + 1) * start + (k3 - 2 * k2 + k) * startSlope
+            + (-2 * k3 + 3 * k2) * end + (k3 - k2) * endSlope
+    }
+
+    /// The share of a cover's width that shows from the first record out: what the spacing
+    /// leaves the first record after its spine and the gap, a little more per record outward, at
+    /// most 0.42.
+    ///
+    /// Between whole records it changes without a jolt in how fast the cover turns: it eases
+    /// into the cap over a quarter record either side. Whole positions keep the design's values.
+    func neighbourCover(at k: Double) -> Double {
         let first = Self.spacingShare - spineShare - Self.firstGapShare
         let step = Self.visibleCoverStep
         let cap = Self.maxVisibleCover
-        if k < 1 {
-            // r(0) = 0, r(1) = first, r'(1) = step.
-            return (2 * first - step) * k + (step - first) * k * k
-        }
         let capStart = 1 + (cap - first) / step
         let ease = Self.capEase
         if k <= capStart - ease {
@@ -122,7 +201,7 @@ public struct ShelfGeometry: Equatable, Sendable {
 
     /// The angle `a`, in radians, that shows `r` of a cover hinged at one edge, seen in
     /// perspective: it solves `r = d cos a / (d + sin a)` with `d` = 1.8. 0 faces the viewer;
-    /// π/2 is edge-on, as in the middle record.
+    /// π/2 is edge-on.
     ///
     /// `d cos a − r sin a = r d` is `R cos(a + φ) = r d`, with `R = √(d² + r²)` and
     /// `φ = atan2(r, d)`.
@@ -147,17 +226,21 @@ public struct ShelfRecordPlacement: Equatable, Sendable {
     public let offset: Double
     /// How much smaller than the middle record this one is drawn: 1 in the middle.
     public let scale: Double
-    /// The spine's centre, in points from the middle spine's centre; negative is to the left.
-    /// Every record is centred on the same horizontal line.
+    /// The spine's centre, in points from the middle of the shelf; negative is to the left.
+    /// Every record is centred on the same horizontal line. In the middle the spine has no width
+    /// and sits at the cover's edge, so `x` jumps from one edge to the other as a record crosses
+    /// the middle; the record's edges, `coverInnerEdge` and `spineOuterEdge`, move smoothly.
     public let x: Double
     /// The record's height, and its cover's width, in points.
     public let size: Double
-    /// The spine's width, in points.
+    /// The spine's width, in points: 0 in the middle, where the spine is turned away.
     public let spineWidth: Double
-    /// The share of the cover's width that shows beside the spine: 0 in the middle.
+    /// The share of the cover's width that shows beside the spine: all of it (1) in the middle,
+    /// least on the first record either side, then more outward.
     public let visibleCover: Double
     /// How far the cover is turned from facing the viewer, in radians, about its hinge at the
-    /// spine's inner edge: π/2 (edge-on) in the middle, less outward.
+    /// spine's inner edge: 0 (facing) in the middle, most on the first record either side, then
+    /// less outward.
     public let coverAngle: Double
     /// The side the cover is on: always toward the middle.
     public let coverSide: CoverSide
@@ -170,8 +253,9 @@ public struct ShelfRecordPlacement: Equatable, Sendable {
         return spineEdge + (coverSide == .left ? -1 : 1) * visibleCover * size
     }
 
-    /// The x of the spine's edge furthest from the middle, in points. The middle record counts
-    /// as one on the right, so this is its right edge.
+    /// The x of the spine's edge furthest from the middle, in points: the record's outer edge.
+    /// The middle record counts as one on the right, so this is its right edge, and
+    /// `coverInnerEdge` its left.
     public var spineOuterEdge: Double {
         x + (coverSide == .left ? 1 : -1) * spineWidth / 2
     }

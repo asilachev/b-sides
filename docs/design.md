@@ -22,25 +22,35 @@ empty, loading and error states, settings, the Mac mini player and CarPlay (#4).
 The app's signature: the library as a row of record sleeves, the way you'd flip through records.
 The owner chose this geometry over three alternatives (Taste).
 
-- **The middle record stands spine-on.** It's the selected album; a dot in the accent colour sits
-  under it, and its title, artist, year and track count sit below the shelf.
+- **The middle record faces you, its whole cover showing** (#85). It's the selected album; its
+  spine is turned away out of sight, a dot in the accent colour sits under it, and its title,
+  artist, year and track count sit below the shelf. Nothing overlaps its cover.
 - **Its neighbours turn their covers toward the middle,** more the further out they are, each cover
   hinged at its spine's inner edge. Outer records pass behind inner ones.
+- **Rolling, the middle record turns away toward its side** while the next one turns in to face
+  you: its cover narrows toward its spine, and its spine turns into view. The two keep at least
+  the first gap (`0.04 h`) between them all the way, and nothing jolts at whole records.
 - **The row curves away:** records shrink toward the edges, so the middle reads as closest.
 - **Same shelf everywhere:** iPhone portrait (record height 270 pt) with an A–Z bar below it,
   landscape (200 pt) with letters under the spines where each initial starts, and the Mac (232 pt)
   with its A–Z bar.
 
-**Geometry,** with `h` the middle record's height and `k` the distance from the middle in records:
+**Geometry,** with `h` the middle record's height and `k` the distance from the middle in records.
+`ShelfGeometry` in `BSidesKit` holds it, with a test for each rule at whole and in-between
+positions (#12, #85):
 
 | Quantity | Value |
 | --- | --- |
 | Scale of record `k` | `1 / (1 + 0.0045 k²)`; a wide window may use 0.0024 |
 | Spine width | `0.05 h` (0.06 in small previews) |
+| The middle record | its cover, `h` wide and square to you, centred; its spine turned away to nothing |
 | Spacing between spine centres | `0.22 h`, times the average scale of the two records; `BSidesKit` integrates the scale, `x(k) = 0.22 h · atan(√c k) / √c` with `c` the scale's falloff (0.0045, or 0.0024 in a wide window), which keeps mid-swipe motion smooth; each step is within 0.1 pt of the pairwise average, and the landscape frame's spines within 0.2 pt (#12) |
-| Gap between the middle spine and the first cover | `0.04 h` |
-| Visible cover, as a share of its own width | `r = min(0.42, (0.22 − 0.05 − 0.04) + 0.035 (k − 1))` |
-| Mid-swipe, between whole records | From the middle to the first record, `r` grows from 0 to its first-record value along a curve that arrives at the outward slope, so a record turns as it rolls in or out of the middle; it eases into the 0.42 cap over a quarter record either side. Covers turn without a jolt, and whole positions keep the values above (#12) |
+| Room for the facing cover | from the first record out, every record moves out by `(h − 0.05 h) / 2`, half a cover less half a spine, from where it stood beside a spine-on middle record (#85) |
+| Gap between the facing cover and the first cover | `0.04 h` |
+| Visible cover, as a share of its own width | 1 in the middle; from the first record out `r = min(0.42, (0.22 − 0.05 − 0.04) + 0.035 (k − 1))` |
+| Mid-swipe, between the middle and the first record | The record's outer edge (its spine's) follows the spacing; its cover's inner edge follows a cubic from the facing cover's far edge, `−h/2`, to the first record's, matching both their speeds, so the cover turns away as it rolls out and in as it rolls in. Its spine shows `3k² − 2k³` of its width, so the turn starts from rest. Covers crossing the middle turn on through facing you, like a card on a turntable (#85) |
+| Mid-swipe, further out | `r` eases into the 0.42 cap over a quarter record either side. Covers turn without a jolt, and whole positions keep the values above (#12) |
+| Fitting the window | the record height is the layout's (270, 200 or 232 pt), or less when the window is too narrow for the facing cover and the first record either side, spines and all (`ShelfGeometry.recordHeight(preferred:fittingWidth:)`, #85) |
 | Perspective distance | 1.8 times the record's size |
 | Cover angle `a` | solves `r = d cos a / (d + sin a)`, with `d` = 1.8 |
 | Vertical | every record is centred on the same line |
@@ -70,7 +80,9 @@ The owner chose this geometry over three alternatives (Taste).
   middle follow the finger; a fast release glides on and slows onto the whole record nearest
   where it would coast, a slow one settles on the nearest record, and past either end the
   shelf gives with resistance (`ShelfDrag` and `ShelfFling` in `BSidesKit`, #13);
-- tap the middle spine: the record turns to face you; tap it again to open the album;
+- the middle record already faces you (#85); a tap on it opens the album (#15);
+- Reduce Motion: the shelf doesn't roll on its own. A jump, an arrow key, a click or a fling lands
+  on its record at once; only a finger or the trackpad turns the records as it moves (#85);
 - the A–Z bar and the letters jump to the first album of an initial;
 - sorts: A–Z, year, date added, plays and colour (the colour sort makes the shelf a spectrum).
   `AlbumOrder` in `BSidesKit` sorts; ties always fall back to A–Z. The choice is remembered across
@@ -137,7 +149,8 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 - **Hover:** the album under the pointer shows in a tip 18 pt right of and 14 pt below it, on the
   ink colour: the title in the display face, then artist, year and "SPACE TO PLAY" for the
   middle record, "CLICK TO SELECT" for the others. A record covers its spine and the part of its
-  cover that shows; where two overlap, the one nearer the middle wins.
+  cover that shows, all of it for the middle record; where two overlap, the one nearer the middle
+  wins.
 - **A click** on a record that isn't in the middle rolls it there; a drag rolls the shelf as a
   finger does.
 - **Keys:** ← and → roll one record, with the A–Z bar's roll (`ShelfJump`); pressed again before
@@ -223,3 +236,6 @@ The owner's visual feedback, so later screens don't repeat a mistake.
 - 2026-12-07: "Looks not great. […] with vinyl spines." CD jewel cases were dropped for record
   sleeves. When the owner likes a geometry, build it faithfully and put our own look on it.
 - 2026-12-07: "That looks sweet," on the record-sleeve shelf.
+- 2026-12-08: "album in center should be visible in full and nicely turning away on scrolling."
+  The middle record faces you with its whole cover, and turns away toward its side as the shelf
+  rolls, instead of standing spine-on (#85).

@@ -5,8 +5,9 @@ import Foundation
 ///
 /// Positions are in records: the index of the album in the middle, with a fraction mid-swipe.
 public enum ShelfDrag {
-    /// How far the finger moves for one record: the spacing between the middle spine and the
-    /// next, so the records near the middle follow the finger.
+    /// How far the finger moves for one record: from the middle to the next record's spine, so
+    /// the records near the middle follow the finger. With the middle cover facing the viewer
+    /// (#85) that is about the width of the cover turning in, a little more than half a record.
     public static func pointsPerRecord(_ geometry: ShelfGeometry) -> Double {
         geometry.record(at: 1).x
     }
