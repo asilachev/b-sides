@@ -1,0 +1,272 @@
+import XCTest
+
+/// Scripted checks for the Mac window's input (#71): the hover tip, the wheel and a drag, the
+/// keys in docs/design.md → On the Mac → Keys, search, Settings and the mini player.
+///
+/// Each test launches its own debug build on the demo library, isolated in a fresh folder
+/// (AGENTS.md → Running the app). `scripts/ui-tests` builds the app under its own bundle id, so
+/// launching it never quits the owner's B-Sides. The UI test runner needs the Mac's Automation
+/// Mode, which GitHub's runner has and a personal Mac asks a password for; CI runs them in the
+/// `ui-tests` job.
+///
+/// They read the shelf through its accessibility value, "title, artist" of the middle album.
+final class MacInputUITests: XCTestCase {
+    /// Long enough for a roll to land (`ShelfJump` takes at most 0.7 s) on a slow runner.
+    private let timeout: TimeInterval = 10
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    // MARK: The shelf
+
+    @MainActor
+    func testArrowKeysRollTheShelfARecord() throws {
+        let app = try launch()
+        let shelf = self.shelf(app)
+        let start = try middle(of: shelf)
+        app.typeKey(.rightArrow, modifierFlags: [])
+        let next = try waitForChange(of: shelf, from: start)
+        app.typeKey(.leftArrow, modifierFlags: [])
+        try waitFor(shelf, toShow: start)
+        XCTAssertNotEqual(next, start)
+    }
+
+    @MainActor
+    func testTheWheelRollsTheShelf() throws {
+        let app = try launch()
+        let shelf = self.shelf(app)
+        let start = try middle(of: shelf)
+        shelf.scroll(byDeltaX: 0, deltaY: -3)
+        let rolled = try waitForChange(of: shelf, from: start)
+        shelf.scroll(byDeltaX: 0, deltaY: 3)
+        _ = try waitForChange(of: shelf, from: rolled)
+    }
+
+    @MainActor
+    func testADragRollsTheShelf() throws {
+        let app = try launch()
+        let shelf = self.shelf(app)
+        let start = try middle(of: shelf)
+        let from = shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5))
+        let to = shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        from.press(forDuration: 0.1, thenDragTo: to)
+        _ = try waitForChange(of: shelf, from: start)
+    }
+
+    @MainActor
+    func testAClickOnAnotherRecordRollsItToTheMiddle() throws {
+        let app = try launch()
+        let shelf = self.shelf(app)
+        let start = try middle(of: shelf)
+        shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).click()
+        _ = try waitForChange(of: shelf, from: start)
+    }
+
+    @MainActor
+    func testHoverShowsTheAlbumInATip() throws {
+        let app = try launch()
+        let shelf = self.shelf(app)
+        let middleAlbum = try middle(of: shelf)
+        let tip = app.descendants(matching: .any)["shelf.hoverTip"]
+
+        // The middle record: its title, and Space to play it.
+        shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).hover()
+        XCTAssertTrue(tip.waitForExistence(timeout: timeout), "No hover tip over the middle record")
+        let title = String(middleAlbum.split(separator: ",").first ?? "")
+        XCTAssertTrue(tip.label.contains(title), "Tip “\(tip.label)” doesn't name “\(title)”")
+        XCTAssertTrue(tip.label.contains("SPACE TO PLAY"), "Tip: \(tip.label)")
+
+        // Another record: a click selects it.
+        shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).hover()
+        XCTAssertTrue(
+            wait { tip.exists && tip.label.contains("CLICK TO SELECT") },
+            "Tip over another record: \(tip.exists ? tip.label : "none")")
+    }
+
+    // MARK: Playing
+
+    @MainActor
+    func testSpacePlaysTheMiddleAlbumThenPauses() throws {
+        let app = try launch()
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(app.menuBars.menuItems["Pause"].waitForExistence(timeout: timeout), "Space didn't play")
+        app.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(app.menuBars.menuItems["Play"].waitForExistence(timeout: timeout), "Space didn't pause")
+    }
+
+    @MainActor
+    func testReturnPlaysTheMiddleAlbum() throws {
+        let app = try launch()
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(app.menuBars.menuItems["Pause"].waitForExistence(timeout: timeout), "Return didn't play")
+    }
+
+    @MainActor
+    func testCommandLGoesBackToTheCurrentSong() throws {
+        let app = try launch()
+        let shelf = self.shelf(app)
+        let playing = try middle(of: shelf)
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(app.menuBars.menuItems["Pause"].waitForExistence(timeout: timeout))
+        // Away from the playing album, then back with ⌘L.
+        shelf.click()
+        app.typeKey(.rightArrow, modifierFlags: [])
+        app.typeKey(.rightArrow, modifierFlags: [])
+        _ = try waitForChange(of: shelf, from: playing)
+        app.typeKey("l", modifierFlags: .command)
+        try waitFor(shelf, toShow: playing)
+    }
+
+    // MARK: Search
+
+    @MainActor
+    func testCommandKSearchesAndTypingStaysInTheField() throws {
+        let app = try launch()
+        try search(app, with: "k", for: "wild owls")
+        // Typing a space didn't play: plain keys stand aside while the field is typed in.
+        XCTAssertFalse(app.menuBars.menuItems["Pause"].exists, "Typing in the search field played")
+    }
+
+    @MainActor
+    func testCommandFFindsTheSameWay() throws {
+        let app = try launch()
+        try search(app, with: "f", for: "cass brightwater")
+    }
+
+    // MARK: Windows and panes
+
+    @MainActor
+    func testTheSidebarAndInspectorToggle() throws {
+        let app = try launch()
+        let search = app.searchFields.firstMatch
+        let albumPane = app.buttons["Album"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: timeout))
+        XCTAssertTrue(albumPane.exists)
+
+        app.typeKey("s", modifierFlags: [.option, .command])
+        XCTAssertTrue(wait { !search.isHittable }, "⌥⌘S didn't hide the sidebar")
+        app.typeKey("s", modifierFlags: [.option, .command])
+        XCTAssertTrue(wait { search.isHittable }, "⌥⌘S didn't show the sidebar")
+
+        app.typeKey("i", modifierFlags: [.option, .command])
+        XCTAssertTrue(wait { !albumPane.exists || !albumPane.isHittable }, "⌥⌘I didn't hide the inspector")
+        app.typeKey("i", modifierFlags: [.option, .command])
+        XCTAssertTrue(wait { albumPane.exists && albumPane.isHittable }, "⌥⌘I didn't show the inspector")
+    }
+
+    @MainActor
+    func testShiftCommandMOpensTheMiniPlayer() throws {
+        let app = try launch()
+        app.typeKey("m", modifierFlags: [.shift, .command])
+        XCTAssertTrue(app.windows["Mini Player"].waitForExistence(timeout: timeout))
+    }
+
+    @MainActor
+    func testCommandCommaOpensSettings() throws {
+        let app = try launch()
+        let windows = app.windows.count
+        app.typeKey(",", modifierFlags: .command)
+        XCTAssertTrue(wait { app.windows.count > windows }, "⌘, opened no window")
+        // The demo is open, so Settings shows its form rather than "Not Signed In".
+        XCTAssertFalse(app.staticTexts["Not Signed In"].exists)
+    }
+
+    /// Every row of docs/design.md → On the Mac → Keys is in its menu (#96).
+    @MainActor
+    func testEveryShortcutIsInItsMenu() throws {
+        let app = try launch()
+        let table: [(menu: String, items: [String])] = [
+            ("Controls", [
+                "Previous Album", "Next Album", "Play Album", "Play", "Previous", "Next",
+                "Back 10 Seconds", "Forward 10 Seconds", "Volume Up", "Volume Down", "Go to Current Song",
+            ]),
+            ("Edit", ["Search", "Find Album"]),
+            ("View", ["Hide Sidebar", "Hide Inspector"]),
+            ("Window", ["Mini Player"]),
+        ]
+        for (menu, items) in table {
+            let bar = app.menuBars.menuBarItems[menu]
+            XCTAssertTrue(bar.exists, "No \(menu) menu")
+            bar.click()
+            for item in items {
+                XCTAssertTrue(
+                    bar.menuItems[item].waitForExistence(timeout: 2), "No “\(item)” in the \(menu) menu")
+            }
+            app.typeKey(.escape, modifierFlags: [])
+        }
+    }
+
+    // MARK: Helpers
+
+    /// Launches the demo in a fresh isolated folder, removed after the test.
+    @MainActor
+    private func launch() throws -> XCUIApplication {
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "bsides-ui-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-BSidesIsolatedData", folder.path(percentEncoded: false),
+            "-BSidesLaunch", "demo",
+            "-ApplePersistenceIgnoreState", "YES",
+            // A known size, so the shelf shows several records either side of the middle.
+            "-BSidesWindowSize", "1280x800",
+        ]
+        app.launch()
+        XCTAssertTrue(shelf(app).waitForExistence(timeout: 30), "The shelf never showed")
+        XCTAssertTrue(wait { (shelf(app).value as? String).map { $0 != "Empty" } ?? false }, "The demo never loaded")
+        return app
+    }
+
+    @MainActor
+    private func shelf(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["shelf"].firstMatch
+    }
+
+    /// The middle album, "title, artist".
+    @MainActor
+    private func middle(of shelf: XCUIElement) throws -> String {
+        try XCTUnwrap(shelf.value as? String)
+    }
+
+    @MainActor
+    @discardableResult
+    private func waitForChange(of shelf: XCUIElement, from old: String) throws -> String {
+        XCTAssertTrue(wait { (shelf.value as? String) != old }, "The shelf stayed on \(old)")
+        return try middle(of: shelf)
+    }
+
+    @MainActor
+    private func waitFor(_ shelf: XCUIElement, toShow album: String) throws {
+        XCTAssertTrue(
+            wait { (shelf.value as? String) == album },
+            "The shelf shows \(shelf.value as? String ?? "nothing"), not \(album)")
+    }
+
+    /// Presses ⌘ and `key`, types `text`, and waits for the shelf to roll to an album by it.
+    @MainActor
+    private func search(_ app: XCUIApplication, with key: String, for text: String) throws {
+        let shelf = self.shelf(app)
+        app.typeKey(key, modifierFlags: .command)
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(
+            wait { field.exists && (field.value(forKey: "hasKeyboardFocus") as? Bool ?? false) },
+            "⌘\(key.uppercased()) didn't focus the search field")
+        app.typeText(text)
+        XCTAssertTrue(
+            wait { (shelf.value as? String)?.lowercased().contains(text) ?? false },
+            "Searching “\(text)” left the shelf on \(shelf.value as? String ?? "nothing")")
+    }
+
+    /// Polls `condition` until it holds or the timeout passes.
+    @MainActor
+    private func wait(_ condition: () -> Bool) -> Bool {
+        let deadline = Date.now.addingTimeInterval(timeout)
+        while Date.now < deadline {
+            if condition() { return true }
+            RunLoop.current.run(until: .now.addingTimeInterval(0.1))
+        }
+        return condition()
+    }
+}

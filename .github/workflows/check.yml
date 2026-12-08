@@ -30,3 +30,29 @@ jobs:
         run: xcodebuild -version && swift --version
       - name: Check
         run: scripts/check
+
+  # The Mac window's UI tests (#71). Separate from `check`, which every agent and the owner run
+  # locally: XCUITest needs the Mac's Automation Mode, which only the runner can turn on without a
+  # password. AGENTS.md → Commands → ui-tests.
+  ui-tests:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Automation Mode
+        run: |
+          sudo automationmodetool enable-automationmode-without-authentication
+          automationmodetool
+      - name: UI tests
+        run: scripts/ui-tests
+      - name: Keep the results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-tests-results
+          path: .build/ui-tests/*.xcresult
+          retention-days: 7

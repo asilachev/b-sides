@@ -11,14 +11,30 @@
 		B5000000000000000000B002 /* BSidesDemo in Frameworks */ = {isa = PBXBuildFile; productRef = B5000000000000000000C003 /* BSidesDemo */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		B5000000000000000000A007 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B5000000000000000000E002 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B5000000000000000000E001;
+			remoteInfo = "B-Sides";
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		B5000000000000000000A002 /* B-Sides.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "B-Sides.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		B5000000000000000000A005 /* B-SidesUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "B-SidesUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		B5000000000000000000A003 /* B-Sides */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = "B-Sides";
+			sourceTree = "<group>";
+		};
+		B5000000000000000000A006 /* B-SidesUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "B-SidesUITests";
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -33,6 +49,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B5000000000000000000D005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -40,6 +63,7 @@
 			isa = PBXGroup;
 			children = (
 				B5000000000000000000A003 /* B-Sides */,
+				B5000000000000000000A006 /* B-SidesUITests */,
 				B5000000000000000000A004 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -48,6 +72,7 @@
 			isa = PBXGroup;
 			children = (
 				B5000000000000000000A002 /* B-Sides.app */,
+				B5000000000000000000A005 /* B-SidesUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -79,6 +104,27 @@
 			productReference = B5000000000000000000A002 /* B-Sides.app */;
 			productType = "com.apple.product-type.application";
 		};
+		B5000000000000000000E003 /* B-SidesUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B5000000000000000000F003 /* Build configuration list for PBXNativeTarget "B-SidesUITests" */;
+			buildPhases = (
+				B5000000000000000000D004 /* Sources */,
+				B5000000000000000000D005 /* Frameworks */,
+				B5000000000000000000D006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B5000000000000000000A008 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B5000000000000000000A006 /* B-SidesUITests */,
+			);
+			name = "B-SidesUITests";
+			productName = "B-SidesUITests";
+			productReference = B5000000000000000000A005 /* B-SidesUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -91,6 +137,10 @@
 				TargetAttributes = {
 					B5000000000000000000E001 = {
 						CreatedOnToolsVersion = 27.2;
+					};
+					B5000000000000000000E003 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = B5000000000000000000E001;
 					};
 				};
 			};
@@ -112,12 +162,20 @@
 			projectRoot = "";
 			targets = (
 				B5000000000000000000E001 /* B-Sides */,
+				B5000000000000000000E003 /* B-SidesUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		B5000000000000000000D003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B5000000000000000000D006 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -134,7 +192,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B5000000000000000000D004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B5000000000000000000A008 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B5000000000000000000E001 /* B-Sides */;
+			targetProxy = B5000000000000000000A007 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		B5000000000000000000F011 /* Debug */ = {
@@ -218,7 +291,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.silachev.bsides;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.silachev.bsides$(BSIDES_BUNDLE_ID_SUFFIX)";
 				PRODUCT_MODULE_NAME = BSides;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
@@ -255,7 +328,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.silachev.bsides;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.silachev.bsides$(BSIDES_BUNDLE_ID_SUFFIX)";
 				PRODUCT_MODULE_NAME = BSides;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
@@ -265,6 +338,40 @@
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		B5000000000000000000F031 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.silachev.bsides.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_TARGET_NAME = "B-Sides";
+			};
+			name = Debug;
+		};
+		B5000000000000000000F032 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.silachev.bsides.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_TARGET_NAME = "B-Sides";
 			};
 			name = Release;
 		};
@@ -285,6 +392,15 @@
 			buildConfigurations = (
 				B5000000000000000000F021 /* Debug */,
 				B5000000000000000000F022 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B5000000000000000000F003 /* Build configuration list for PBXNativeTarget "B-SidesUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B5000000000000000000F031 /* Debug */,
+				B5000000000000000000F032 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
