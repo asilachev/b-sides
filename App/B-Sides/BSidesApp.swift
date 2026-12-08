@@ -12,6 +12,8 @@ struct BSidesApp: App {
     @State private var playback: AppPlayback
     /// Every play, for the Statistics screen (#130).
     @State private var history: AppHistory
+    /// Last.fm, in builds with its key (#129).
+    @State private var lastFM: AppLastFM?
     #if os(macOS)
     /// "Go to Current Song" from the menu, the inspector or the mini player (#86).
     @State private var goToPlaying = GoToPlaying()
@@ -28,7 +30,18 @@ struct BSidesApp: App {
         playback.follow(model)
         _model = State(initialValue: model)
         _playback = State(initialValue: playback)
-        _history = State(initialValue: AppHistory(playback: playback, model: model))
+        let history = AppHistory(playback: playback, model: model)
+        _history = State(initialValue: history)
+        // Last.fm hears the same plays the history records (#129, #130), and the ratings.
+        let lastFM = AppLastFM.make()
+        _lastFM = State(initialValue: lastFM)
+        if let lastFM {
+            history.recorder.listen { lastFM.handle($0) }
+            playback.onRate = { [weak playback] item, stars in
+                guard let info = await playback?.catalog.info(for: item) else { return }
+                lastFM.rated(artist: info.artist, title: info.title, stars: stars)
+            }
+        }
     }
 
     /// `-BSidesIsolatedData <folder>` keeps the token, the defaults, the caches and the queue of a
@@ -46,6 +59,7 @@ struct BSidesApp: App {
             ConnectView(model: model)
                 .environment(\.playback, playback)
                 .environment(\.history, history)
+                .environment(\.lastFM, lastFM)
                 #if os(macOS)
                 .environment(\.goToPlaying, goToPlaying)
                 #endif
@@ -63,6 +77,7 @@ struct BSidesApp: App {
                     case .active:
                         playback.flush()
                         history.flush()
+                        lastFM?.flush()
                     case .inactive, .background: playback.save()
                     @unknown default: break
                     }
@@ -79,6 +94,7 @@ struct BSidesApp: App {
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                     playback.flush()
                     history.flush()
+                    lastFM?.flush()
                 }
                 #endif
                 #if os(macOS)
@@ -99,6 +115,7 @@ struct BSidesApp: App {
         // The app's settings in the standard Settings window, ⌘, (#22).
         Settings {
             MacSettings(model: model)
+                .environment(\.lastFM, lastFM)
         }
 
         // A small window with what's playing and the transport, in the Window menu (#22).

@@ -107,6 +107,7 @@ struct SettingsForm: View {
     /// Closes the sheet or the window before an action that leaves the library.
     let close: () -> Void
     @State private var confirmsSignOut = false
+    @Environment(\.lastFM) private var lastFM
 
     var body: some View {
         Form {
@@ -132,6 +133,9 @@ struct SettingsForm: View {
                         close()
                         Task { await model.chooseAnotherLibrary() }
                     }
+                }
+                if let lastFM {
+                    LastFMSettings(lastFM: lastFM)
                 }
                 Section {
                     Button("Sign Out", role: .destructive) { confirmsSignOut = true }

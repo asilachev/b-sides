@@ -12,7 +12,7 @@ it, so Claude Code, Codex and any other agent read the same rules.
 | **Live** | none yet: TestFlight builds for the owner's iPhone and Mac first, the App Store later (docs/plan.md); landing page at `bsides.silachev.com` (milestone 8) |
 | **Autonomy** | ship |
 | **Footprint** | full |
-| **Stays here** | the design file `~/Graphics/audio-player.pen` and its images (real album covers); the owner's Plex server addresses and tokens; App Store Connect keys and signing certificates (`.env` and the Keychain). The app itself sends nothing anywhere but to the user's Plex servers, plex.tv and the user's own private iCloud database |
+| **Stays here** | the design file `~/Graphics/audio-player.pen` and its images (real album covers); the owner's Plex server addresses and tokens; App Store Connect keys and signing certificates (`.env` and the Keychain). The app itself sends nothing anywhere but to the user's Plex servers, plex.tv, the user's own private iCloud database, and Last.fm once the user connects it. The Last.fm API key and secret live in `.env` and the gitignored `App/Secrets.xcconfig` |
 | **Layers** | core, design, public |
 
 ## Read these first
@@ -26,10 +26,13 @@ it, so Claude Code, Codex and any other agent read the same rules.
 
 ## Ground rules
 
-- **Only Plex, plex.tv and the user's iCloud.** The app talks to the user's Plex servers, to
-  plex.tv for sign-in and the server list, and to the user's own private iCloud database, which
-  syncs the listening history (#130, docs/decisions.md). No analytics, crash reporters, ads or
-  backend of our own; adding any needs the owner's approval in an issue.
+- **Only Plex, plex.tv, Last.fm when the user connects it, and the user's iCloud.** The app talks
+  to the user's Plex servers, to plex.tv for sign-in and the server list, to Last.fm only after
+  the user connects an account in Settings (#129), and to the user's own private iCloud
+  database, which syncs the listening history (#130, docs/decisions.md). No analytics, crash
+  reporters, ads or backend of our own; adding any needs the owner's approval in an issue.
+- **Never connect Last.fm in an agent's run,** and never commit `.env` or
+  `App/Secrets.xcconfig`; the Last.fm session key prints redacted, like the Plex token.
 - **The listening history is the user's,** on the device and in their private iCloud only.
   Isolated runs and the demo never sync it; updates migrate it, never wipe it.
 - **The Plex token lives in the Keychain on the iPhone and in one credentials file on the Mac,**
@@ -118,6 +121,10 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
     private iCloud through `CloudKitPlayHistory` when the build names a container, and
     `ListeningStats` computes the Statistics screen in one pass (100,000 plays well under a
     second).
+  - `LastFM/`: Last.fm (#129). `LastFMClient` makes the signed calls through `HTTPTransport`,
+    `LastFMScrobbler` turns `PlayEvent`s into now playing and scrobbles by Last.fm's rules with
+    a saved outbox (`FileLastFMOutboxStore`, batches of 50), and `LastFMSessionStore` keeps the
+    session like the Plex sign-in (a 0600 file on the Mac, the Keychain on the iPhone).
   - `BSidesDemo`, a second library in the package: the made-up library as Plex JSON and a
     `DemoPlexLibrary` that serves it, with covers drawn by `DemoCover`, for tests, previews and
     screenshots (#3). `scripts/demo-library.py` writes the JSON; change the script, not the JSON.
@@ -139,8 +146,10 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   `com.silachev.bsides`, category `mac` (`MacDebugReport`, #95), since the agents' shell can't
   record the screen. The Mac's shortcuts are `MacCommand` in `BSidesKit`, one scheme with its
   tests (#96); the album grid under the Mac's shelf sizes itself with `ShelfGrid` (#104).
-  `App/B-Sides/Statistics/` holds the Statistics screen (#130), drawn with Swift Charts, and
-  `AppHistory`, which wires the recorder, the history and the sync. `-BSidesDemoHistory YES`
+  `App/B-Sides/Statistics/` holds the Statistics screen (#130), drawn with Swift Charts,
+  `AppHistory`, which wires the recorder, the history and the sync, and `AppLastFM` with its
+  Settings section (#129). `App/Config.xcconfig` is the target's base configuration; it includes
+  the gitignored `App/Secrets.xcconfig` that `scripts/secrets` writes from `.env`. `-BSidesDemoHistory YES`
   swaps in the made-up history (memory only), `-BSidesSection statistics` opens the screen, and
   `-BSidesRenderStatistics <folder>` renders it offscreen to PNGs with `ImageRenderer`, then quits.
   `App/B-Sides/Fonts/` holds the bundled faces with

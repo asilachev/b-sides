@@ -61,6 +61,7 @@ extension AppPlayback {
     func rate(_ item: String, stars: Double?) async {
         session.reporter?.rate(ratingKey: item, stars: stars)
         await details?.setStars(stars, for: item)
+        await onRate?(item, stars)
     }
 
     /// ⌥⌘→ and ⌥⌘←, as in the Mac's Music app (#96): ten seconds on or back in the track, as
