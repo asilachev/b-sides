@@ -4,7 +4,12 @@ import Foundation
 /// play it, else the server's transcoder.
 ///
 /// Sources: Plex's OpenAPI description and python-plexapi, summarised in the #9 research
-/// (`Part.key` as the stream path, the token in the query; the universal transcoder's parameters).
+/// (`Part.key` as the stream path; the universal transcoder's parameters).
+///
+/// The token goes in the `X-Plex-Token` header (`headers(server:)`), not the URL (#187): when a
+/// request fails, Apple's networking logs the URL in its own lines, which `PlexToken.redacting`
+/// can't reach. That holds for the transcoder's HLS too: AVFoundation sends the asset's header
+/// fields with every playlist and segment it asks for (docs/research.md → Token in a header).
 public enum PlexStream: Hashable, Sendable {
     /// The file as stored, from `Part.key`. Gapless, and the server does no work.
     case direct(URL)
@@ -47,8 +52,7 @@ public enum PlexStream: Hashable, Sendable {
     public struct Server: Hashable, Sendable {
         /// The connection's base URL, such as `https://192-0-2-1.abc.plex.direct:32400`.
         public let url: URL
-        /// The server's access token. It goes in the stream URL's query, since AVFoundation
-        /// can't add headers to a plain URL.
+        /// The server's access token, sent in the `X-Plex-Token` header (#187).
         public let token: PlexToken
         /// `X-Plex-Client-Identifier`: this install's id, which the transcoder requires.
         public let clientIdentifier: String
@@ -87,12 +91,21 @@ public enum PlexStream: Hashable, Sendable {
         }
     }
 
-    /// `<server><Part.key>?X-Plex-Token=<token>`.
+    /// What every request for a stream sends: the token, in a header (#187).
+    public static func headers(server: Server) -> StreamHeaders {
+        StreamHeaders(token: server.token)
+    }
+
+    /// `<server><Part.key>`, with no token: it goes in the header (#187).
     static func directURL(part: Part, server: Server) -> URL {
-        url(server: server, path: part.key, query: [("X-Plex-Token", server.token.value)])
+        url(server: server, path: part.key, query: [])
     }
 
     /// `<server>/music/:/transcode/universal/start.m3u8?…`, asking for HLS with AAC.
+    ///
+    /// No token in it either (#187): AVFoundation sends `AVURLAssetHTTPHeaderFieldsKey`'s headers
+    /// with the variant playlists and the segments too, as a local HLS stream showed on macOS 27
+    /// (docs/research.md → Token in a header).
     ///
     /// Not yet tried against a real server: the parameters follow the research, and #9's PR says
     /// so. The profile extra adds an HLS + AAC target, so a server that doesn't know B-Sides'
@@ -118,7 +131,6 @@ public enum PlexStream: Hashable, Sendable {
                 ("X-Plex-Client-Identifier", server.clientIdentifier),
                 ("X-Plex-Product", "B-Sides"),
                 ("X-Plex-Client-Profile-Extra", profile),
-                ("X-Plex-Token", server.token.value),
             ]
         )
     }
@@ -131,9 +143,9 @@ public enum PlexStream: Hashable, Sendable {
         let base = components.percentEncodedPath.hasSuffix("/")
             ? String(components.percentEncodedPath.dropLast()) : components.percentEncodedPath
         components.percentEncodedPath = base + (path.hasPrefix("/") ? path : "/" + path)
-        components.percentEncodedQuery = query
-            .map { "\(encode($0.0))=\(encode($0.1))" }
-            .joined(separator: "&")
+        components.percentEncodedQuery = query.isEmpty
+            ? nil
+            : query.map { "\(encode($0.0))=\(encode($0.1))" }.joined(separator: "&")
         guard let url = components.url else {
             preconditionFailure("An encoded path and query always make a URL")
         }

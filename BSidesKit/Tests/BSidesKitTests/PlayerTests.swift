@@ -55,18 +55,21 @@ struct PlayerTests {
         }
     }
 
-    /// Made-up tracks on a made-up server, with the token in every stream URL as Plex needs.
+    /// Made-up tracks on a made-up server, with the token in a header as Plex takes it (#187).
     struct FakeSource: TrackSource {
         var failing: Set<String> = []
 
         func track(for item: String) async throws -> PlayableTrack {
-            let url = URL(string: "https://192-0-2-1.demo.plex.direct:32400/library/parts/\(item)/file.flac?X-Plex-Token=\(PlayerTests.token)")!
+            let url = URL(string: "https://192-0-2-1.demo.plex.direct:32400/library/parts/\(item)/file.flac")!
             if failing.contains(item) {
-                throw URLError(.cannotConnectToHost, userInfo: [NSURLErrorFailingURLErrorKey: url])
+                // A URL from elsewhere could carry the token in its query, and an error show it.
+                let failing = URL(string: url.absoluteString + "?X-Plex-Token=\(PlayerTests.token)")!
+                throw URLError(.cannotConnectToHost, userInfo: [NSURLErrorFailingURLErrorKey: failing])
             }
             return PlayableTrack(
                 item: item, title: "Track \(item)", artist: "The Paper Lanterns",
-                album: "Night Ferry", duration: 200, streamURL: url
+                album: "Night Ferry", duration: 200, streamURL: url,
+                streamHeaders: StreamHeaders(token: PlexToken(PlayerTests.token))
             )
         }
     }
@@ -340,11 +343,16 @@ struct PlayerTests {
 
     // MARK: The token
 
-    @Test("The token goes in the stream URL the engine plays")
-    func tokenInStreamURL() async {
+    @Test("The token goes in the headers the engine sends, not in the stream URL")
+    func tokenInStreamHeaders() async throws {
         let player = makePlayer()
         await playAlbum(player)
-        #expect(engine.current?.url.query()?.contains("X-Plex-Token=\(Self.token)") == true)
+        let current = try #require(engine.current)
+        #expect(!current.url.absoluteString.contains(Self.token))
+        #expect(current.headers.fields["X-Plex-Token"] == Self.token)
+        #expect(!"\(current)".contains(Self.token))
+        let next = try #require(engine.next)
+        #expect(next.headers.fields["X-Plex-Token"] == Self.token)
     }
 
     @Test("A failing stream never puts the token in the error or the log")
@@ -354,7 +362,8 @@ struct PlayerTests {
         await playAlbum(player)
         let url = try #require(engine.current?.url)
         let id = try #require(engine.current?.id)
-        await player.handle(.failed(id, message: "Cannot open \(url.absoluteString)"))
+        // As a URL with the token in its query would show it: the redaction still holds.
+        await player.handle(.failed(id, message: "Cannot open \(url.absoluteString)?X-Plex-Token=\(Self.token)"))
         let error = try #require(player.error)
         #expect(player.status == .stopped)
         #expect(!error.description.contains(Self.token))
