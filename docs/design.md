@@ -12,7 +12,7 @@ Design).
 | 00 · Research | The design research and the principles |
 | 01 · Look & feel | Palette, type, the shelf's anatomy (at rest and swipe; sorted by colour), Liquid Glass rules, components |
 | 02 · iPhone | 01 Listen, 02 Shelf, 03 Shelf · landscape, 04 Album, 05 Now Playing, 06 Up Next, 07 Lyrics · dark, 08 Artist, 09 Search · browse |
-| 03 · Mac | Mac · Shelf: sidebar, the shelf with a hover tip, the album grid, the inspector as Now Playing; Mac · Shelf · Album pane: the inspector's Album pane and the sidebar's now-playing strip; Mac · Mini Player playing, with nothing playing, and on hover with Go to Current Song; Mac · Album card (#151): Space's card over the shelf; Mac · Album menu, download (#150): a record's menu with Download, and its states |
+| 03 · Mac | Mac · Shelf: sidebar, the shelf with a hover tip, the album grid, the inspector as Now Playing; Mac · Shelf · Album pane: the inspector's Album pane and the sidebar's now-playing strip; Mac · Mini Player playing, with nothing playing, and on hover with Go to Current Song; Mac · Album card (#151): Space's card over the shelf; Mac · Album menu, download (#150): a record's menu with Download, and its states; Mac · Shelf · inspector hidden (#152): the button that brings the inspector back |
 
 The frames aren't numbered `N.M · Title` yet, and some states aren't drawn: sign-in, offline,
 empty, loading and error states, settings and CarPlay (#4). Each changed frame's name cites its
@@ -316,6 +316,13 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   artist, and play or pause. A click on the cover or the title goes to the current song (⌘L). It
   replaces the toolbar's transport (#43), so the window always has one transport and never two
   (#70).
+- **The hidden inspector's button** (#152; frame `Mac · Shelf · inspector hidden (#152)`): the
+  owner: "once right panel is minimized we should have an option to bring it back." While the
+  inspector is hidden, a 28 pt circle of Liquid Glass with the `sidebar.trailing` symbol floats
+  at the top right of the main area, 6 pt down and on the 28 pt margin, above the sort chips and
+  the view switch and clear of the title. Its help reads "Show Inspector (⌥⌘I)"; a click shows
+  the inspector and the button goes. It floats over the content rather than sitting in a bar, so
+  there's still no toolbar, and it has no focus ring. The album card's scrim covers it.
 - **Hover:** the album under the pointer shows in a tip 18 pt right of and 14 pt below it, on the
   ink colour: the title in the display face, then artist, year and "RETURN TO PLAY" for the
   middle record (#151), "CLICK TO SELECT" for the others. A record covers its spine and the part of its
@@ -518,7 +525,8 @@ drawn in the design file yet (#136); the iPhone's comes later (#137).
 
 ## Liquid Glass
 
-iOS only for now; the Mac uses the system's own glass in its sidebar, and has no toolbar (#95).
+On iOS; the Mac uses the system's own glass in its sidebar, has no toolbar (#95), and one
+floating glass control of its own: the button that brings back the hidden inspector (#152).
 
 - Glass is for controls: the floating tab bar (Listen, Shelf, Offline) with a separate search
   circle, the mini player as an accessory above it, navigation buttons and segmented controls.

@@ -167,7 +167,9 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   record the screen. The Mac's shortcuts are `MacCommand` in `BSidesKit`, one scheme with its
   tests (#96); the album grid under the Mac's shelf sizes itself with `ShelfGrid` (#104).
   Space on the shelf opens `AlbumCard` over the main area (#151); `-BSidesAlbumCard YES` opens
-  it at launch and `-BSidesRenderAlbumCard <folder>` draws it offscreen into PNGs, then quits.
+  it at launch and `-BSidesRenderAlbumCard <folder>` draws it offscreen into PNGs, then quits;
+  `-BSidesRenderMainArea <folder>` draws the main area with the inspector hidden, with its
+  Show Inspector button (#152).
   `App/B-Sides/Statistics/` holds the Statistics screen (#130), drawn with Swift Charts,
   and `AppHistory`, which wires the recorder, the history and the sync; `App/B-Sides/LastFM/`
   holds `AppLastFM` with its Settings section (#129). `App/Config.xcconfig` is the target's

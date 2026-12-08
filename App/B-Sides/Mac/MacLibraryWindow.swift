@@ -58,6 +58,14 @@ struct MacLibraryWindow: View {
             .toolbar(removing: .sidebarToggle)
         } detail: {
             detail
+                // While the inspector is hidden, a floating button brings it back (#152); the
+                // album card's scrim covers it.
+                .overlay(alignment: .topTrailing) {
+                    if !showsInspector {
+                        ShowInspectorButton { withAnimation { showsInspector = true } }
+                            .transition(.opacity)
+                    }
+                }
                 // The middle album's card over the main area (#151), under the inspector.
                 .overlay { albumCard }
                 .inspector(isPresented: $showsInspector) {
@@ -168,6 +176,10 @@ struct MacLibraryWindow: View {
             if let playback {
                 await AlbumCardRender.renderIfAsked(model: model, library: library, playback: playback)
             }
+        }
+        .task {
+            // `-BSidesRenderMainArea <folder>` draws the main area with the inspector hidden (#152).
+            await MainAreaRender.renderIfAsked(model: model, library: library)
         }
         #endif
         .focusedSceneValue(
