@@ -10,12 +10,15 @@ Design).
 | Page | Holds |
 | --- | --- |
 | 00 · Research | The design research and the principles |
-| 01 · Look & feel | Palette, type, the shelf's anatomy (at rest, swipe, tap; sorted by colour), Liquid Glass rules, components |
+| 01 · Look & feel | Palette, type, the shelf's anatomy (at rest and swipe; sorted by colour), Liquid Glass rules, components |
 | 02 · iPhone | 01 Listen, 02 Shelf, 03 Shelf · landscape, 04 Album, 05 Now Playing, 06 Up Next, 07 Lyrics · dark, 08 Artist, 09 Search · browse |
-| 03 · Mac | Mac · Shelf: sidebar, the shelf with a hover tip, the inspector as Now Playing |
+| 03 · Mac | Mac · Shelf: sidebar, the shelf with a hover tip, the album grid, the inspector as Now Playing; Mac · Shelf · Album pane: the inspector's Album pane and the sidebar's now-playing strip; Mac · Mini Player playing, with nothing playing, and on hover with Go to Current Song |
 
 The frames aren't numbered `N.M · Title` yet, and some states aren't drawn: sign-in, offline,
-empty, loading and error states, settings, the Mac mini player and CarPlay (#4).
+empty, loading and error states, settings and CarPlay (#4). Each changed frame's name cites its
+issue, such as `Mac · Shelf (#104)`. Since #87 the frames match the app as built: the facing
+middle cover (#85), no floor shadow (#95), the grayscale look (#102, the file's `accent` variable
+is ink), and on the Mac what isn't built yet hidden rather than drawn.
 
 ## The shelf
 
@@ -35,8 +38,8 @@ The owner chose this geometry over three alternatives (Taste).
   landscape (200 pt) with letters under the spines where each initial starts, and the Mac (from
   232 pt, growing with the window, #95) with its A–Z bar.
 - **No shadow under the records** (#95): they stand on the background, with the accent dot under
-  the middle one. The frames' long elliptical floor shadow is gone; the owner found it looked bad
-  (Taste).
+  the middle one. The long elliptical floor shadow is gone, from the frames too (#87); the owner
+  found it looked bad (Taste).
 
 **Geometry,** with `h` the middle record's height and `k` the distance from the middle in records.
 `ShelfGeometry` in `BSidesKit` holds it, with a test for each rule at whole and in-between
@@ -131,9 +134,10 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   server and library at its foot, which open the settings); in the main area the kicker
   ("120 ALBUMS · A–Z BY ARTIST"), the "Shelf" title and the sort chips (white well, mono
   capitals, the chosen one filled in ink), the shelf, the A–Z rail and the album grid; the
-  inspector on the right. Two exceptions to the frame: the middle record keeps its whole facing
-  cover (#85), and everything is grayscale (Look, #102). Not built yet, so left out: the sidebar's
-  Artists, Genres & styles and Stations (#107), and the view switch beside the chips (#108).
+  inspector on the right. The frame draws the facing middle cover (#85) and the grayscale look
+  (Look, #102). Not built yet, so left out of the app and hidden in the frame (#87): the sidebar's
+  Artists, Genres & styles and Stations (#107), the view switch beside the chips (#108), and
+  playlists, which show "No playlists yet".
 - **No toolbar** (#95): the content runs under a transparent title bar that holds only the
   window's buttons; there's no title, no sidebar button and no bar. The owner asked "Do we need a
   top navbar?": everything it held has a better place. The search field sits at the top of the
@@ -171,10 +175,11 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   - **Album** shows the album in the middle of the shelf, and always when nothing is loaded: its
     cover, title, artist, year, genre, label, a Play button and its tracks; a click on a track
     plays the album from it, and the playing track shows a speaker.
-  - Not built yet, though the frame draws them: shuffle and repeat (#77), the format badge and
+  - Not built yet, and hidden in the frame (#87): shuffle and repeat (#77), the format badge and
     the rating (#78), and the Lyrics and About
     tabs (#80); Up Next shows without tabs until there's a second one, and can't be dragged to
-    reorder yet (#81). The frame doesn't draw the Album pane or the switch (#82).
+    reorder yet (#81). The frame `Mac · Shelf · Album pane (#82)` draws the Album pane, and both
+    frames the switch.
 - **The seekprint** (frame → Inspector Seekprint, #79) is the scrubber drawn from the track's
   loudness, refined in #97: fine bars 2 pt wide and 1.5 pt apart with round ends, as many as fit
   (86 in the inspector), 30 pt high and mirrored about the row's middle, so the track reads as one
@@ -297,7 +302,7 @@ iOS only for now; the Mac uses the system's own glass in its sidebar, and has no
 ## Look
 
 - **Grayscale** (#102): the interface has no colour of its own; colour comes only from the
-  covers. What the design draws in its Dummy blue `#1F45C2` is ink `#0E0F12` (the dot under the
+  covers. What the design once drew in its Dummy blue `#1F45C2` is ink `#0E0F12` (the dot under the
   middle record, the A–Z bar's letter, the middle album's card, the playing track), the app's
   accent colour is grey, and Now Playing's wash is a neutral grey. The seekprint plays in dark
   grey `#3B3F47` over light grey `#D9DCE1`. The artist line under the shelf and in the album
