@@ -229,7 +229,8 @@ public struct SmartRule: Identifiable, Hashable, Codable, Sendable {
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
-        field = try values.decode(SmartField.self, forKey: .field)
+        let field = try values.decode(SmartField.self, forKey: .field)
+        self.field = field
         let op = try? values.decodeIfPresent(SmartOperator.self, forKey: .op)
         self.op = op.flatMap { field.operators.contains($0) ? $0 : nil } ?? field.operators[0]
         text = try values.decodeIfPresent(String.self, forKey: .text) ?? ""

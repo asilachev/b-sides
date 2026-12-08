@@ -128,6 +128,21 @@ public actor LibraryStore {
         return file.tracks
     }
 
+    /// Every album's cached tracks, by album rating key, for the rules on tracks of smart
+    /// playlists (#127). Reads each `tracks/<album>.json` not read yet; tracks cached before their
+    /// album last changed count too, since play counts and ratings change the album.
+    public func allCachedTracks() -> [String: [Track]] {
+        if let directory,
+            let names = try? FileManager.default.contentsOfDirectory(atPath: directory.appending(path: "tracks").path)
+        {
+            for name in names where name.hasSuffix(".json") && name.split(separator: ".").count == 2 {
+                let id = String(name.dropLast(5)).removingPercentEncoding ?? String(name.dropLast(5))
+                _ = trackFile(album: id)
+            }
+        }
+        return tracksByAlbum.filter { snapshot.albums[$0.key] != nil }.mapValues(\.tracks)
+    }
+
     // MARK: Changing (LibrarySync)
 
     func upsert(artists: [Artist]) {
