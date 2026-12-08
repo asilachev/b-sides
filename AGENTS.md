@@ -109,7 +109,8 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   system's web authentication sheet while the PIN is polled. `iOS-Info.plist` and
   `Mac-Info.plist` hold the keys build settings can't: background audio, and local networking
   for plain http to a LAN server, local addresses only (#48). Debug builds take
-  `-BSidesLaunch demo|signIn` and `-BSidesSettings YES` for screenshots. `App/B-Sides/Fonts/` holds the bundled faces with
+  `-BSidesLaunch demo|signIn` and `-BSidesSettings YES` for screenshots, and
+  `-BSidesGoToPlaying <seconds>` presses ⌘L (Go to Current Song, #86) that long after launch. `App/B-Sides/Fonts/` holds the bundled faces with
   their licences and sources; `AppFonts` registers them at launch and `Typeface` uses them (#51).
 - `docs/`: design, plan, decisions and research.
 

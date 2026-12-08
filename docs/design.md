@@ -148,6 +148,13 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 - **Scrolling:** a trackpad drags the shelf while the fingers move and flings it when they lift
   (the system's momentum is left out, so it lands on a whole record); a mouse wheel rolls a
   record a notch.
+- **Go to Current Song** (#86): ⌘L in the Controls menu, as in the Mac's Music app, a click on
+  Now Playing's cover or title, and a click on the mini player's cover or title roll the shelf
+  back to the album that plays, with the A–Z bar's roll (`ShelfJump`), in whatever sort the shelf
+  is in, and leave it in the middle, selected (`ShelfPlaying`). It shows the shelf first if the
+  sidebar was elsewhere, and from the mini player the library window comes to the front. With
+  nothing playing, or an album that isn't on the shelf, the menu item is disabled and the cover
+  and title aren't buttons.
 - **Menus:** Controls holds Play/Pause (Space), Next (⌘→), Previous (⌘←), Volume Up (⌘↑) and
   Volume Down (⌘↓), as in the Mac's Music app, which stand aside while the search field is typed
   in. The volume is the player's own, in steps of a tenth, kept between launches (#70); the settings are in the Settings window (⌘,); the mini

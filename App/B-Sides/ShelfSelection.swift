@@ -13,4 +13,16 @@ final class ShelfSelection {
     var search = ""
     /// Whether the album shows under the shelf too; not while the inspector shows it.
     var showsCaption = true
+    /// An album to roll to, such as the one that plays ("Go to Current Song", #86). The shelf
+    /// rolls there and clears it, so a shelf that appears later still takes it.
+    var rollTo: RollTo?
+
+    struct RollTo: Equatable {
+        /// The album's rating key.
+        var albumID: String
+        /// Where the window found it in the shelf's order (`ShelfPlaying`).
+        var index: Int
+        /// Tells two requests for the same album apart, so the second rolls too.
+        var serial: Int
+    }
 }
