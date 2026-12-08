@@ -36,6 +36,8 @@ final class AppPlayback {
     private var followed: ObjectIdentifier?
     private var autoplayed = false
     private var following: Task<Void, Never>?
+    /// Hears every rating the user gives, such as Last.fm's loves (#129).
+    var onRate: ((_ item: String, _ stars: Double?) async -> Void)?
 
     init() {
         session = PlaybackSession(

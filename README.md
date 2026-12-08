@@ -24,14 +24,36 @@ Demo" opens a made-up library with no account.
 
 ## Privacy
 
-B-Sides talks only to your Plex servers, to plex.tv for sign-in, and to your own private iCloud
-database. It has no analytics, no accounts of its own and no backend. Your plex.tv sign-in stays on the device: in the Keychain on
+B-Sides talks only to your Plex servers, to plex.tv for sign-in, to your own private iCloud
+database, and to Last.fm if you connect it in Settings. It has no analytics, no accounts of its
+own and no backend. Your plex.tv sign-in stays on the device: in the Keychain on
 the iPhone, and on the Mac in a file only your user can read, inside the app's sandbox container
 and left out of backups (#103).
 
 Your listening history (what you played, when and for how long) stays on the device and, when
 you're signed in to iCloud, syncs between your devices through your private iCloud database. Only
 your iCloud account can read it; nobody else, the developer included, ever sees it (#130).
+
+Last.fm is off until you connect an account in Settings. Then B-Sides sends Last.fm what you play
+(artist, track, album, length and when it started) and, if you turn it on, loves the tracks you
+rate five stars. Disconnecting removes the session from the device (#129).
+
+## Last.fm
+
+A build offers Last.fm only when it has an API account's key and secret; CI's builds don't. To
+build with it:
+
+1. Create an API account at https://www.last.fm/api/account/create (any callback URL; the app
+   passes its own, `bsides://lastfm`).
+2. Put the two values in `.env`, which is gitignored:
+   ```sh
+   LASTFM_API_KEY=…
+   LASTFM_API_SECRET=…
+   ```
+3. Run `scripts/secrets`, which writes the gitignored `App/Secrets.xcconfig`, then build.
+
+The key and secret end up in the app's Info.plist, as with any desktop Last.fm client: they stay
+out of the repo, not out of the app.
 
 ## iCloud
 
