@@ -32,6 +32,9 @@ struct NowPlayingInspector: View {
                         InspectorCover(album: album, covers: covers, size: coverSize)
                             .shadow(color: .black.opacity(0.18), radius: 14, y: 8)
                     }
+                    // Now Playing's menu: back to the album, and the playing album's download
+                    // (#150).
+                    .contextMenu { albumMenu }
                     if let item = player.track?.item {
                         TrackDetailsRow(playback: playback, item: item)
                     }
@@ -71,6 +74,18 @@ struct NowPlayingInspector: View {
         return library.album(id: track.albumID, title: track.album, artist: track.artist).map(ShelfAlbum.init)
     }
 
+    /// The menu on Now Playing's cover and title: Go to Album (⌘L) and the album's download.
+    @ViewBuilder
+    private var albumMenu: some View {
+        if let album {
+            if let goToPlaying {
+                Button("Go to Album", systemImage: "arrow.uturn.backward") { goToPlaying.request() }
+                Divider()
+            }
+            AlbumDownloadMenuItem(album: album)
+        }
+    }
+
     /// A click on the cover or the title rolls the shelf back to the album that plays and
     /// selects it ("Go to Current Song", ⌘L, #86); nothing to click when it isn't on the shelf.
     @ViewBuilder
@@ -100,6 +115,7 @@ struct NowPlayingInspector: View {
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             }
+            .contextMenu { albumMenu }
             Group {
                 if let track = player.track {
                     Text([track.artist, track.album].filter { !$0.isEmpty }.joined(separator: " · "))

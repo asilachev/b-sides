@@ -87,6 +87,9 @@ struct ShelfAlbumGrid: View {
             .onTapGesture(count: 2) { play?(album) }
             .onTapGesture { select(index) }
             .accessibilityHint("Selects the album on the shelf; a double click plays it")
+            // Play and the album's download (#150).
+            .contextMenu { AlbumContextMenu(album: album, play: play) }
+            .accessibilityIdentifier("shelf.gridCard")
     }
 }
 

@@ -319,6 +319,7 @@ struct ShelfScreen: View {
                     play: { id in
                         if let album = albums.first(where: { $0.id == id }) { onPlay?(album) }
                     },
+                    album: { id in albums.first { $0.id == id } },
                     sort: listSort)
                     .padding(.top, 14)
             }
@@ -503,6 +504,13 @@ struct ShelfScreen: View {
                 scrolled(event, pointsPerRecord: pointsPerRecord)
             }
         }
+        // A right-click on a record offers Play and its download (#150): the record under the
+        // pointer, or the middle one when the menu opens from the keyboard.
+        .contextMenu {
+            if let album = menuAlbum(geometry: geometry, width: width, height: height) {
+                AlbumContextMenu(album: album, play: onPlay)
+            }
+        }
         .focusable()
         .focused($isFocused)
         .focusEffectDisabled()
@@ -572,6 +580,16 @@ struct ShelfScreen: View {
                 .alignmentGuide(.top) { _ in -(pointer.y + 14) }
                 .allowsHitTesting(false)
         }
+    }
+
+    /// The album a context menu on the shelf is for: the record under the pointer, else the
+    /// middle one.
+    private func menuAlbum(geometry: ShelfGeometry, width: Double, height: Double) -> ShelfAlbum? {
+        guard !albums.isEmpty else { return nil }
+        if let pointer, let hit = record(at: pointer, geometry: geometry, width: width, height: height) {
+            return albums[hit]
+        }
+        return albums[ShelfScroll.index(of: scroll.position(at: .now), count: albums.count)]
     }
 
     /// The record under `point`, in the shelf's own coordinates.

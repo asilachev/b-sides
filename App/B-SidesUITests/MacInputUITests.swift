@@ -196,6 +196,43 @@ final class MacInputUITests: XCTestCase {
         try waitFor(app, toShow: playing)
     }
 
+    // MARK: Downloads
+
+    /// A right-click on a record offers Download, then Remove Download once it's on disk (#150).
+    @MainActor
+    func testTheShelfsMenuDownloadsAnAlbum() throws {
+        let app = try launch()
+        let shelf = self.shelf(app)
+        let record = shelf.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        record.rightClick()
+        let download = app.menuItems["Download"].firstMatch
+        XCTAssertTrue(download.waitForExistence(timeout: timeout), "No Download in the record's menu")
+        XCTAssertTrue(download.isEnabled, "Download is disabled in the demo")
+        download.click()
+        // Once started, the menu offers to cancel it, then to remove it when it's on disk.
+        XCTAssertTrue(
+            wait {
+                record.rightClick()
+                let started = ["Remove Download", "Cancel Download"].contains {
+                    app.menuItems[$0].firstMatch.waitForExistence(timeout: 1)
+                }
+                app.typeKey(.escape, modifierFlags: [])
+                return started
+            }, "The record's menu never offered to cancel or remove the download")
+    }
+
+    /// The cards in the grid under the shelf have the same menu (#150).
+    @MainActor
+    func testAGridCardsMenuOffersDownload() throws {
+        let app = try launch()
+        let card = app.descendants(matching: .any)["shelf.gridCard"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: timeout), "No card in the grid under the shelf")
+        card.rightClick()
+        XCTAssertTrue(app.menuItems["Download"].firstMatch.waitForExistence(timeout: timeout), "No Download in the card's menu")
+        XCTAssertTrue(app.menuItems["Play"].firstMatch.exists, "No Play in the card's menu")
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
     // MARK: Search
 
     @MainActor
