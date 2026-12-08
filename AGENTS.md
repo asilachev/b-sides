@@ -73,6 +73,12 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   volume in its own defaults suite (the service and the suite are shared by every isolated run),
   and never sees the owner's. New
   settings go through `StorageLocation.defaults`, never `UserDefaults.standard` (#91).
+- **Where the folder may live (#105):** an unsigned build (`CODE_SIGNING_ALLOWED=NO`, as
+  `check` builds it) has no sandbox, so any folder of yours works: use your scratchpad. A signed
+  Mac build is sandboxed and may only write inside its container: use
+  `~/Library/Containers/com.silachev.bsides/Data/tmp/<your folder>`, and remove that folder after
+  the run. A debug run that can't write its folder stops at launch, saying so on stderr and in
+  the log, instead of running without storage.
 - **Add `-BSidesLaunch demo`** unless the owner asked you to sign in, and
   `-ApplePersistenceIgnoreState YES` on the Mac.
 - **Quit only what you started,** by its pid. Never `pkill B-Sides`: the owner may have it open.

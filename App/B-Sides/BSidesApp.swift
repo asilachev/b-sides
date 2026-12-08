@@ -1,5 +1,6 @@
 import BSidesKit
 import SwiftUI
+import os
 
 /// B-Sides: one multiplatform app for the iPhone and the Mac (docs/decisions.md → Native SwiftUI).
 ///
@@ -34,7 +35,15 @@ struct BSidesApp: App {
         #if DEBUG
             guard let path = UserDefaults.standard.string(forKey: "BSidesIsolatedData"), !path.isEmpty
             else { return }
-            StorageLocation.isolatedRoot = URL(filePath: path, directoryHint: .isDirectory)
+            let root = URL(filePath: path, directoryHint: .isDirectory)
+            StorageLocation.isolatedRoot = root
+            // A folder the run can't write (outside the Mac sandbox's container) would otherwise
+            // keep nothing, silently; stop the run instead, saying why (#105).
+            if let problem = StorageLocation.problem(isolatedRoot: root) {
+                Logger(subsystem: "com.silachev.bsides", category: "storage").fault("\(problem, privacy: .public)")
+                FileHandle.standardError.write(Data((problem + "\n").utf8))
+                assertionFailure(problem)
+            }
         #endif
     }
 
