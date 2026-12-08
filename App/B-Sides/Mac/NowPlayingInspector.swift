@@ -238,7 +238,10 @@ private struct UpNextList: View {
                 for: display.items, learningAlbum: player.track?.albumID, from: model.library)
             lookedUp = Set(display.items)
             #if DEBUG
-                // What Up Next lists, for checking a run without a screenshot.
+                // What Up Next lists, for checking a run without a screenshot. Only an isolated
+                // run, which never holds the owner's library, logs titles (AGENTS.md → Running the
+                // app, #74).
+                guard StorageLocation.isIsolated else { return }
                 let titles = display.items.map { infos[$0]?.title ?? "?" }.joined(separator: ", ")
                 Logger(subsystem: "com.silachev.bsides", category: "mac").notice(
                     "Up Next: \(display.upNext.count) queued, \(display.rest.count) from \(sourceTitle(display), privacy: .public): \(titles, privacy: .public)")
