@@ -29,8 +29,8 @@ final class AppPlayback {
     /// Where the seekprint's levels come from: the demo's made-up ones, or the chosen server's
     /// loudness analysis, kept in Caches (#79). `nil` before a library opens.
     private(set) var levels: (any TrackLevelsSource)?
-    /// The playing track's format and rating, from its own metadata (#78). `nil` before a
-    /// library opens.
+    /// The playing track's format and rating, from its own metadata (#78), and its lyrics and
+    /// its album's and artist's summaries (#80). `nil` before a library opens.
     private(set) var details: TrackDetailsStore?
     /// The library the session plays from, so a refresh that keeps it changes nothing.
     private var followed: ObjectIdentifier?
@@ -106,7 +106,10 @@ final class AppPlayback {
         let levels: any TrackLevelsSource
         let details: TrackDetailsStore
         if isDemo, let demo = model.library as? DemoPlexLibrary {
-            details = TrackDetailsStore { try await demo.track(ratingKey: $0) }
+            details = TrackDetailsStore(
+                fetch: { try await demo.track(ratingKey: $0) },
+                lyrics: { try await demo.lyrics(stream: $0) },
+                summary: { try await demo.summary(ratingKey: $0) })
             identity = ObjectIdentifier(DemoPlexLibrary.self)
             let folder = (try? DemoTrackSource.defaultFolder()) ?? FileManager.default.temporaryDirectory
             library = .demo(DemoTrackSource(library: demo, catalog: catalog, folder: folder))
@@ -114,7 +117,10 @@ final class AppPlayback {
         } else if let server = model.library as? PlexServerLibrary {
             identity = ObjectIdentifier(server.connection)
             let connection = server.connection
-            details = TrackDetailsStore { try await PlexServerLibrary(connection: connection).track(ratingKey: $0) }
+            details = TrackDetailsStore(
+                fetch: { try await PlexServerLibrary(connection: connection).track(ratingKey: $0) },
+                lyrics: { try await PlexServerLibrary(connection: connection).lyrics(stream: $0) },
+                summary: { try await PlexServerLibrary(connection: connection).summary(ratingKey: $0) })
             library = .server(
                 server.connection, PlexTrackSource(connection: server.connection, catalog: catalog))
             levels = PlexTrackLevels(
