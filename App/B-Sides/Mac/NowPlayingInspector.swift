@@ -24,22 +24,30 @@ struct NowPlayingInspector: View {
     private var player: Player { playback.player }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                goToAlbum {
-                    InspectorCover(album: album, covers: covers, size: coverSize)
-                        .shadow(color: .black.opacity(0.18), radius: 14, y: 8)
+        ScrollViewReader { scroller in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    goToAlbum {
+                        InspectorCover(album: album, covers: covers, size: coverSize)
+                            .shadow(color: .black.opacity(0.18), radius: 14, y: 8)
+                    }
+                    titleBlock
+                    PlaybackScrubber(playback: playback)
+                        .padding(.top, 4)
+                    transport
+                    VolumeSlider(playback: playback)
+                    UpNextList(model: model, playback: playback, library: library, covers: covers)
+                        .padding(.top, 12)
                 }
-                titleBlock
-                PlaybackScrubber(playback: playback)
-                    .padding(.top, 4)
-                transport
-                VolumeSlider(playback: playback)
-                UpNextList(model: model, playback: playback, library: library, covers: covers)
-                    .padding(.top, 12)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 20)
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 20)
+            // The album's current track comes into view when it changes, scrolling no more than
+            // it must, so the cover stays up while the album's first tracks play (#98).
+            .onChange(of: QueueDisplay(player.queue).current?.id) { _, id in
+                guard let id else { return }
+                withAnimation(.easeInOut(duration: 0.3)) { scroller.scrollTo(id) }
+            }
         }
     }
 
@@ -153,8 +161,9 @@ private struct VolumeSlider: View {
 }
 
 /// Up Next (frame → Inspector Queue; docs/design.md → The queue): "YOUR QUEUE" with what the
-/// user queued and a Clear button, then "NEXT FROM" with the rest of the album, in the order
-/// they play (`QueueDisplay` in BSidesKit). A click plays a track; its menu also removes it.
+/// user queued and a Clear button, then "FROM" with the whole album, every track in order, the
+/// played ones dimmed and the current one marked (#98; `QueueDisplay` in BSidesKit). A click
+/// plays any track; the menu of one still to come also removes it.
 private struct UpNextList: View {
     let model: ConnectModel
     let playback: AppPlayback
@@ -171,9 +180,9 @@ private struct UpNextList: View {
     var body: some View {
         let display = QueueDisplay(player.queue)
         VStack(alignment: .leading, spacing: 2) {
-            if display.isEmpty {
+            if display.upNext.isEmpty && display.album.isEmpty {
                 header("Up Next")
-                Text(playback.hasTrack ? "Nothing plays after this track." : "Play an album from the shelf.")
+                Text("Play an album from the shelf.")
                     .font(.callout)
                     .foregroundStyle(Palette.ink2)
                     .padding(.vertical, 6)
@@ -197,13 +206,16 @@ private struct UpNextList: View {
                     }
                 }
             }
-            if !display.rest.isEmpty {
-                header("Next From · \(sourceTitle(display))")
+            if !display.album.isEmpty {
+                // The whole album, every track in order (#98): the played ones dimmed, the
+                // current one marked, any of them a click away.
+                header("From · \(sourceTitle(display))")
                     .padding(.top, display.upNext.isEmpty ? 0 : 8)
-                ForEach(display.rest) { row in
+                ForEach(display.album) { row in
                     rowButton(row) {
                         SourceRow(row: row, info: infos[row.item], isPending: !lookedUp.contains(row.item))
                     }
+                    .id(row.id)
                 }
             }
         }
@@ -219,7 +231,7 @@ private struct UpNextList: View {
                 guard StorageLocation.isIsolated else { return }
                 let titles = display.items.map { infos[$0]?.title ?? "?" }.joined(separator: ", ")
                 Logger(subsystem: "com.silachev.bsides", category: "mac").notice(
-                    "Up Next: \(display.upNext.count) queued, \(display.rest.count) from \(sourceTitle(display), privacy: .public): \(titles, privacy: .public)")
+                    "Up Next: \(display.upNext.count) queued, \(display.album.count) from \(sourceTitle(display), privacy: .public) (\(display.album.filter { $0.state == .played }.count) played, current \(display.current?.position.map(String.init) ?? "none", privacy: .public)): \(titles, privacy: .public)")
             #endif
         }
     }
@@ -239,9 +251,9 @@ private struct UpNextList: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    /// "DUMMY": the album the rest of the source comes from.
+    /// "DUMMY": the album the source comes from.
     private func sourceTitle(_ display: QueueDisplay) -> String {
-        display.rest.first.flatMap { infos[$0.item]?.album } ?? player.track?.album ?? "the Album"
+        display.album.first.flatMap { infos[$0.item]?.album } ?? player.track?.album ?? "the Album"
     }
 
     private func album(of info: TrackInfo?) -> ShelfAlbum? {
@@ -260,7 +272,10 @@ private struct UpNextList: View {
         .accessibilityLabel("Play \(title)")
         .contextMenu {
             Button("Play") { Task { await player.editQueue { $0.jump(to: row.id) } } }
-            Button("Remove from Queue") { Task { await player.editQueue { $0.remove(row.id) } } }
+            // The current track and what already played stay (`PlayQueue.remove`).
+            if row.state == .upcoming {
+                Button("Remove from Queue") { Task { await player.editQueue { $0.remove(row.id) } } }
+            }
         }
     }
 }
@@ -283,26 +298,41 @@ private struct QueuedRow: View {
     }
 }
 
-/// A track from the rest of the album: its number in a well, title and length (frame → Ins
-/// Queue Row with Ins Queue Num).
+/// A track of the album: its number in a well, title and length (frame → Ins Queue Row with Ins
+/// Queue Num); dimmed once played, and a speaker in the accent for the current one (#98).
 private struct SourceRow: View {
     let row: QueueDisplay.Row
     let info: TrackInfo?
     let isPending: Bool
 
     var body: some View {
+        let isCurrent = row.state == .current
         HStack(spacing: 10) {
-            Text(row.number(trackNumber: info?.trackNumber))
-                .font(Typeface.mono(10, weight: .medium))
-                .foregroundStyle(Palette.ink2)
-                .frame(width: 34, height: 34)
-                .background(Palette.panel, in: .rect(cornerRadius: 4))
+            ZStack {
+                if isCurrent {
+                    // The current track: a speaker in the accent, as the Album pane marks it.
+                    Image(systemName: "speaker.wave.2.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Palette.accent)
+                } else {
+                    Text(row.number(trackNumber: info?.trackNumber))
+                        .font(Typeface.mono(10, weight: .medium))
+                        .foregroundStyle(Palette.ink2)
+                }
+            }
+            .frame(width: 34, height: 34)
+            .background(isCurrent ? Palette.accent.opacity(0.12) : Palette.panel, in: .rect(cornerRadius: 4))
             QueueRowText(
                 title: info?.title, isPending: isPending,
-                subtitle: info?.duration.map(PlaybackTimes.format) ?? "")
+                subtitle: info?.duration.map(PlaybackTimes.format) ?? "",
+                isCurrent: isCurrent)
         }
         .padding(.vertical, 5)
+        // Played tracks stay, dimmed (#98).
+        .opacity(row.state == .played ? 0.45 : 1)
         .contentShape(.rect)
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .accessibilityValue(row.state == .played ? "Played" : isCurrent ? "Now playing" : "")
     }
 }
 
@@ -311,12 +341,14 @@ private struct QueueRowText: View {
     /// Whether the title is still being looked up.
     let isPending: Bool
     let subtitle: String
+    /// The album's current track, its title in the accent (#98).
+    var isCurrent = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(title ?? (isPending ? "Loading…" : "Unknown Track"))
-                .font(.system(size: 13))
-                .foregroundStyle(title == nil ? Palette.ink3 : Palette.ink)
+                .font(.system(size: 13, weight: isCurrent ? .semibold : .regular))
+                .foregroundStyle(title == nil ? Palette.ink3 : isCurrent ? Palette.accent : Palette.ink)
             Text(subtitle)
                 .font(.system(size: 11.5))
                 .foregroundStyle(Palette.ink2)

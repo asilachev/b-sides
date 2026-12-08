@@ -131,9 +131,12 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   - **Now Playing** shows while something is loaded, on the frame's wash (the accent washed out,
     fading to white halfway down): the playing album's cover, the title, artist · album, the
     seekprint (#79) with elapsed and "−remaining", previous, play or pause in a black circle and
-    next, the volume, and Up Next: "YOUR QUEUE · n" with Clear, then "NEXT FROM
-    · album" with the rest of the source and the tracks' numbers (`QueueDisplay`). A click on a
-    row plays it; its menu removes it. Playing something new brings Now Playing up; otherwise the
+    next, the volume, and Up Next: "YOUR QUEUE · n" with Clear, then "FROM · album" with the
+    whole album, every track in its order with its number (#98, `QueueDisplay`): the played ones
+    at 45% opacity, the current one with a speaker in the accent instead of its number and its
+    title in the accent, the rest as before. While a queued track plays, none is marked. A click
+    on any row plays it, a played one too; the menu of a track still to come removes it. When the
+    current track changes, the list scrolls just enough to show it. Playing something new brings Now Playing up; otherwise the
     user's choice holds, and rolling the shelf doesn't take it away.
   - **Album** shows the album in the middle of the shelf, and always when nothing is loaded: its
     cover, title, artist, year, genre, label, a Play button and its tracks; a click on a track
@@ -207,7 +210,8 @@ What plays next, in two tiers (`PlayQueue` in `BSidesKit`, #10); the Up Next scr
 - **Back** restarts the track when it's more than 3 seconds in. Otherwise it steps through the
   source; from a queued track it returns to the source track that played before it (#9).
 - **Tapping a track** in up next plays it and drops the queued tracks before it; tapping one in the
-  source jumps there, and up next still plays after it.
+  source jumps there, and up next still plays after it. The source shows whole, played tracks
+  included and dimmed, so any of them can be played again (#98).
 - Both tiers can be reordered and edited; the current track and what already played can't. The
   queue, and how far into the track playback is, survive a relaunch.
 - **Playing** (#9): `Player` in `BSidesKit` drives the queue through an `AudioEngine`
@@ -263,3 +267,6 @@ The owner's visual feedback, so later screens don't repeat a mistake.
 - 2026-12-08: "Track wave pattern shall be more elegant and less repetative." The seekprint's
   bars became fine and smoothed into an envelope, and the demo's levels shaped like songs that
   never repeat (#97).
+- 2026-12-08: "don't like how songs got hidden. Shall display full album." Now Playing lists the
+  whole album, the played tracks dimmed and the current one marked, instead of only what's left
+  (#98).

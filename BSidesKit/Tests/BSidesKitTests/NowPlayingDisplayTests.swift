@@ -57,7 +57,54 @@ struct NowPlayingDisplayTests {
         let display = QueueDisplay(queue)
         #expect(display.upNext.map(\.item) == ["q1", "q2"])
         #expect(display.rest.map(\.item) == ["s3", "s4"])
-        #expect(display.items == ["q1", "q2", "s3", "s4"])
+        #expect(display.items == ["q1", "q2", "s1", "s2", "s3", "s4"])
+    }
+
+    @Test("The album lists every track in order, played ones included, the current one marked")
+    func queueDisplayWholeAlbum() {
+        var queue = PlayQueue<String>()
+        queue.play(["s1", "s2", "s3", "s4"], startingAt: 2)
+        queue.addToQueue(["q1"])
+        let display = QueueDisplay(queue)
+        #expect(display.album.map(\.item) == ["s1", "s2", "s3", "s4"])
+        #expect(display.album.map(\.position) == [1, 2, 3, 4])
+        #expect(display.album.map(\.state) == [.played, .played, .current, .upcoming])
+        #expect(display.current?.item == "s3")
+        // What the user queued still shows above, apart from the album.
+        #expect(display.upNext.map(\.item) == ["q1"])
+        #expect(display.upNext.allSatisfy { $0.state == .upcoming })
+    }
+
+    @Test("Any track of the album plays from the list, played ones too")
+    func queueDisplayRowsJump() throws {
+        var queue = PlayQueue<String>()
+        queue.play(["s1", "s2", "s3"], startingAt: 2)
+        let played = try #require(QueueDisplay(queue).album.first)
+        queue.jump(to: played.id)
+        let display = QueueDisplay(queue)
+        #expect(queue.current?.item == "s1")
+        #expect(display.album.map(\.state) == [.current, .upcoming, .upcoming])
+    }
+
+    @Test("While a queued track plays, the album marks none current and keeps its order")
+    func queueDisplayAlbumDuringUpNext() {
+        var queue = PlayQueue<String>()
+        queue.play(["s1", "s2", "s3"])
+        queue.addToQueue(["q1"])
+        queue.advance()
+        let display = QueueDisplay(queue)
+        #expect(display.album.map(\.state) == [.played, .upcoming, .upcoming])
+        #expect(display.current == nil)
+    }
+
+    @Test("After the last track the whole album shows as played")
+    func queueDisplayAfterTheEnd() {
+        var queue = PlayQueue<String>()
+        queue.play(["s1", "s2"], startingAt: 1)
+        queue.advance()
+        let display = QueueDisplay(queue)
+        #expect(display.album.map(\.state) == [.played, .played])
+        #expect(display.isEmpty)
     }
 
     @Test("Source rows number by the track's place on the album, up next rows by nothing")
