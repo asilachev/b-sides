@@ -99,6 +99,9 @@ struct SignInView: View {
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .disabled(isWaiting)
+                // The prominent button answers Return, as the Mac's default button does (HIG →
+                // Buttons, #201).
+                .keyboardShortcut(.defaultAction)
 
                 Button("Try the Demo") {
                     Task { await model.tryDemo() }
@@ -347,6 +350,8 @@ struct ProblemView: View {
         } actions: {
             Button(problem.recovery.title) { Task { await model.recover() } }
                 .buttonStyle(.borderedProminent)
+                // Return tries the one recovery, as a default button (HIG → Buttons, #201).
+                .keyboardShortcut(.defaultAction)
             if problem.recovery != .signIn {
                 Button("Sign Out") { Task { await model.signOut() } }
             }

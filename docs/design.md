@@ -139,6 +139,16 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   (Look, #102). The frame's Artists, Genres & styles and Stations rows are built (#107) but still
   hidden in the frame, which has no frames for their views yet; so are its playlist rows, now
   built (#127), while the frame shows "No playlists yet".
+- **The window's smallest** (`MacWindowSize`, #201; Apple's HIG → Windows): 960 × 680 pt. At
+  the 900 × 600 it had before, the sort chips were squeezed into a blank pill and the album grid
+  had no room for a card. The chips and the view switch keep their width; when the main area
+  can't hold them beside the title with 120 pt to spare, they go under it (`headerStacks`), and
+  the grid still shows a row. A floor the split view can't meet beside the inspector on a 1,024
+  pt screen sent AppKit's layout into a loop that aborted the app, so the floor is the window's
+  own, not the main area's.
+  A second window (File → New Window, or the Dock bringing a closed one back) opens on the same
+  library: the app restores its session once per launch, where each window used to start it
+  again and leave the demo (#201).
 - **The views** (frame `Mac · Shelf` → Mac Views, #108; `ShelfViewMode`, `AlbumGridLayout`,
   `AlbumGridSection` and `AlbumListSort` in `BSidesKit`): the view switch sits right of the sort
   chips, styled like them: a white well with a hairline, an icon per view (the shelf, a grid, a
@@ -342,7 +352,8 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 - **The album card** (#151; frame `Mac · Album card (#151)`): Space on the focused shelf or grid
   opens the middle album's card over the main area, as Space opens Quick Look in Finder. A white
   card with an 18 pt corner and a soft shadow on a light scrim, as large as the area allows up to
-  820 × 520 pt: the cover as tall as the card's inside on the left; on the right a mono kicker
+  520 pt tall (`AlbumCardSize`), and in a narrow main area smaller, down to a 100 pt cover and a
+  200 pt column, so it and its close button stay inside the area (#201): the cover as tall as the card's inside on the left; on the right a mono kicker
   ("ALBUM · 2 DISCS · 14 TRACKS · 1 HR 12 MIN"), the title in the display face at 36 pt, the
   artist in grey mono capitals, then year, genre, label and format ("1980 · ELECTRONIC ·
   TIDEWATER SOUND · MP3 320 KBPS", `AlbumCardFacts`); Play (an ink capsule), Shuffle (a grey
@@ -420,7 +431,10 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   sidebar was elsewhere, and from the mini player the library window comes to the front. With
   nothing playing, or an album that isn't on the shelf, the menu item is disabled and the cover
   and title aren't buttons.
-- **Menus:** the shortcuts above, in Edit, View, Controls and Window. The volume is the player's
+- **Menus:** the shortcuts above, in Edit, View, Controls and Window. The Help menu has only
+  the system's search of the menus until #197 writes the help: its "B-Sides Help" item only said
+  help isn't available (#201). About B-Sides shows the copyright and the licence
+  (`NSHumanReadableCopyright`, checked by `scripts/check`). The volume is the player's
   own, in steps of a tenth, kept between launches (#70); the settings are in the Settings window
   (⌘,); the mini player (⇧⌘M) is a small window with the cover, track, artist and transport, shuffle
   and repeat at its ends (#77), and the seekprint under them. The connect

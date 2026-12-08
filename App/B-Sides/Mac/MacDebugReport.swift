@@ -55,13 +55,15 @@ enum MacDebugReport {
             for line in shortcuts(in: menu, path: []) {
                 log.notice("Menu shortcut: \(line, privacy: .public)")
             }
-            // Every item of Controls with its check mark, shortcut or not, such as Shuffle and
-            // Repeat (#77).
-            if let controls = menu.items.first(where: { $0.title == "Controls" })?.submenu {
+            // Every menu's items with their check marks, shortcut or not, such as Shuffle and
+            // Repeat (#77), and the app, File, Window and Help menus the system fills in, for
+            // checking the menu bar against Apple's HIG (#201).
+            for item in menu.items {
+                guard let submenu = item.submenu else { continue }
                 // As if it were opening, so its items show what they would.
-                controls.delegate?.menuNeedsUpdate?(controls)
-                controls.update()
-                log.notice("Menu Controls: \(outline(of: controls), privacy: .public)")
+                submenu.delegate?.menuNeedsUpdate?(submenu)
+                submenu.update()
+                log.notice("Menu \(item.title, privacy: .public): \(outline(of: submenu), privacy: .public)")
             }
         }
     }
@@ -115,12 +117,14 @@ enum MacDebugReport {
         return lines
     }
 
-    /// "Play, Shuffle ✓, Repeat [Off ✓, All, One]": a menu's items, separators left out.
+    /// "Play, Shuffle ✓, Repeat [Off ✓, All, One]": a menu's items, separators and hidden items
+    /// left out, an Option item marked "(alternate)".
     private static func outline(of menu: NSMenu) -> String {
-        menu.items.filter { !$0.isSeparatorItem }.map { item in
+        menu.items.filter { !$0.isSeparatorItem && !$0.isHidden }.map { item in
             let check = item.state == .on ? " ✓" : ""
+            let alternate = item.isAlternate ? " (alternate)" : ""
             let sub = item.submenu.map { " [\(outline(of: $0))]" } ?? ""
-            return item.title + check + sub
+            return item.title + check + alternate + sub
         }.joined(separator: ", ")
     }
 

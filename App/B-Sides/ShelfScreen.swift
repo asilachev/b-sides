@@ -272,10 +272,22 @@ struct ShelfScreen: View {
     private func macContent(layout: ShelfLayout, geometry: ShelfGeometry, position: Double, size: CGSize) -> some View {
         let middle = selectedIndex(at: position)
         VStack(spacing: 0) {
-            HStack(alignment: .bottom) {
-                header
-                Spacer(minLength: 12)
-                sortControl
+            // In a narrow main area the chips go under the title rather than being squeezed
+            // into a blank pill (`MacWindowSize.headerStacks`, #201).
+            Group {
+                if MacWindowSize.headerStacks(mainAreaWidth: size.width) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        header
+                        sortControl
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    HStack(alignment: .bottom) {
+                        header
+                        Spacer(minLength: 12)
+                        sortControl
+                    }
+                }
             }
             .padding(.horizontal, ShelfLayout.macMargin)
             .padding(.top, ShelfLayout.macHeaderTop)
@@ -353,6 +365,9 @@ struct ShelfScreen: View {
             ShelfMacSortChips(order: sortBinding, isActive: viewMode != .list || listSortValue.isEmpty)
             ShelfMacViewSwitch(mode: $viewMode)
         }
+        // The chips keep their labels in a narrow window, and go under the title when they don't
+        // fit beside it (#201: at 900 pt they were squeezed into a blank black pill).
+        .fixedSize()
         .padding(.bottom, 6)
         #else
         ShelfSortButton(order: sortBinding)
@@ -536,6 +551,12 @@ struct ShelfScreen: View {
         .accessibilityElement()
         .accessibilityLabel("Shelf")
         .accessibilityValue(accessibilityValue(at: position))
+        #if os(macOS)
+        // VoiceOver's actions on the shelf: Return's Play Album, which it couldn't reach before
+        // (HIG → Accessibility: custom views offer their actions, #201). The iPhone's shelf has
+        // its own Play button under it.
+        .accessibilityAction(named: "Play Album") { playMiddle() }
+        #endif
         // For the Mac's UI tests (#71), which click, hover and scroll on it.
         .accessibilityIdentifier("shelf")
         .accessibilityAdjustableAction { direction in

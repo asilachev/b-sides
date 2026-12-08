@@ -168,7 +168,7 @@ touch it (#74; a demo run once opened the owner's library and played a real trac
   On the Mac, `-BSidesWindowSize <w>x<h>` sizes the window, `-BSidesHideInspector YES` hides
   the inspector and `-BSidesInspectorTab lyrics|about` opens Now Playing on that tab (#80); a debug run logs the shelf's layout and the album grid's, the window's chrome
   (toolbar, title bar, where the search field sits), Now Playing's list and its share of the
-  inspector's height (#193), and every menu shortcut under
+  inspector's height (#193), and every menu with its items and shortcuts under
   `com.silachev.bsides`, category `mac` (`MacDebugReport`, #95), since the agents' shell can't
   record the screen; `-BSidesSnapshot <file.png>` draws the window into a PNG five seconds after
   launch, without Screen Recording (#193). The Mac's shortcuts are `MacCommand` in `BSidesKit`, one scheme with its

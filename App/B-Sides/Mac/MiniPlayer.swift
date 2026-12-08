@@ -55,15 +55,19 @@ struct MiniPlayer: View {
                 if let player = playback?.player {
                     ShuffleButton(player: player, size: 11)
                 }
+                // Help tags on the icon-only buttons, with their keys (HIG → Buttons, #201).
                 Button("Previous", systemImage: "backward.fill") { Task { await playback?.previous() } }
                     .disabled(!hasTrack)
+                    .help("Previous (\(MacCommand.previousTrack.shortcut.description))")
                 Button(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill") {
                     Task { await playback?.player.togglePlayPause() }
                 }
                 .font(.system(size: 20))
                 .disabled(!hasTrack)
+                .help(isPlaying ? "Pause" : "Play")
                 Button("Next", systemImage: "forward.fill") { Task { await playback?.next() } }
                     .disabled(!hasTrack)
+                    .help("Next (\(MacCommand.nextTrack.shortcut.description))")
                 if let player = playback?.player {
                     RepeatButton(player: player, size: 11)
                 }
