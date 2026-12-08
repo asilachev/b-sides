@@ -12,9 +12,11 @@ Design).
 | 00 · Research | The design research and the principles |
 | 01 · Look & feel | Palette, type, the shelf's anatomy (at rest and swipe; sorted by colour), Liquid Glass rules, components |
 | 02 · iPhone | 01 Listen, 02 Shelf, 03 Shelf · landscape, 04 Album, 05 Now Playing, 06 Up Next, 07 Lyrics · dark, 08 Artist, 09 Search · browse |
-| 03 · Mac | Mac · Shelf: sidebar, the shelf with a hover tip, the album grid, the inspector as Now Playing; Mac · Shelf · Album pane: the inspector's Album pane and the sidebar's now-playing strip; Mac · Mini Player playing, with nothing playing, and on hover with Go to Current Song; Mac · Album card (#151): Space's card over the shelf; Mac · Album menu, download (#150): a record's menu with Download, and its states; Mac · Shelf · inspector hidden (#152): the button that brings the inspector back |
+| 03 · Mac | Mac · Shelf: sidebar, the shelf with a hover tip, the album grid, the inspector as Now Playing; Mac · Shelf · Album pane: the inspector's Album pane and the sidebar's now-playing strip; Mac · Mini Player playing, with nothing playing, and on hover with Go to Current Song; Mac · Album card (#151): Space's card over the shelf; Mac · Album menu, download (#150): a record's menu with Download, and its states; Mac · Shelf · inspector hidden (#152): the button that brings the inspector back; Mac · Now Playing · compact (#193): the inspector with one slim transport row and the album's songs filling the rest |
+| 04 · Mac · Translucent (#191) | Proposed, awaiting the owner's review. `1.0 · The translucent window · anatomy`; the window with the inspector shown and hidden in each view, `1.1`–`1.2` Shelf, `1.3`–`1.4` Grid, `1.5`–`1.6` List, `1.7`–`1.8` Columns; the column browser's states, `2.1 · Columns · nothing chosen`, `2.2 · artist chosen`, `2.3 · album chosen`, `2.4 · track playing`, `2.5 · keyboard focus moving`, `2.6 · search narrowing`, `2.7 · genres & styles path`, `2.8 · offline`, `2.9 · empty`, each with notes on its keys, clicks and inspector, and `2.0 · Column browser · keys and the inspector` |
+| 05 · Journeys (#191) | One board per flow, each step a small window numbered `N.M · Title (#191)` with arrows between steps, a numbered mark for every press and what it leads to; each step tagged built, partly proposed, proposed or hidden for now: `3 · First launch & sign-in`, `4 · Choosing a server and library`, `5 · The first sync`, `6 · Browsing: shelf, grid, list, columns`, `7 · Artists, genres & styles, stations`, `8 · Playlists & smart playlists`, `9 · Search & find`, `10 · Playing`, `11 · The queue`, `12 · The inspector`, `13 · The album card`, `14 · Downloads & offline`, `15 · Last.fm & statistics`, `16 · Settings & sign-out`, `17 · When something goes wrong` |
 
-The frames aren't numbered `N.M · Title` yet, and some states aren't drawn: sign-in, offline,
+Pages 00–03 aren't numbered `N.M · Title` yet (04 and 05 are, #191), and some states aren't drawn: sign-in, offline,
 empty, loading and error states, settings and CarPlay (#4). Each changed frame's name cites its
 issue, such as `Mac · Shelf (#104)`. Since #87 the frames match the app as built: the facing
 middle cover (#85), no floor shadow (#95), the grayscale look (#102, the file's `accent` variable
@@ -242,7 +244,8 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   frame doesn't draw on the Mac: the middle album shows in its card, the hover tip and the
   inspector.
 - **The shelf stays inside the main area:** records further out are clipped, so they don't pass
-  under the sidebar's glass and blur there (#95).
+  under the sidebar's glass and blur there (#95). The translucent window (#191, below) proposes the
+  opposite: the outer records pass under the glass sidebar and inspector, blurred.
 - **No focus rings** (#95): the window's controls, the seekprint, the volume slider, the
   inspector and the mini player draw none.
   The keyboard focus still moves (the shelf, the seekprint, the sidebar's list), for the keys,
@@ -417,6 +420,52 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   and repeat at its ends (#77), and the seekprint under them. The connect
   screens are cards of 520 pt in the middle of the window, with their buttons in them.
 
+## The translucent Mac window and the column browser (proposed, #191)
+
+Drawn on the design file's pages 04 and 05 for the owner's review, not built yet. The owner: "I
+need more modern design with less of panels and more liquid and translucency. Also want to have
+panels view (like a finder in mac) artist - album - tracks, etc."
+
+- **Fewer panels** (`1.0 · The translucent window · anatomy`): the content runs edge to edge
+  under a transparent title bar, and the sidebar and the inspector float over it as rounded glass
+  layers (22 pt corners, a white rim, a soft shadow), inset 10 pt from the window's edges. The
+  shelf is centred in the space between them, and its outer records pass under the glass,
+  blurred. The hairlines, the boxed search field and the server's card go: the search field and
+  the server line sit straight on the sidebar's glass, and the selected place is a grey well.
+  Still grayscale, no toolbar and no focus rings (#95, #102).
+- **Glass controls:** the sort chips, the view switch, the path bar and the show-inspector button
+  are glass capsules floating over the content. Covers, the shelf, the grid, lists, lyrics and
+  the album card stay solid.
+- **The views** (`1.1`–`1.8`): Shelf, Grid, List and a fourth, Columns (⌘4, a fourth icon in the
+  view switch), each drawn with the inspector shown and hidden. All four share the one selection.
+- **The column browser** (`2.0`–`2.9`), like Finder's column view: Artists → Albums → Tracks, the
+  first column following the sidebar's place (Shelf and Artists start at artists; Genres &
+  styles at genres, then artists, albums and tracks, `2.7`). It opens on the shared selection.
+  The row with the keys sits on an ink well and the path to it on grey wells; a glass path bar at
+  the foot reads where you are ("Marble Atlas › Northern Hours › Coastline"). ← and → move between
+  columns, ↑ and ↓ within one, Return plays what's chosen (an album from its first track, a track
+  with its album), Space is Play or Pause, a click chooses and a double click plays. With the
+  inspector hidden, a preview column at the end shows the chosen album (cover, title, Play,
+  Download) in its place; with the inspector shown, the inspector's Album pane does that and
+  there's no preview column. Typing in the search field narrows every column to what matches
+  (`2.6`, with #21); offline, what isn't downloaded is dimmed under the cache's banner (`2.8`);
+  an empty library or search says so in one quiet line (`2.9`). The demo library's made-up
+  artists and albums fill these frames.
+- **The journeys** (page 05): every flow from the first launch to sign-out and errors, step by
+  step, from the code as built (ConnectView, ConnectProblem, MacShortcuts, the inspector, Settings,
+  Last.fm), with proposed steps marked: full search results (`9.3`, #21), Play Next and Add to
+  Queue in the Mac's menus (`11.3`), Listen (`7.4`), Esc in the search field (`9.2`).
+- **The compact Now Playing** (#193; frame `Mac · Now Playing · compact (#193)`, and in `1.1`,
+  `1.3`, `1.5` and journey `12`): the owner: "controls are taking way too many space and overall
+  songs liks takes 2/5 of the height. LEt's start simple - no queue, just songs of current
+  album". An 88 pt cover beside the title (display face, 22 pt) and "artist · album"; the format
+  badge and the stars on one row; the seekprint on one line with the elapsed time before it and
+  "−remaining" after; one transport row (shuffle, previous, play or pause in a 32 pt ink circle,
+  next, repeat, then the volume filling the rest); TRACKS · LYRICS · ABOUT; then "FROM · album"
+  and the playing album's songs, the played ones dimmed and the current one marked, filling about
+  two thirds of the inspector and scrolling under the fixed controls. No "YOUR QUEUE" and no
+  Clear: Up Next is hidden in the inspector for now (journey `11`), though the queue keeps working.
+
 ## The queue
 
 What plays next, in two tiers (`PlayQueue` in `BSidesKit`, #10); the Up Next screen shows both.
@@ -531,6 +580,12 @@ drawn in the design file yet (#136); the iPhone's comes later (#137).
 On iOS; the Mac uses the system's own glass in its sidebar, has no toolbar (#95), and one
 floating glass control of its own: the button that brings back the hidden inspector (#152).
 
+On the Mac, the translucent window (#191, proposed) widens it: the sidebar and the inspector
+become floating glass layers over the content, and the sort chips, the view switch, the column
+browser's path bar and the show-inspector button glass capsules. Content may pass under the
+glass, blurred; the glass itself never goes on covers, the shelf, the grid, lists, lyrics or the
+album card, and no wash of the cover's colours sits behind it (Look, #102).
+
 - Glass is for controls: the floating tab bar (Listen, Shelf, Offline) with a separate search
   circle, the mini player as an accessory above it, navigation buttons and segmented controls.
 - Never on content: covers, the shelf, lists and lyrics stay solid.
@@ -591,3 +646,12 @@ The owner's visual feedback, so later screens don't repeat a mistake.
 - 2026-12-08: "don't like how songs got hidden. Shall display full album." Now Playing lists the
   whole album, the played tracks dimmed and the current one marked, instead of only what's left
   (#98).
+- 2026-12-08: "let's have another iteration on design in pen. I need more modern design with less
+  of panels and more liquid and translucency. Also want to have panels view (like a finder in
+  mac) artist - album - tracks, etc. And let's think about the flow and user journey." The Mac
+  window drawn translucent, the sidebar and inspector as floating glass over edge-to-edge content,
+  a Finder-like column browser (⌘4), and a journey board for every flow (pages 04 and 05, #191).
+- 2026-12-08: "controls are taking way too many space and overall songs liks takes 2/5 of the
+  height. LEt's start simple - no queue, just songs of current album." Now Playing went compact:
+  a small cover beside the title, one transport row with the volume on it, and the playing
+  album's songs filling most of the inspector; no queue in it for now (#193).
