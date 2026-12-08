@@ -32,8 +32,11 @@ The owner chose this geometry over three alternatives (Taste).
   the first gap (`0.04 h`) between them all the way, and nothing jolts at whole records.
 - **The row curves away:** records shrink toward the edges, so the middle reads as closest.
 - **Same shelf everywhere:** iPhone portrait (record height 270 pt) with an A–Z bar below it,
-  landscape (200 pt) with letters under the spines where each initial starts, and the Mac (232 pt)
-  with its A–Z bar.
+  landscape (200 pt) with letters under the spines where each initial starts, and the Mac (from
+  232 pt, growing with the window, #95) with its A–Z bar.
+- **No shadow under the records** (#95): they stand on the background, with the accent dot under
+  the middle one. The frames' long elliptical floor shadow is gone; the owner found it looked bad
+  (Taste).
 
 **Geometry,** with `h` the middle record's height and `k` the distance from the middle in records.
 `ShelfGeometry` in `BSidesKit` holds it, with a test for each rule at whole and in-between
@@ -50,7 +53,7 @@ positions (#12, #85):
 | Visible cover, as a share of its own width | 1 in the middle; from the first record out `r = min(0.42, (0.22 − 0.05 − 0.04) + 0.035 (k − 1))` |
 | Mid-swipe, between the middle and the first record | The record's outer edge (its spine's) follows the spacing; its cover's inner edge follows a cubic from the facing cover's far edge, `−h/2`, to the first record's, matching both their speeds, so the cover turns away as it rolls out and in as it rolls in. Its spine shows `3k² − 2k³` of its width, so the turn starts from rest. Covers crossing the middle turn on through facing you, like a card on a turntable (#85) |
 | Mid-swipe, further out | `r` eases into the 0.42 cap over a quarter record either side. Covers turn without a jolt, and whole positions keep the values above (#12) |
-| Fitting the window | the record height is the layout's (270, 200 or 232 pt), or less when the window is too narrow for the facing cover and the first record either side, spines and all (`ShelfGeometry.recordHeight(preferred:fittingWidth:)`, #85) |
+| Fitting the window | the record height is the layout's (270, 200 or 232 pt), or less when the window is too narrow for the facing cover and the first record either side, spines and all (`ShelfGeometry.recordHeight(preferred:fittingWidth:)`, #85). On the Mac it grows with the window (`ShelfGeometry.macRecordHeight`, #95): as tall as the height below the header leaves room for, with the A–Z bar, the caption and 16 pt above and below, while four records still show either side; never below 232 pt for the neighbours' sake, only for the height or the first records; at most 420 pt. The shelf, its bar and the caption sit in the middle of that height |
 | Perspective distance | 1.8 times the record's size |
 | Cover angle `a` | solves `r = d cos a / (d + sin a)`, with `d` = 1.8 |
 | Vertical | every record is centred on the same line |
@@ -123,9 +126,22 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
 **On the Mac** (frame `Mac · Shelf`, #22; `ShelfStep`, `ShelfWheel`, `ShelfSearch` and
 `ShelfGeometry.record(atX:y:…)` in `BSidesKit`):
 
-- **The window:** the system's sidebar (Listen, Shelf, Offline, then Playlists, with the server
-  and library at its foot, which open the settings), the shelf at 232 pt in the main area with the
-  title and sort chips above it and the A–Z bar below, and the inspector on the right.
+- **The window:** the system's sidebar (the search field, then Listen, Shelf, Offline, then
+  Playlists, with the server and library at its foot, which open the settings), the shelf in the
+  main area with the title and sort chips above it and the A–Z bar and caption below, and the
+  inspector on the right.
+- **No toolbar** (#95): the content runs under a transparent title bar that holds only the
+  window's buttons; there's no title, no sidebar button and no bar. The owner asked "Do we need a
+  top navbar?": everything it held has a better place. The search field sits at the top of the
+  sidebar, as in the Mac's Music app; the View menu opens and closes the sidebar (⌥⌘S) and the
+  inspector (⌥⌘I), and the inspector's head has its own Hide; the transport is in Now Playing or
+  in the sidebar's strip. The window's name ("Shelf") shows only in the Window menu.
+- **The shelf fills the height** (#95): it grows with the window (Geometry → Fitting the window),
+  and the shelf, the A–Z bar and the caption sit in the middle of the height below the header,
+  with no empty band under them, with the inspector open or closed.
+- **No focus rings** (#95): the window's controls, the inspector and the mini player draw none.
+  The keyboard focus still moves (the shelf, the seekprint, the sidebar's list), for the keys,
+  Full Keyboard Access and VoiceOver.
 - **The inspector** has two panes, switched by "NOW PLAYING" and "ALBUM" in its head, next to
   AirPlay, the mini player and Hide (`MacInspectorPane`, #70):
   - **Now Playing** shows while something is loaded, on the frame's wash (the accent washed out,
@@ -153,9 +169,11 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   track the server hasn't analysed, docs/research.md → Plex API) it is the plain slider. The demo
   draws made-up levels from each track's key. The mini player shows it too, 22 pt high, under its
   row.
-- **The toolbar** has the small transport from #43 (what plays, back, play or pause, next) only
-  while the inspector is hidden or shows the album, so the window always has one transport and
-  never two (#70).
+- **The sidebar's now-playing strip** (#95) sits at its foot, above the server, while something
+  is loaded and the inspector is hidden or shows the album: the cover (36 pt), the title and
+  artist, and play or pause. A click on the cover or the title goes to the current song (⌘L). It
+  replaces the toolbar's transport (#43), so the window always has one transport and never two
+  (#70).
 - **Hover:** the album under the pointer shows in a tip 18 pt right of and 14 pt below it, on the
   ink colour: the title in the display face, then artist, year and "SPACE TO PLAY" for the
   middle record, "CLICK TO SELECT" for the others. A record covers its spine and the part of its
@@ -163,11 +181,37 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   wins.
 - **A click** on a record that isn't in the middle rolls it there; a drag rolls the shelf as a
   finger does.
-- **Keys:** ← and → roll one record, with the A–Z bar's roll (`ShelfJump`); pressed again before
-  it lands, the shelf goes one further. Space plays or pauses, and plays the middle album when
-  nothing is loaded. ⌘F finds an album: the toolbar's search field rolls the shelf to the best
-  match as you type (artist prefix, then title prefix, then a word, then anywhere; case and
-  accents ignored). The full search is #21.
+- **Keys** (#96; `MacCommand` in `BSidesKit`): one scheme, modelled on the Mac's Music app and
+  Apple's HIG (docs/research.md → Mac shortcuts), and every shortcut is in a menu:
+
+  | Keys | Command | Menu |
+  | --- | --- | --- |
+  | ← → | Previous Album, Next Album: roll the shelf a record, with the A–Z bar's roll (`ShelfJump`); pressed again before it lands, one further | Controls |
+  | Return | Play Album: plays the middle album from its first track | Controls |
+  | Space | Play or Pause; with nothing loaded, plays the middle album | Controls |
+  | ⌘← ⌘→ | Previous, Next track | Controls |
+  | ⌥⌘← ⌥⌘→ | Back 10 Seconds, Forward 10 Seconds | Controls |
+  | ⌘↑ ⌘↓ | Volume Up, Volume Down, a tenth a step | Controls |
+  | ⌘L | Go to Current Song | Controls |
+  | ⌘F | Find Album: the sidebar's search field | Edit |
+  | ⌥⌘S | Show or Hide Sidebar | View |
+  | ⌥⌘I | Show or Hide Inspector | View |
+  | ⇧⌘M | Mini Player | Window |
+
+  The pattern: plain keys act on the shelf, ⌘ with an arrow controls playback, ⌘ with a letter
+  goes somewhere, and ⌥⌘ with a letter opens and closes a pane. The mini player keeps ⇧⌘M, the
+  Music app's other shortcut for it, because the HIG gives ⌥⌘M to Minimize All. No shortcut
+  uses Control, which the HIG keeps for the system, so the system's ⌃⌘S and ⌃⌘I sidebar and
+  inspector items are left out.
+
+  **While the search field is typed in,** every plain key and every arrow shortcut stands aside
+  (the menu item is disabled), so the keys type and move the caret; ⌘F, ⌘L and the panes still
+  work. Return in the field hands the keys back to the shelf. **←, → and Return act on the shelf
+  only while it has the focus,** so a focused seekprint keeps its arrows; a click or a drag on the
+  shelf gives it the focus, and so does the window opening.
+- **Find:** ⌘F goes to the search field at the top of the sidebar, which rolls the shelf to the
+  best match as you type (artist prefix, then title prefix, then a word, then anywhere; case and
+  accents ignored), showing the shelf if the sidebar was elsewhere. The full search is #21.
 - **Scrolling:** a trackpad drags the shelf while the fingers move and flings it when they lift
   (the system's momentum is left out, so it lands on a whole record); a mouse wheel rolls a
   record a notch.
@@ -178,10 +222,9 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
   sidebar was elsewhere, and from the mini player the library window comes to the front. With
   nothing playing, or an album that isn't on the shelf, the menu item is disabled and the cover
   and title aren't buttons.
-- **Menus:** Controls holds Play/Pause (Space), Next (⌘→), Previous (⌘←), Volume Up (⌘↑) and
-  Volume Down (⌘↓), as in the Mac's Music app, which stand aside while the search field is typed
-  in. The volume is the player's own, in steps of a tenth, kept between launches (#70); the settings are in the Settings window (⌘,); the mini
-  player (⇧⌘M) is a small window with the cover, track, artist and transport, and the seekprint
+- **Menus:** the shortcuts above, in Edit, View, Controls and Window. The volume is the player's
+  own, in steps of a tenth, kept between launches (#70); the settings are in the Settings window
+  (⌘,); the mini player (⇧⌘M) is a small window with the cover, track, artist and transport, and the seekprint
   under them. The connect
   screens are cards of 520 pt in the middle of the window, with their buttons in them.
 
@@ -216,7 +259,7 @@ What plays next, in two tiers (`PlayQueue` in `BSidesKit`, #10); the Up Next scr
 
 ## Liquid Glass
 
-iOS only for now; the Mac uses the system's own glass in its toolbar and sidebar.
+iOS only for now; the Mac uses the system's own glass in its sidebar, and has no toolbar (#95).
 
 - Glass is for controls: the floating tab bar (Listen, Shelf, Offline) with a separate search
   circle, the mini player as an accessory above it, navigation buttons and segmented controls.
@@ -250,3 +293,10 @@ The owner's visual feedback, so later screens don't repeat a mistake.
 - 2026-12-08: "album in center should be visible in full and nicely turning away on scrolling."
   The middle record faces you with its whole cover, and turns away toward its side as the shelf
   rolls, instead of standing spine-on (#85).
+- 2026-12-08: "Elements don't need to have a focus ring. Do we need a top navbar? Shdow beneath
+  albums looks bad. Empty space below carousel." No focus rings on the Mac; no toolbar, with
+  search in the sidebar and the transport in Now Playing or the sidebar's strip; no shadow under
+  the records; the Mac's shelf grows with the window and sits in the middle of its height (#95).
+- 2026-12-08: "Not a solid pattern on hotkeys." One scheme for the Mac's shortcuts, every one in
+  a menu: plain keys for the shelf, ⌘ and an arrow for playback, ⌘ and a letter to go somewhere,
+  ⌥⌘ and a letter for the panes (On the Mac → Keys, #96).

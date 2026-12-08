@@ -52,4 +52,12 @@ extension AppPlayback {
     }
 
     func previous() async { await player.previous() }
+
+    /// ⌥⌘→ and ⌥⌘←, as in the Mac's Music app (#96): ten seconds on or back in the track, as
+    /// the seekprint's arrow keys move it (`PlaybackTimes.step`).
+    func skip(by steps: Int) {
+        let times = PlaybackTimes(elapsed: player.elapsed, duration: player.duration)
+        guard let target = times.seconds(steppedBy: steps) else { return }
+        player.seek(to: target)
+    }
 }

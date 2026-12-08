@@ -2,9 +2,11 @@
 import BSidesKit
 import SwiftUI
 
-/// The Mac's menus (#22, #70): Find in the Edit menu, the mini player in the Window menu, and a
-/// Controls menu with the standard playback and volume shortcuts and Go to Current Song (#86).
-/// Media keys go through Now Playing, which the `Player` sets up (`NowPlaying` in BSidesKit).
+/// The Mac's menus (#22, #70, #96): every shortcut has its place in a menu, in one scheme
+/// (`MacCommand` in BSidesKit; docs/design.md → On the Mac → Keys). Find Album in the Edit menu;
+/// the sidebar and the inspector in the View menu; the shelf, playback and Go to Current Song in
+/// Controls; the mini player in the Window menu. Media keys go through Now Playing, which the
+/// `Player` sets up (`NowPlaying` in BSidesKit).
 struct MacCommands: Commands {
     let model: ConnectModel
     let playback: AppPlayback
@@ -14,49 +16,106 @@ struct MacCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .textEditing) {
-            Button("Find Album") { window?.findAlbum() }
-                .keyboardShortcut("f")
-                .disabled(window == nil)
+            item(.find)
+        }
+        // In place of the system's sidebar and inspector items, which take ⌃⌘S and ⌃⌘I: the
+        // HIG keeps Control for the system, and the scheme opens panes with ⌥⌘.
+        CommandGroup(before: .toolbar) {
+            item(.toggleSidebar)
+            item(.toggleInspector)
+            Divider()
         }
         CommandGroup(before: .windowArrangement) {
-            Button("Mini Player") { openWindow(id: "mini-player") }
-                .keyboardShortcut("m", modifiers: [.command, .shift])
+            item(.miniPlayer)
         }
         CommandMenu("Controls") {
-            // Space, ⌘→ and ⌘← are the search field's own while it's typed in: the menu stands
-            // aside then, or it would take them from the text.
-            let typing = window?.isSearchFocused ?? false
-            Button(playback.isPlaying ? "Pause" : "Play") {
-                if let window {
-                    // With nothing queued, the library window plays the album in the middle.
-                    window.playPause()
-                } else {
-                    Task { await playback.player.togglePlayPause() }
-                }
-            }
-            .keyboardShortcut(.space, modifiers: [])
-            .disabled(typing || (window == nil && !playback.hasTrack))
-            Button("Next") { Task { await playback.next() } }
-                .keyboardShortcut(.rightArrow, modifiers: .command)
-                .disabled(!playback.hasTrack || typing)
-            Button("Previous") { Task { await playback.previous() } }
-                .keyboardShortcut(.leftArrow, modifiers: .command)
-                .disabled(!playback.hasTrack || typing)
+            item(.playPause)
+            item(.playAlbum)
             Divider()
-            // ⌘↑ and ⌘↓, as in the Mac's Music app (#70). A text field moves its caret to the
-            // start or the end with them, so they stand aside while the search field is typed in.
-            Button("Volume Up") { playback.volumeUp() }
-                .keyboardShortcut(.upArrow, modifiers: .command)
-                .disabled(typing || playback.player.volume >= 1)
-            Button("Volume Down") { playback.volumeDown() }
-                .keyboardShortcut(.downArrow, modifiers: .command)
-                .disabled(typing || playback.player.volume <= 0)
+            item(.nextAlbum)
+            item(.previousAlbum)
             Divider()
-            // ⌘L, as in the Mac's Music app (#86): rolls the shelf back to the album that plays.
-            Button("Go to Current Song") { goToPlaying.request() }
-                .keyboardShortcut("l")
-                .disabled(!GoToPlaying.isAvailable(model: model, playback: playback))
+            item(.nextTrack)
+            item(.previousTrack)
+            item(.skipForward)
+            item(.skipBack)
+            Divider()
+            item(.volumeUp)
+            item(.volumeDown)
+            Divider()
+            item(.goToCurrentSong)
         }
+    }
+
+    /// The command's menu item: its title, its shortcut, and enabled only when it may act, so
+    /// its key otherwise goes to whatever has focus, such as the search field.
+    private func item(_ command: MacCommand) -> some View {
+        Button(command.title(in: context)) { perform(command) }
+            .keyboardShortcut(command.shortcut.swiftUI)
+            .disabled(!command.isEnabled(in: context))
+    }
+
+    private var context: MacCommandContext {
+        MacCommandContext(
+            hasLibraryWindow: window != nil,
+            isTyping: window?.isSearchFocused ?? false,
+            isShelfFocused: window?.isShelfFocused ?? false,
+            albumCount: window?.albumCount ?? 0,
+            hasTrack: playback.hasTrack,
+            isPlaying: playback.isPlaying,
+            hasDuration: playback.player.duration != nil,
+            volume: playback.player.volume,
+            canGoToCurrentSong: GoToPlaying.isAvailable(model: model, playback: playback),
+            showsSidebar: window?.showsSidebar ?? true,
+            showsInspector: window?.showsInspector ?? true)
+    }
+
+    private func perform(_ command: MacCommand) {
+        switch command {
+        case .find: window?.findAlbum()
+        case .toggleSidebar: window?.toggleSidebar()
+        case .toggleInspector: window?.toggleInspector()
+        case .miniPlayer: openWindow(id: "mini-player")
+        case .playPause:
+            if let window {
+                // With nothing queued, the library window plays the album in the middle.
+                window.playPause()
+            } else {
+                Task { await playback.player.togglePlayPause() }
+            }
+        case .playAlbum: window?.press(.play)
+        case .nextAlbum: window?.press(.roll(1))
+        case .previousAlbum: window?.press(.roll(-1))
+        case .nextTrack: Task { await playback.next() }
+        case .previousTrack: Task { await playback.previous() }
+        case .skipForward: playback.skip(by: 1)
+        case .skipBack: playback.skip(by: -1)
+        case .volumeUp: playback.volumeUp()
+        case .volumeDown: playback.volumeDown()
+        case .goToCurrentSong: goToPlaying.request()
+        }
+    }
+}
+
+extension MacShortcut {
+    /// The shortcut as SwiftUI's menus take it.
+    var swiftUI: KeyboardShortcut {
+        let key: KeyEquivalent =
+            switch self.key {
+            case .character(let letter): KeyEquivalent(letter)
+            case .space: .space
+            case .return: .return
+            case .left: .leftArrow
+            case .right: .rightArrow
+            case .up: .upArrow
+            case .down: .downArrow
+            }
+        var flags: EventModifiers = []
+        if modifiers.contains(.control) { flags.insert(.control) }
+        if modifiers.contains(.option) { flags.insert(.option) }
+        if modifiers.contains(.shift) { flags.insert(.shift) }
+        if modifiers.contains(.command) { flags.insert(.command) }
+        return KeyboardShortcut(key, modifiers: flags)
     }
 }
 #endif

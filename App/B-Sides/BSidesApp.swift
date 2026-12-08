@@ -74,15 +74,15 @@ struct BSidesApp: App {
                 }
                 #endif
                 #if os(macOS)
-                // The sidebar, the 232 pt shelf with its A–Z bar, and the inspector (#22).
+                // The sidebar, the shelf from 232 pt with its A–Z bar, and the inspector (#22, #95).
                 .frame(minWidth: 900, minHeight: 600)
                 #endif
         }
         #if os(macOS)
         .defaultSize(width: 1_360, height: 860)
         .commands {
-            SidebarCommands()
-            InspectorCommands()
+            // The sidebar and the inspector open and close from `MacCommands`, with ⌥⌘S and ⌥⌘I
+            // (#96), so the system's `SidebarCommands` and `InspectorCommands` stay out.
             MacCommands(model: model, playback: playback, goToPlaying: goToPlaying)
         }
         #endif
@@ -96,6 +96,8 @@ struct BSidesApp: App {
         // A small window with what's playing and the transport, in the Window menu (#22).
         Window("Mini Player", id: "mini-player") {
             MiniPlayer(model: model)
+                // No focus rings, as in the library window (#95).
+                .focusEffectDisabled()
                 .environment(\.playback, playback)
                 .environment(\.goToPlaying, goToPlaying)
         }

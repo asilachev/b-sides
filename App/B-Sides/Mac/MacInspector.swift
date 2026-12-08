@@ -92,6 +92,8 @@ private struct RoutePicker: NSViewRepresentable {
     func makeNSView(context: Context) -> AVRoutePickerView {
         let picker = AVRoutePickerView()
         picker.isRoutePickerButtonBordered = false
+        // AppKit's own view: SwiftUI's `focusEffectDisabled` doesn't reach it (#95).
+        picker.focusRingType = .none
         return picker
     }
 

@@ -1,5 +1,6 @@
 import BSidesKit
 import SwiftUI
+import os
 
 /// The Shelf tab: the title, the shelf and the selected album below it, laid out as the design's
 /// frames `02 Shelf` (iPhone portrait), `03 Shelf · landscape` and `Mac · Shelf` (#13).
@@ -34,6 +35,10 @@ struct ShelfScreen: View {
     /// A smooth-scrolling mouse's deltas, until they add up to a record.
     @State private var wheelNotches = 0.0
     @FocusState private var isFocused: Bool
+    /// The heights of the header and of what sits under the shelf (the A–Z bar, the caption and
+    /// the Play button), measured, so the shelf takes the rest of the window's height (#95).
+    @State private var headerHeight = 70.0
+    @State private var belowHeight = 200.0
     #endif
 
     /// - Parameters:
@@ -62,12 +67,23 @@ struct ShelfScreen: View {
 
     var body: some View {
         GeometryReader { proxy in
+            #if os(macOS)
+            let layout = ShelfLayout(size: proxy.size, reserved: headerHeight + belowHeight)
+            #else
             let layout = ShelfLayout(size: proxy.size)
+            #endif
             let geometry = ShelfGeometry(recordHeight: layout.recordHeight, falloff: layout.falloff)
             TimelineView(.animation(paused: !scroll.isMoving)) { context in
                 let position = scroll.position(at: context.date)
                 content(layout: layout, geometry: geometry, position: position, size: proxy.size)
             }
+            #if DEBUG && os(macOS)
+            // The shelf's size in the window, for checking a run's layout without a screenshot
+            // (#95): the area, what the header and the rows below take, and the record height.
+            .onChange(of: layout.debugSummary(size: proxy.size, safeTop: proxy.safeAreaInsets.top, reserved: headerHeight + belowHeight), initial: true) { _, summary in
+                Logger(subsystem: "com.silachev.bsides", category: "mac").notice("Shelf layout: \(summary, privacy: .public)")
+            }
+            #endif
         }
         .background(Palette.background.ignoresSafeArea())
         .environment(\.colorScheme, .light)
@@ -85,6 +101,21 @@ struct ShelfScreen: View {
                 jump(toAlbum: match)
             }
         }
+        #if os(macOS)
+        .onChange(of: selection?.key) {
+            // A key from the menus (#96): ← and → roll a record, Return plays the middle album.
+            guard let key = selection?.key else { return }
+            selection?.key = nil
+            switch key.action {
+            case .roll(let step): roll(by: step)
+            case .play: playMiddle()
+            }
+        }
+        .onChange(of: selection?.focusRequests) { isFocused = true }
+        .onChange(of: isFocused, initial: true) { _, focused in
+            if selection?.isFocused != focused { selection?.isFocused = focused }
+        }
+        #endif
         .onChange(of: selection?.rollTo, initial: true) {
             // "Go to Current Song" (#86): rolls to the album with the A–Z bar's roll; the album
             // in the middle is the selected one. Cleared once taken, so it rolls once.
@@ -134,27 +165,40 @@ struct ShelfScreen: View {
                     sortControl
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, 6)
+                .padding(.top, ShelfLayout.headerTop)
+                #if os(macOS)
+                .onGeometryChange(for: Double.self) { $0.size.height } action: { headerHeight = $0 }
+                #endif
+                // On the Mac the shelf, its bar and the caption sit in the middle of the height
+                // below the header, with no empty band under them (#95).
+                if ShelfLayout.fillsHeight {
+                    Spacer(minLength: ShelfLayout.gap)
+                }
                 shelf(geometry: geometry, position: position, height: layout.shelfHeight, width: size.width)
-                // The A–Z bar's row, under the shelf as in the frame; empty when the shelf isn't
-                // A–Z, so the caption stays put.
-                VStack {
-                    if let index {
-                        ShelfAZBar(index: index, current: index.letter(at: selectedIndex(at: position))) { letter in
-                            jump(to: letter)
+                VStack(spacing: 0) {
+                    // The A–Z bar's row, under the shelf as in the frame; empty when the shelf
+                    // isn't A–Z, so the caption stays put.
+                    VStack {
+                        if let index {
+                            ShelfAZBar(index: index, current: index.letter(at: selectedIndex(at: position))) { letter in
+                                jump(to: letter)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.top, 9)
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.top, 9)
+                    }
+                    .frame(height: layout.barHeight, alignment: .top)
+                    if let selected, selection?.showsCaption ?? true {
+                        PortraitCaption(album: selected)
+                        if let onPlay {
+                            ShelfPlayButton(album: selected, play: onPlay)
+                        }
                     }
                 }
-                .frame(height: layout.barHeight, alignment: .top)
-                if let selected, selection?.showsCaption ?? true {
-                    PortraitCaption(album: selected)
-                    if let onPlay {
-                        ShelfPlayButton(album: selected, play: onPlay)
-                    }
-                }
-                Spacer(minLength: 0)
+                #if os(macOS)
+                .onGeometryChange(for: Double.self) { $0.size.height } action: { belowHeight = $0 }
+                #endif
+                Spacer(minLength: ShelfLayout.gap)
             }
             .onChange(of: selected?.id, initial: true) {
                 if let selection, selection.album?.id != selected?.id { selection.album = selected }
@@ -326,6 +370,10 @@ struct ShelfScreen: View {
             roll(by: 1)
             return .handled
         }
+        .onKeyPress(.return) {
+            playMiddle()
+            return .handled
+        }
         .onAppear { isFocused = true }
         #endif
         .accessibilityElement()
@@ -368,6 +416,12 @@ struct ShelfScreen: View {
             atX: point.x - width / 2, y: point.y - height / 2,
             position: position ?? scroll.position(at: .now), count: albums.count,
             reach: geometry.reach(inWidth: width))
+    }
+
+    /// Return: plays the album in the middle from its first track (#96).
+    private func playMiddle() {
+        guard !albums.isEmpty, let onPlay else { return }
+        onPlay(albums[ShelfScroll.index(of: scroll.position(at: .now), count: albums.count)])
     }
 
     /// Rolls one record per arrow key or wheel notch, on from where a roll under way is heading.
@@ -471,7 +525,8 @@ struct ShelfScroll {
 }
 
 /// The record height, falloff and rows for the window's shape (docs/design.md → The shelf:
-/// "iPhone portrait (record height 270 pt) …, landscape (200 pt) … and the Mac (232 pt)").
+/// "iPhone portrait (record height 270 pt) …, landscape (200 pt) … and the Mac (from 232 pt,
+/// growing with the window)").
 struct ShelfLayout {
     enum Kind { case portrait, landscape }
 
@@ -483,24 +538,54 @@ struct ShelfLayout {
     /// The A–Z bar's row below the shelf (#14).
     let barHeight: Double
 
+    /// The space above the header.
+    static let headerTop = 6.0
+    #if os(macOS)
+    /// The Mac's shelf grows with the window and sits in the middle of the height (#95); the
+    /// iPhone's keeps the frames' heights, under the header.
+    static let fillsHeight = true
+    /// The least space above and below the shelf, its bar and the caption (#95).
+    static let gap = 16.0
+    #else
+    static let fillsHeight = false
+    static let gap = 0.0
+    #endif
+
+    #if os(macOS)
+    /// - Parameter reserved: the height the header and what sits under the shelf take; the
+    ///   shelf grows into the rest (#95).
+    init(size: CGSize, reserved: Double) {
+        // The shelf grows with the window, as tall as the height leaves room for, while four
+        // records show either side (`ShelfGeometry.macRecordHeight`, #95). The middle cover
+        // faces the viewer, a whole record wide: a window too narrow for it and its first
+        // neighbours shrinks the shelf (#85).
+        kind = .portrait
+        falloff = size.width > 1_000 ? ShelfGeometry.wideFalloff : ShelfGeometry.standardFalloff
+        let room = size.height - reserved - 2 * Self.gap
+        recordHeight = ShelfGeometry.macRecordHeight(fittingWidth: size.width, height: room, falloff: falloff)
+        shelfHeight = ShelfGeometry.portraitShelfShare * recordHeight
+        barHeight = 52
+    }
+    #if DEBUG
+    func debugSummary(size: CGSize, safeTop: Double, reserved: Double) -> String {
+        let unused = size.height - reserved - shelfHeight
+        return "area \(Int(size.width))×\(Int(size.height)), safe top \(Int(safeTop)), header and rows \(Int(reserved)), record \(Int(recordHeight)), shelf \(Int(shelfHeight)), space above and below \(Int(unused / 2)) each"
+    }
+    #endif
+    #else
     init(size: CGSize) {
         // The middle cover faces the viewer, a whole record wide: a window too narrow for it and
         // its first neighbours shrinks the shelf (#85).
-        #if os(macOS)
-        kind = .portrait
-        falloff = size.width > 1_000 ? ShelfGeometry.wideFalloff : ShelfGeometry.standardFalloff
-        recordHeight = ShelfGeometry.recordHeight(preferred: 232, fittingWidth: size.width, falloff: falloff)
-        #else
         let landscape = size.width > size.height
         kind = landscape ? .landscape : .portrait
         falloff = ShelfGeometry.standardFalloff
         recordHeight = ShelfGeometry.recordHeight(
             preferred: landscape ? 200 : 270, fittingWidth: size.width, falloff: falloff)
-        #endif
         // From the frames: 340 pt for 270, 250 pt for 200.
-        shelfHeight = kind == .landscape ? 1.25 * recordHeight : 1.26 * recordHeight
+        shelfHeight = kind == .landscape ? 1.25 * recordHeight : ShelfGeometry.portraitShelfShare * recordHeight
         barHeight = kind == .landscape ? 0 : 52
     }
+    #endif
 }
 
 /// The selected album under the portrait shelf: artist, title, then year, genre and tracks.
