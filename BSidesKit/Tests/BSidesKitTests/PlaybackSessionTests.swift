@@ -250,6 +250,22 @@ struct PlaybackSessionTests {
         #expect(session.player.queue.current?.item == tracks[2].ratingKey)
     }
 
+    @Test("A station's tracks play in their order, remembered in the catalog")
+    func playStation() async throws {
+        let library = DemoPlexLibrary()
+        let station = try #require(try await library.stations(section: DemoPlexLibrary.musicSection).first)
+        let tracks = try await library.tracks(station: station, count: 50)
+        let session = makeSession()
+        await session.open(.demo(PlayerTests.FakeSource()))
+
+        await session.play(tracks: tracks)
+
+        #expect(session.player.queue.source.map(\.item) == tracks.map(\.ratingKey))
+        #expect(session.player.queue.current?.item == tracks.first?.ratingKey)
+        #expect(session.player.status == .playing)
+        #expect(await session.catalog.info(for: tracks[1].ratingKey)?.title == tracks[1].title)
+    }
+
     @Test("Play from a track the album doesn't have starts at its first track")
     func playAlbumFromUnknownTrack() async throws {
         let library = DemoPlexLibrary()
