@@ -1,5 +1,19 @@
 import Foundation
 
+/// An album's tracks for the Mac inspector, and whether they came from the cache because the
+/// server couldn't be reached (#69).
+public struct AlbumTracks: Equatable, Sendable {
+    public var tracks: [Track]
+    /// The server couldn't be reached, so these are the library cache's, perhaps from before the
+    /// album last changed on the server.
+    public var isOffline: Bool
+
+    public init(tracks: [Track], isOffline: Bool) {
+        self.tracks = tracks
+        self.isOffline = isOffline
+    }
+}
+
 /// Where the app stands between launch and the shelf (#55): signed out, signing in, choosing a
 /// server and its music libraries, loading, the shelf, or a problem.
 public enum ConnectPhase: Hashable, Sendable {

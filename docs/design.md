@@ -274,7 +274,11 @@ middle album in the middle. Shuffle, drawn beside the sort button, has no issue 
     user's choice holds, and rolling the shelf doesn't take it away.
   - **Album** shows the album in the middle of the shelf, and always when nothing is loaded: its
     cover, title, artist, year, genre, label, a Play button and its tracks; a click on a track
-    plays the album from it, and the playing track shows a speaker.
+    plays the album from it, and the playing track shows a speaker. The tracks come from the
+    library cache straight away when it has them; when the server can't be reached they stay,
+    under a quiet "OFFLINE — FROM THE LIBRARY CACHE" in the mono face, and an album whose tracks
+    were never fetched says they aren't cached yet (#69). The design file doesn't draw these
+    two states yet (#114).
   - Not built yet, and hidden in the frame (#87): the Lyrics and About
     tabs (#80); Up Next shows without tabs until there's a second one. The frame `Mac · Shelf · Album pane (#82)` draws the Album pane, and both
     frames the switch.
