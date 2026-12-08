@@ -26,6 +26,11 @@ struct LibraryShelf: View {
             },
             selection: selection
         )
+        #if os(macOS)
+        // The other sorts, ready before they're clicked (#149). The iPhone sorts less often
+        // and has less memory to spare, so it arranges a sort when it's chosen.
+        .task(id: library) { await ShelfCache.shared.prepare(library.albums) }
+        #endif
     }
 }
 
