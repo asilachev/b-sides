@@ -7,3 +7,4 @@ xcuserdata/
 .env
 .claude/settings.local.json
 .claude/worktrees/
+App/Secrets.xcconfig

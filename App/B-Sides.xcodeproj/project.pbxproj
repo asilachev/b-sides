@@ -13,6 +13,7 @@
 
 /* Begin PBXFileReference section */
 		B5000000000000000000A002 /* B-Sides.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "B-Sides.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		B5000000000000000000A005 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -39,6 +40,7 @@
 		B5000000000000000000A001 = {
 			isa = PBXGroup;
 			children = (
+				B5000000000000000000A005 /* Config.xcconfig */,
 				B5000000000000000000A003 /* B-Sides */,
 				B5000000000000000000A004 /* Products */,
 			);
@@ -196,6 +198,7 @@
 		};
 		B5000000000000000000F021 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = B5000000000000000000A005 /* Config.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -233,6 +236,7 @@
 		};
 		B5000000000000000000F022 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = B5000000000000000000A005 /* Config.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
