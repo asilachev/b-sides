@@ -77,6 +77,53 @@ struct AlbumDownloadButton: View {
     }
 }
 
+/// An album's download as a menu item (#150): Download, Cancel Download while its tracks
+/// arrive, or Remove Download once it's on disk. The context menus on the shelf, the grids and
+/// the list, and Now Playing's, share it, so every album offers its download wherever it shows.
+/// A menu is already a deliberate choice, so removing asks nothing more, as the Offline view's
+/// menu does.
+struct AlbumDownloadMenuItem: View {
+    let album: ShelfAlbum
+
+    @Environment(\.playback) private var playback
+
+    var body: some View {
+        if let playback {
+            let status = playback.offline.status(album: album.id)
+            if let status {
+                Button(
+                    status.isComplete ? "Remove Download" : "Cancel Download",
+                    systemImage: status.isComplete ? "trash" : "xmark.circle",
+                    role: .destructive
+                ) {
+                    Task { await playback.offline.removeDownload(album: album.id) }
+                }
+            } else {
+                Button("Download", systemImage: "arrow.down.circle") {
+                    Task { await playback.download(album) }
+                }
+                // A new download needs the server, for the album's tracks.
+                .disabled(!playback.canDownload)
+            }
+        }
+    }
+}
+
+/// The context menu of an album on the shelf, in a grid or as Now Playing's cover (#150): Play
+/// when there's a way to, then its download.
+struct AlbumContextMenu: View {
+    let album: ShelfAlbum
+    var play: ((ShelfAlbum) -> Void)?
+
+    var body: some View {
+        if let play {
+            Button("Play", systemImage: "play.fill") { play(album) }
+            Divider()
+        }
+        AlbumDownloadMenuItem(album: album)
+    }
+}
+
 /// The downloads in Settings → Storage on the iPhone, which has no Offline view yet (#23): each
 /// album with its size; swipe to remove.
 struct DownloadsSettingsList: View {

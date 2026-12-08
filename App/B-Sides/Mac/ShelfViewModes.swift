@@ -176,6 +176,8 @@ struct MacAlbumGridView: View {
                 select(index)
             }
             .accessibilityHint("Selects the album; a double click plays it")
+            // Play and the album's download (#150).
+            .contextMenu { AlbumContextMenu(album: album, play: play) }
     }
 }
 
@@ -189,6 +191,8 @@ struct MacAlbumList: View {
     let selectedID: String?
     let select: (String) -> Void
     let play: (String) -> Void
+    /// The album of a row, for its download in the row's menu (#150).
+    let album: (String) -> ShelfAlbum?
     /// The column the list is sorted by; `nil` for the shelf's order.
     @Binding var sort: AlbumListSort?
 
@@ -232,7 +236,12 @@ struct MacAlbumList: View {
             }
             .contextMenu(forSelectionType: String.self) { ids in
                 if let id = ids.first {
-                    Button("Play") { play(id) }
+                    Button("Play", systemImage: "play.fill") { play(id) }
+                    // The album's download (#150).
+                    if let album = album(id) {
+                        Divider()
+                        AlbumDownloadMenuItem(album: album)
+                    }
                 }
             } primaryAction: { ids in
                 // A double click or Return.

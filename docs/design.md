@@ -12,7 +12,7 @@ Design).
 | 00 · Research | The design research and the principles |
 | 01 · Look & feel | Palette, type, the shelf's anatomy (at rest and swipe; sorted by colour), Liquid Glass rules, components |
 | 02 · iPhone | 01 Listen, 02 Shelf, 03 Shelf · landscape, 04 Album, 05 Now Playing, 06 Up Next, 07 Lyrics · dark, 08 Artist, 09 Search · browse |
-| 03 · Mac | Mac · Shelf: sidebar, the shelf with a hover tip, the album grid, the inspector as Now Playing; Mac · Shelf · Album pane: the inspector's Album pane and the sidebar's now-playing strip; Mac · Mini Player playing, with nothing playing, and on hover with Go to Current Song; Mac · Album card (#151): Space's card over the shelf |
+| 03 · Mac | Mac · Shelf: sidebar, the shelf with a hover tip, the album grid, the inspector as Now Playing; Mac · Shelf · Album pane: the inspector's Album pane and the sidebar's now-playing strip; Mac · Mini Player playing, with nothing playing, and on hover with Go to Current Song; Mac · Album card (#151): Space's card over the shelf; Mac · Album menu, download (#150): a record's menu with Download, and its states |
 
 The frames aren't numbered `N.M · Title` yet, and some states aren't drawn: sign-in, offline,
 empty, loading and error states, settings and CarPlay (#4). Each changed frame's name cites its
@@ -451,7 +451,7 @@ What plays next, in two tiers (`PlayQueue` in `BSidesKit`, #10); the Up Next scr
 ## Offline
 
 Music stays on the device so it plays again without the network, and when the server can't be
-reached (#128). Not drawn in the design file yet (#133).
+reached (#128). The design file draws the download menu and button in `Mac · Album menu, download (#150)`; the rest isn't drawn yet (#133).
 
 - **The audio cache** (`AudioStore`, `CachingTrackSource` in `BSidesKit`): every track that
   plays, and the two queued after it, is kept on disk, up to the limit set in Settings → Storage
@@ -471,8 +471,14 @@ reached (#128). Not drawn in the design file yet (#133).
   queues the tracks that are. Play reports wait in the server's outbox (#11) and go out when it
   answers. Until the server answers, the seekprint shows no levels.
 - **Downloads** (#23, `DownloadedAlbum` in the same store): a download button beside Play, in the
-  Mac's Album pane and under the iPhone's shelf; an arrow, then a ring in ink that fills as the
-  tracks arrive (a click cancels), then a tick (a click offers to remove it). A download needs
+  Mac's Album pane, on the album card (#151) and under the iPhone's shelf; an arrow, then a ring
+  in ink that fills as the tracks arrive (a click cancels), then a tick (a click offers to remove
+  it). **Every album offers it** (#150; the owner: "no download option"): a right-click on a
+  record on the shelf (the one under the pointer), a card in the grid under the shelf or in the
+  grid view, or a row in the list opens Play, then Download, Cancel Download while it comes, or
+  Remove Download once it's on disk (`AlbumDownloadMenuItem`); Now Playing's cover and title
+  have the same menu for the playing album, with Go to Album. A menu's Remove asks nothing more,
+  as the Offline view's doesn't; the button's tick still asks first. A download needs
   the server, to list the album's tracks; it's saved at once, so it survives a relaunch, and what
   it misses is fetched when the server next answers. Downloaded tracks never count toward the
   limit and are never evicted; removing a download deletes its files. On the iPhone downloads go
