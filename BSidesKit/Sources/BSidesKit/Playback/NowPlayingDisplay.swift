@@ -66,18 +66,38 @@ public struct PlaybackTimes: Hashable, Sendable {
     }
 }
 
-/// The queue as the Mac's Up Next shows it (frame `Mac · Shelf` → Inspector Queue, #70;
-/// docs/design.md → The queue): first what the user queued ("YOUR QUEUE"), then the rest of the
-/// source ("NEXT FROM"), in the order they will play. The current track isn't in either, since
-/// Now Playing shows it, and neither is what already played.
+/// The queue as the Mac's Now Playing lists it (frame `Mac · Shelf` → Inspector Queue, #70, #98;
+/// docs/design.md → The queue): first what the user queued ("YOUR QUEUE"), in the order it will
+/// play, then the whole album or list the music comes from, every track in its order, with the
+/// ones already played, the current one and the ones to come told apart. The owner didn't like
+/// the played tracks disappearing: "Shall display full album" (#98).
 public struct QueueDisplay: Hashable, Sendable {
     public struct Row: Identifiable, Hashable, Sendable {
+        /// Where a source row stands against the current track.
+        public enum State: Hashable, Sendable {
+            /// Already played, or skipped past: shown dimmed.
+            case played
+            /// Playing now, or paused there: marked.
+            case current
+            /// Still to play.
+            case upcoming
+        }
+
         /// The queue entry, which a click jumps to.
         public let id: UUID
         /// The track's rating key.
         public let item: String
         /// Where the entry sits in the source, from 1; `nil` in up next.
         public let position: Int?
+        /// Up next rows are always `upcoming`.
+        public let state: State
+
+        public init(id: UUID, item: String, position: Int?, state: State = .upcoming) {
+            self.id = id
+            self.item = item
+            self.position = position
+            self.state = state
+        }
 
         /// The number the row shows, "03": the track's number on its album when the library
         /// knows it, else its place in the source.
@@ -89,21 +109,39 @@ public struct QueueDisplay: Hashable, Sendable {
 
     /// What the user queued, in the order it plays.
     public let upNext: [Row]
-    /// The source's entries after the current one, in the order they play after up next.
-    public let rest: [Row]
+    /// Every entry of the source, in its order (#98). While a queued track plays, the source
+    /// track that played before it counts as played, and none is current.
+    public let album: [Row]
 
     public init(_ queue: PlayQueue<String>) {
         upNext = queue.upNext.map { Row(id: $0.id, item: $0.item, position: nil) }
-        rest = queue.rest.indices.map { index in
-            Row(id: queue.source[index].id, item: queue.source[index].item, position: index + 1)
+        let current = queue.current?.id
+        let playedUpTo = queue.sourceIndex
+        album = queue.source.enumerated().map { index, entry in
+            let state: Row.State =
+                if entry.id == current {
+                    .current
+                } else if let playedUpTo, index <= playedUpTo {
+                    .played
+                } else {
+                    .upcoming
+                }
+            return Row(id: entry.id, item: entry.item, position: index + 1, state: state)
         }
     }
+
+    /// The source's entries after the current one, in the order they play after up next.
+    public var rest: [Row] { album.filter { $0.state == .upcoming } }
+
+    /// The current track's row in the album, to keep it in view; `nil` while a queued track
+    /// plays.
+    public var current: Row? { album.first { $0.state == .current } }
 
     /// Nothing plays after the current track.
     public var isEmpty: Bool { upNext.isEmpty && rest.isEmpty }
 
     /// Every row's track, for loading their titles.
-    public var items: [String] { (upNext + rest).map(\.item) }
+    public var items: [String] { (upNext + album).map(\.item) }
 }
 
 /// Which pane the Mac's inspector shows (frame `Mac · Shelf` → Inspector, #70): Now Playing
