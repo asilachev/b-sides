@@ -15,7 +15,7 @@ Design).
 | 03 · Mac | Mac · Shelf: sidebar, the shelf with a hover tip, the album grid, the inspector as Now Playing; Mac · Shelf · Album pane: the inspector's Album pane and the sidebar's now-playing strip; Mac · Mini Player playing, with nothing playing, and on hover with Go to Current Song; Mac · Album card (#151): Space's card over the shelf; Mac · Album menu, download (#150): a record's menu with Download, and its states; Mac · Shelf · inspector hidden (#152): the button that brings the inspector back; Mac · Now Playing · compact (#193): the inspector with one slim transport row and the album's songs filling the rest |
 | 04 · Mac · Translucent (#191) | Proposed, awaiting the owner's review. `1.0 · The translucent window · anatomy`; the window with the inspector shown and hidden in each view, `1.1`–`1.2` Shelf, `1.3`–`1.4` Grid, `1.5`–`1.6` List, `1.7`–`1.8` Columns; the column browser's states, `2.1 · Columns · nothing chosen`, `2.2 · artist chosen`, `2.3 · album chosen`, `2.4 · track playing`, `2.5 · keyboard focus moving`, `2.6 · search narrowing`, `2.7 · genres & styles path`, `2.8 · offline`, `2.9 · empty`, each with notes on its keys, clicks and inspector, and `2.0 · Column browser · keys and the inspector`. The inspector's show/hide button is its own capsule beside the view switch (#197) |
 | 05 · Journeys (#191) | One board per flow, each step a small window numbered `N.M · Title (#191)` with arrows between steps, a numbered mark for every press and what it leads to; each step tagged built, partly proposed, proposed or hidden for now: `3 · First launch & sign-in`, `4 · Choosing a server and library`, `5 · The first sync`, `6 · Browsing: shelf, grid, list, columns`, `7 · Artists, genres & styles, stations`, `8 · Playlists & smart playlists`, `9 · Search & find`, `10 · Playing`, `11 · The queue`, `12 · The inspector`, `13 · The album card`, `14 · Downloads & offline`, `15 · Last.fm & statistics`, `16 · Settings & sign-out`, `17 · When something goes wrong`. Each board ends with its keyboard path, the same flow with no mouse (#197) |
-| 06 · Keyboard, Help, Settings, Dark (#197–#199) | Proposed. `K.1 · Keyboard Shortcuts sheet (#197)`; Help pages `H.1 · Getting started`, `H.2 · Using the keyboard`, `H.3 · Playing music`; Settings in eight tabs, `S.1 · General` to `S.8 · Advanced` (#198), each row tagged built or proposed; dark versions `D.1 · Dark · Shelf and Now Playing`, `D.2 · Dark · Columns`, `D.3 · Dark · Settings · Appearance`, `D.4 · Dark · Keyboard Shortcuts` (#199) |
+| 06 · Keyboard, Help, Settings, Dark (#197–#199) | Proposed. `K.1 · Keyboard Shortcuts sheet (#197)`; Help pages `H.1 · Getting started`, `H.2 · Using the keyboard`, `H.3 · Playing music`; Settings in six panes after Apple's HIG, `S.1 · General`, `S.2 · Playback`, `S.3 · Library`, `S.4 · Downloads`, `S.5 · Accounts`, `S.6 · Advanced` (#198), each row tagged built or proposed; dark versions `D.1 · Dark · Shelf and Now Playing`, `D.2 · Dark · Columns`, `D.3 · Dark · Settings · General`, `D.4 · Dark · Keyboard Shortcuts` (#199) |
 
 Pages 00–03 aren't numbered `N.M · Title` yet (04 and 05 are, #191), and some states aren't drawn: sign-in, offline,
 empty, loading and error states, settings and CarPlay (#4). Each changed frame's name cites its
@@ -478,7 +478,7 @@ panels view (like a finder in mac) artist - album - tracks, etc."
 
 The owner: "let's make sure application could be controled from keyboard, let's make help section,
 settings, and make hotkeys as common as possible to other similar apps." Drawn on page 06
-(`K.1 · Keyboard Shortcuts sheet`, `H.1`–`H.3` Help pages, `S.5 · Settings · Keyboard`) and as a
+(`K.1 · Keyboard Shortcuts sheet`, `H.1`–`H.3` Help pages, `S.6 · Settings · Advanced`) and as a
 keyboard path at the foot of every journey board (page 05).
 
 - **Every screen works without a mouse.** Tab and Shift-Tab move between the sidebar, the content
@@ -488,8 +488,9 @@ keyboard path at the foot of every journey board (page 05).
   Return plays (#153) and Space opens the album card on the shelf or grid (#151); Help and the
   sheet say so.
 - **Help → Keyboard Shortcuts (⌘/)** opens the sheet, four groups in columns with a search field;
-  Help (⇧⌘?) has short pages for the main journeys. Settings → Keyboard changes any shortcut and
-  refuses a clash.
+  Help (⇧⌘?) has short pages for the main journeys. A shortcut changes in System Settings → Keyboard →
+  Keyboard Shortcuts → App Shortcuts, as on any Mac app; B-Sides doesn't repeat that in its own
+  Settings (Apple's HIG, below).
 
 | Keys | Action | Today | Follows |
 | --- | --- | --- | --- |
@@ -541,63 +542,66 @@ list, columns, gallery on ⌘1–⌘4; B-Sides keeps ⌘1–⌘3 as built (#108)
 
 ## Settings (#198, proposed)
 
-The owner: "Think about settings allowing to configure lot in app." Drawn as eight tabs on page 06
-(`S.1`–`S.8`), like other Mac apps' Settings, each row tagged built (in Settings today) or
-proposed. Every setting goes through `StorageLocation.defaults` and survives updates.
+The owner: "Think about settings allowing to configure lot in app" and then "Organize settings
+according to apple guidelines." Drawn on page 06 (`S.1`–`S.6`), each row tagged built (in
+Settings today) or proposed. Every setting goes through `StorageLocation.defaults` and survives
+updates.
 
-| Tab | Setting | Default | Today |
+**Following Apple's Human Interface Guidelines → Settings**
+(developer.apple.com/design/human-interface-guidelines/settings, read 2026-12-08):
+
+- Settings… in the app menu, ⌘,; never a settings button in a window's toolbar.
+- A toolbar of panes that can't be customised and always shows the active one, General first and
+  Advanced last; the window's title is the pane's name.
+- Minimise and zoom dimmed. The window keeps a fixed width (680 pt), and its height follows the
+  pane. It opens on the last pane used.
+- Few settings, good defaults. The HIG says "Minimize the number of settings you offer" and
+  "Respect people's systemwide settings and avoid including redundant versions of them". So there
+  is no Appearance, text size, audio output or shortcut editor of our own: the Mac's own settings
+  hold those. Thin panes were merged, eight drafts down to six.
+- Each pane is a grouped form, as SwiftUI's `Form` with `.formStyle(.grouped)`: section headers,
+  labels on the left, controls on the right, and footnotes under a section. Changes take effect
+  at once, with no OK, Cancel or Apply.
+- Destructive actions are plain buttons ending in "…" that ask first: Sign Out…, Remove…,
+  Reset….
+
+| Pane | Setting | Default | Today |
 | --- | --- | --- | --- |
 | General | Open at launch | Where I left off | proposed |
-| General | Start view for a new place | Shelf | proposed |
-| General | Bring back the queue and the place in the track | On | always on (#10) |
-| General | Return on a chosen album or track | Plays it | fixed (#153) |
+| General | Start new places as | Shelf | proposed |
+| General | Return on a chosen album or track | Plays the album | fixed (#153) |
 | General | Space on the shelf or grid | Opens the album card | fixed (#151) |
-| General | Previous restarts the track after | 3 seconds | fixed (#9) |
-| General | Ask before deleting a playlist · clearing the queue | On · Off | always asks (#127) · proposed |
-| General | Hover tips on the shelf | On | proposed |
-| Playback | Gapless playback | On | always on (#9) |
-| Playback | Crossfade, only between albums | Off | proposed |
-| Playback | Volume levelling (ReplayGain from Plex's loudness) | Album | proposed |
-| Playback | Limit peaks after levelling | On | proposed |
-| Playback | Stream on Wi-Fi · on cellular | Original · 256 kbps AAC | proposed |
-| Playback | Skip back and forward by | 10 seconds | fixed (#79) |
-| Playback | Shuffle plays albums whole | Off | proposed |
-| Library | Server, albums, Choose Another Library | — | built |
-| Library | Refresh now (⌘R) · on its own | Every hour | proposed |
-| Library | Sort ignoring "The" and "A" | On | proposed |
-| Library | Compilations under Various Artists | On | proposed |
-| Library | Singles and EPs on the shelf | On | proposed |
-| Library | Statistics from Plex's play history | On | proposed |
-| Appearance | Appearance | System | proposed (#199) |
-| Appearance | Glass | Clear | proposed |
-| Appearance | Shelf density | Regular | proposed |
-| Appearance | Spine text | Artist and title | proposed |
-| Appearance | Album grid under the shelf · counts in the sidebar | On · On | proposed |
-| Appearance | Seekprint or a plain line | Seekprint | proposed |
-| Keyboard | Every shortcut, editable; Restore Defaults | The table above | proposed (#197) |
-| Storage | Recently played: size, keep up to, remove | 5 GB | built |
-| Storage | Downloads: size, remove all | — | built |
-| Storage | Download quality · on cellular | Original · Off | proposed |
-| Storage | Covers kept | Up to 1 GB | proposed |
-| Accounts | Plex account, Sign Out | — | built |
-| Accounts | Send play state and ratings to Plex | On | always on (#11) |
-| Accounts | Last.fm connect · disconnect | — | built (#130) |
-| Accounts | Scrobble · send what's playing now | On · On | proposed |
-| Accounts | Leave the Demo | — | built |
-| Advanced | Connect local first, then remote · allow the relay | On | proposed |
-| Advanced | Check the server again (⌘R) | — | proposed |
-| Advanced | Audio output · match the sample rate | System · Off | proposed |
-| Advanced | Reset every setting (keeps the sign-in, library and downloads) | — | proposed |
+| General | Shelf density | Regular | proposed |
+| General | Album grid under the shelf | On | proposed |
+| Playback | Crossfade, only between albums | Off | proposed; albums always gapless (#9) |
+| Playback | Volume levelling (Plex's loudness) | Album | proposed |
+| Playback | Streaming quality | Original | proposed |
+| Playback | Shuffle albums, not tracks | Off | proposed |
+| Library | Server and library, Choose Another Library… | — | built |
+| Library | Refresh automatically (Refresh Library ⌘R in Controls) | Every hour | proposed |
+| Library | Ignore "The" and "A" in names | On | proposed |
+| Library | Group compilations as Various Artists | On | proposed |
+| Downloads | Recently played: on this Mac, keep up to, Remove… | 5 GB | built |
+| Downloads | Downloaded albums, Remove… | — | built |
+| Downloads | Download quality | Original | proposed |
+| Accounts | Plex account, Sign Out… (Leave the Demo in the demo) | — | built |
+| Accounts | Last.fm, Disconnect | — | built (#130) |
+| Accounts | Scrobble what I play | On | proposed |
+| Advanced | Allow Plex's relay | On | proposed |
+| Advanced | Keyboard Shortcuts: Show All… (⌘/) | — | proposed (#197) |
+| Advanced | Reset All Settings… (keeps the sign-in, library and downloads) | — | proposed |
 
 ## Dark appearance (#199, proposed)
 
-The owner: "Add dark mode (but not blackish black)." Drawn on page 06 (`D.1`–`D.4`). The design
-file's colour variables carry a light and a dark value; the dark ones are graphite, never black:
-`bg` #1D1F23, `surface` #25282D, `panel` #2E3137, `panel-2` #3A3E45, `line` #34383E, `ink`
-#ECEDEF, `ink-2` #A7ACB4, `ink-3` #737983, `on-ink` #1D1F23. The grayscale look holds (#102):
-the selected row is a light well with dark text, the seekprint plays light grey over dark grey,
-glass is the dark material, and only the covers bring colour. Appearance follows the system unless
-Settings → Appearance picks one.
+The owner: "Add dark mode (but not blackish black)", then "make dark mode a little less dark."
+Drawn on page 06 (`D.1`–`D.4`). The design file's colour variables carry a light and a dark
+value. The dark ones are graphite, a step above the first draft and never black: `bg` #2B2C30,
+`surface` #323338, `panel` #3B3D42, `panel-2` #47494F, `line` #44464C, `ink` #F0F1F3, `ink-2`
+#B6BAC1, `ink-3` #9096A0, `on-ink` #2B2C30. The glass layers sit lighter still, about #3E–#46 at
+the glass's opacity. Text keeps at least 4.5:1 on `bg`: `ink` about 12:1, `ink-2` about 7.2:1,
+`ink-3` about 4.7:1. The grayscale look holds (#102). The selected row is a light well with dark
+text, the seekprint plays light grey over dark grey, and only the covers bring colour. B-Sides
+follows the Mac's Light or Dark appearance; it has no setting of its own (Settings, above).
 
 ## The queue
 
@@ -797,7 +801,11 @@ The owner's visual feedback, so later screens don't repeat a mistake.
   allowing to configure lot in app. Add dark mode (but not blackish black)". The inspector's
   button joined the view switch; the badge and stars moved under the title; the "FROM" head went
   and the song count became a total row; every journey gained its keyboard path; shortcuts follow
-  Music and Finder; a Help section, Settings in eight tabs and a graphite dark appearance were
+  Music and Finder; a Help section, Settings in tabs and a graphite dark appearance were
   drawn (#197, #198, #199).
 - 2026-12-08: "show last button in a separate group." The inspector's show/hide button became a
   small glass capsule of its own beside the view switch, not a fifth segment inside it (#197).
+- 2026-12-08: "make dark mode a little less dark. Organize settings according to apple guidelines."
+  Every dark grey went up a step, from about #1D to #2B for the window, with the glass lighter
+  still. Settings became six panes after Apple's HIG, with no settings that repeat the system's
+  (#198, #199).
