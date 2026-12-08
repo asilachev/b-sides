@@ -27,6 +27,35 @@ struct DemoLibraryTests {
         #expect(try await allAlbums().count == 120)
     }
 
+    @Test("It has Plex's four stations, each playing tracks of its own kind")
+    func stations() async throws {
+        let stations = try await library.stations(section: section)
+        #expect(stations.map(\.title) == ["Library Radio", "Deep Cuts Radio", "Time Travel Radio", "Random Album Radio"])
+        let albums = Dictionary(uniqueKeysWithValues: try await allAlbums().map { ($0.ratingKey, $0) })
+        for station in stations {
+            let tracks = try await library.tracks(station: station, count: 40)
+            #expect(!tracks.isEmpty && tracks.count <= 40, "\(station.title)")
+            // The same every run.
+            #expect(try await library.tracks(station: station, count: 40) == tracks)
+        }
+        let deepCuts = try await library.tracks(station: stations[1], count: 1_000)
+        #expect(deepCuts.allSatisfy { (albums[$0.parentRatingKey ?? ""]?.viewCount ?? 0) == 0 })
+        let nineties = try await library.tracks(station: stations[2], count: 1_000)
+        #expect(nineties.allSatisfy { (1990..<2000).contains(albums[$0.parentRatingKey ?? ""]?.year ?? 0) })
+        let oneAlbum = try await library.tracks(station: stations[3], count: 1_000)
+        #expect(Set(oneAlbum.map(\.parentRatingKey)).count == 1)
+        await #expect(throws: PlexError.self) {
+            try await library.tracks(station: PlexStation(key: "/nowhere", title: "Nowhere"), count: 1)
+        }
+    }
+
+    @Test("Most albums have a style or two, from their genre")
+    func styles() async throws {
+        let albums = try await allAlbums()
+        #expect(albums.filter { !$0.styles.isEmpty }.count > albums.count / 2)
+        #expect(albums.allSatisfy { $0.styles.count <= 2 })
+    }
+
     @Test("Copies make a big library whose albums keep their tracks and covers")
     func copiesMakeABigLibrary() async throws {
         let big = DemoPlexLibrary(copies: 84)
